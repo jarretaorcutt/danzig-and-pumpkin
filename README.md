@@ -13,6 +13,12 @@ Free, nothing to install. The whole game is one HTML file, so the download also 
 | ![Pumpkin blasts Danzig across a Reno street with a bark](docs/media/versus.jpg) | ![Pumpkin wrapped in fire in San Francisco, about to charge](docs/media/zoomies.jpg) |
 | ![Pumpkin stands in rubble as a casino comes down](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
 
+## Why I made it
+
+I love *Rampage* and the old Godzilla fighting games, and I love these two animals. So I made them the main characters.
+It's a Christmas present for my family, and it's also here to show students what one person can build with AI and a good
+idea. Play it, read the code, then make one starring your own pets.
+
 ## What you get
 
 - **Six monsters.** Danzig and Pumpkin are real pets. Tahoe Tessie, Clawdius, the Mount Rose Yeti and Suck-O-Tron 9000,
@@ -44,6 +50,14 @@ Built and directed by **Jarret Orcutt** with Claude, from Anthropic. The monster
 all made by code, with [three.js](https://threejs.org) and Web Audio. The only pictures in the game are the two pets'
 photos. The trailer was filmed in the game and cut to its title song.
 
+## I teach AI
+
+Want to learn how to make things like this? **AI: Workflows, GPTs, and Intelligent Agents** is a one-day class, 9 AM to
+3 PM, $99, through Truckee Meadows Community College.
+
+- [Online, Saturday, February 20, 2027](https://truckee.augusoft.net/connect/ClassInfo/ClassInformation?int_class_id=36526)
+- [In person in Reno, Saturday, April 24, 2027](https://truckee.augusoft.net/connect/ClassInfo/ClassInformation?int_class_id=36527)
+
 ## Run the code
 
 You need [Node.js](https://nodejs.org) 20 or newer.
@@ -68,3 +82,6 @@ Chrome; set `CHROME_PATH` if it can't find yours.
 
 The code is under the [MIT license](LICENSE). The photos of Danzig and Pumpkin are not: please don't reuse them.
 three.js keeps its own MIT license, included in the built game.
+
+This is an original fan-of-the-genre game. It isn't affiliated with or endorsed by the makers of *Rampage*, *Godzilla* or
+any other game or film, and uses none of their characters, art or music.
