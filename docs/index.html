@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Danzig &amp; Pumpkin: Biggest Little Monsters</title>
 <meta name="description" content="A free giant-monster brawler for your browser. Six real family pets, four monsters, and three towns that had it coming.">
+<meta name="theme-color" content="#0d0714">
+<link rel="canonical" href="https://jarretaorcutt.github.io/danzig-and-pumpkin/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Danzig &amp; Pumpkin: Biggest Little Monsters">
 <meta property="og:description" content="A free giant-monster brawler for your browser. Six real family pets, four monsters, and three towns that had it coming.">
@@ -14,88 +16,333 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d0714'/%3E%3Cpath d='M12 50V12l12 10h16l12-10v38z' fill='%237b2ff7'/%3E%3Cellipse cx='24' cy='35' rx='5' ry='6' fill='%23ffd60a'/%3E%3Cellipse cx='40' cy='35' rx='5' ry='6' fill='%23ffd60a'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#0d0714;--paper:#f7eedb;--pink:#ff2d78;--acid:#ffd60a;--violet:#7b2ff7;--orange:#ff7a1a;--disp:Impact,Haettenschweiler,'Arial Narrow Bold','Arial Narrow',sans-serif}
+/* Poster is whatever heavy condensed face the visitor already has. Nothing is downloaded. */
+@font-face{font-family:Poster;font-weight:100 900;src:local('Impact'),local('AvenirNextCondensed-Heavy'),local('Haettenschweiler'),local('RobotoCondensed-Bold'),local('Roboto Condensed Bold'),local('Arial Narrow Bold')}
+:root{--ink:#0d0714;--night:#170b2b;--paper:#f7eedb;--soft:#cfc3d6;--pink:#d9125a;--acid:#ffd60a;--line:#f7eedb2b;--disp:Poster,'Arial Narrow',sans-serif-condensed,sans-serif;--wrap:min(1200px,100% - 40px)}
 *{box-sizing:border-box;margin:0}
-body{background:var(--ink);color:var(--paper);font:18px/1.55 Bahnschrift,'Segoe UI',system-ui,sans-serif}
-a{color:var(--acid)}
-a:focus-visible,video:focus-visible{outline:4px solid var(--acid);outline-offset:4px}
-.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
-.hero{position:relative;min-height:min(100vh,860px);display:grid;place-items:center;text-align:center;padding:40px 0 60px;overflow:hidden;background:linear-gradient(#0d071466,#0d0714 96%),url(media/sanfrancisco.jpg) center/cover}
-.hero .logo{width:min(720px,86vw);height:auto;display:block;margin:0 auto}
-.hero p{font-size:clamp(19px,2.4vw,25px);max-width:32em;margin:18px auto 30px;text-shadow:0 2px 10px #000}
-.play{display:inline-block;font:clamp(28px,4vw,44px)/1 var(--disp);letter-spacing:.05em;color:#fff;background:#d9125a;border:4px solid var(--paper);padding:18px 46px 20px;text-decoration:none;transform:skewX(-10deg);box-shadow:9px 9px 0 var(--ink);transition:transform .15s}
-.play:hover{transform:skewX(-10deg) translate(-3px,-3px)}
-.hero small{display:block;margin-top:22px;font-size:16px;text-shadow:0 2px 8px #000}
-section{padding:64px 0}
-h2{font:400 clamp(34px,5vw,56px)/1.05 var(--disp);letter-spacing:.03em;margin-bottom:22px;transform:skewX(-6deg);transform-origin:left}
-video{width:100%;aspect-ratio:16/9;display:block;border:5px solid var(--paper);background:#000}
-.stars{display:grid;grid-template-columns:1fr 1fr;padding:0}
-.star{position:relative;min-height:380px;padding:44px max(24px,calc((100vw - 1120px)/2)) 40px;overflow:hidden;background:#4a16a8}
-.star:nth-child(2){background:#a8440a}.star:nth-child(3){background:#8f2a18}.star:nth-child(4){background:#22408f}.star:nth-child(5){background:#a32a6c}.star:nth-child(6){background:#7a1420}
-.star img{position:absolute;bottom:0;right:4%;height:88%;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff)}
-.star:nth-child(even){padding-left:44px}
-.star div{position:relative;max-width:230px;text-shadow:0 2px 6px #0009}
-.star h2{margin-bottom:8px;font-size:clamp(44px,5vw,68px)}
-.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
-.shots img{width:100%;height:auto;display:block;border:3px solid #f7eedb55}
-.shots figcaption{margin-top:9px}
-.shots b,td:first-child{color:var(--acid);font-weight:600}
-figure{margin:0}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:520px}
-th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid #f7eedb2e}
-footer{padding:36px 0 60px;border-top:1px solid #f7eedb2e;font-size:16px}
-@media(max-width:760px){.stars,.shots{grid-template-columns:1fr}.star,.star:nth-child(even){padding:32px 24px;min-height:400px}.star img{height:62%}section{padding:44px 0}.stars{padding:0}.star div{max-width:none}}
-@media(prefers-reduced-motion:reduce){.play{transition:none}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:20px}
+body{background:var(--ink);color:var(--paper);font:18px/1.55 Bahnschrift,'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;overflow-wrap:break-word}
+img,video{display:block;max-width:100%;height:auto}
+ul{list-style:none;padding:0}
+a{color:var(--acid);text-underline-offset:.2em}
+a:focus-visible,video:focus-visible{outline:4px solid var(--acid);outline-offset:5px}
+.wrap{width:var(--wrap);margin-inline:auto}
+.skip{position:absolute;left:12px;top:-80px;z-index:9;background:var(--acid);color:var(--ink);padding:12px 18px}
+.skip:focus{top:12px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+section{padding:clamp(60px,8vw,112px) 0}
+h2,h3,.play,.btn{font-family:var(--disp);font-weight:800;text-transform:uppercase;line-height:1}
+h2{font-size:clamp(40px,6vw,78px);letter-spacing:.01em;text-wrap:balance;transform:skewX(-7deg);transform-origin:0 100%}
+.lead{max-width:36em;margin-top:18px;font-size:clamp(18px,1.5vw,21px);color:var(--soft)}
+.shot{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--night)}
+
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:0 0 clamp(48px,6vw,80px)}
+.sky{position:absolute;inset:0 0 auto;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#0d071440,#0d0714b8 34%,#0d0714e0 62%,var(--ink) 96%)}
+nav{display:flex;justify-content:flex-end;gap:30px;padding:24px 0;font-size:17px}
+nav a{color:var(--paper);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
+nav a:hover{border-color:var(--acid)}
+.stage{display:grid;grid-template-columns:5fr 7fr;gap:clamp(32px,4.5vw,72px);align-items:end}
+.pitch{padding-bottom:6px}
+.logo{width:100%}
+.pitch p{font-size:clamp(19px,1.6vw,23px);line-height:1.45;margin:22px 0 30px;max-width:27em}
+.play{display:inline-block;color:#fff;background:var(--pink);border:4px solid var(--paper);padding:20px 50px 22px;font-size:clamp(34px,3.4vw,48px);letter-spacing:.04em;text-decoration:none;text-align:center;transform:skewX(-10deg);box-shadow:9px 9px 0 var(--ink),9px 9px 0 3px var(--acid)}
+.play:hover{background:#b80d4a}
+.play:active{translate:4px 4px;box-shadow:5px 5px 0 var(--ink),5px 5px 0 3px var(--acid)}
+.pitch small{display:block;margin-top:28px;font-size:16px;line-height:1.5;color:var(--soft)}
+.peek{display:flex;justify-content:space-between;padding:4px 5% 0;overflow:hidden}
+.peek img{width:35%;margin-bottom:-2.5%;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff)}
+.screen{position:relative;border:6px solid var(--paper);background:#000;box-shadow:0 26px 70px #000a}
+.screen video{width:100%;aspect-ratio:16/9}
+.under{display:flex;flex-wrap:wrap;gap:6px 28px;justify-content:space-between;margin-top:14px;font-size:16px}
+
+.pets{background:var(--night) radial-gradient(#f7eedb12 2.2px,transparent 2.6px) 0 0/15px 15px}
+.roster{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:44px}
+.pet{container-type:inline-size;display:flex;flex-direction:column;overflow:hidden;background:var(--d)}
+.pet h3{padding:18px 20px 0;font-size:21.5cqi;color:var(--c);letter-spacing:-.005em;white-space:nowrap}
+.pet img{width:82%;margin:-5% auto 0;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff)}
+.card{position:relative;flex:1;background:var(--ink);border-top:5px solid var(--c);padding:18px 20px 22px}
+.aka{color:var(--c);font-weight:700}
+.pet dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);line-height:1.3}
+dt{color:var(--soft);font-size:15px}
+dd{margin:0;font-weight:700}
+
+.split{display:grid;grid-template-columns:7fr 6fr;gap:clamp(32px,5vw,76px);align-items:center}
+.villains li{padding:20px 0;border-bottom:1px solid var(--line)}
+.villains li:last-child{border:0;padding-bottom:0}
+.villains h3{font-size:clamp(30px,3vw,42px);color:var(--c);margin-bottom:8px}
+.moves{color:var(--soft);font-size:16px}
+.frame{border:6px solid var(--paper)}
+.top{align-items:start}.top .frame{margin-top:36px}.villains li:first-child{padding-top:0}
+
+.cities{padding-bottom:0}
+.city{position:relative;margin-top:8px;isolation:isolate}
+.wrap+.city{margin-top:44px}
+.city .shot{aspect-ratio:auto;height:clamp(380px,36vw,600px)}
+.city::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d0714f2,#0d0714b8 34%,transparent 68%)}
+.city>div{position:absolute;z-index:1;inset:0;width:var(--wrap);margin:auto;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:clamp(28px,4vw,56px);pointer-events:none}
+.city h3{font-size:clamp(48px,8vw,116px);color:var(--c);max-width:5.4em}
+.city p{max-width:min(27em,48vw);margin-top:14px;font-size:19px}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:44px 0 52px}
+.new ul{display:grid;grid-template-columns:repeat(3,1fr);gap:40px clamp(28px,4vw,60px)}
+.new h3{font-size:clamp(25px,2.1vw,30px);line-height:1.08;color:var(--acid);margin-bottom:10px}
+
+.modes{background:var(--night)}
+.modes dt{font:800 clamp(27px,2.4vw,34px)/1 var(--disp);text-transform:uppercase;color:var(--paper);margin-top:26px}
+.modes dd{font-weight:400;margin-top:8px;color:var(--soft)}
+
+.keys{display:grid;grid-template-columns:8fr 5fr;gap:clamp(36px,5vw,80px);margin-top:36px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;font-weight:400;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}
+thead th{color:var(--soft);font-size:16px}
+tbody th{font-weight:700}
+kbd{display:inline-block;min-width:1.9em;padding:2px 8px 3px;text-align:center;font-family:inherit;font-weight:700;font-size:.86em;line-height:1.4;white-space:nowrap;color:var(--ink);background:var(--paper);border-radius:5px;box-shadow:0 3px 0 #9d8fa6}
+.keys h3{font-size:30px;margin-bottom:14px}
+.touch li{padding:9px 0;border-bottom:1px solid var(--line)}
+
+.get{background:var(--night) radial-gradient(#f7eedb12 2.2px,transparent 2.6px) 0 0/15px 15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,6vw,96px);align-items:start}
+.two h2{font-size:clamp(36px,4.4vw,58px);margin-bottom:22px}
+.two p+p{margin-top:14px}
+.btns{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+.btn{display:inline-block;padding:17px 24px 18px;font-size:23px;letter-spacing:.03em;text-decoration:none;color:var(--ink);background:var(--acid);border:3px solid var(--acid)}
+.btn.alt{background:transparent;color:var(--paper);border-color:var(--paper)}
+.btn:hover{background:var(--paper);border-color:var(--paper);color:var(--ink)}
+.notes li{padding:0 0 14px 20px;border-left:4px solid var(--acid)}
+.notes li:last-child{padding-bottom:0}
+footer{padding:44px 0 64px;font-size:16px;color:var(--soft)}
+footer p{max-width:62em}
+footer p+p{margin-top:10px}
+
+@media(max-width:1000px){
+  .stage,.split,.keys,.two{grid-template-columns:minmax(0,1fr)}
+  .pitch{text-align:center}.pitch p{margin-inline:auto}
+  .logo{max-width:560px;margin-inline:auto}
+  .roster,.new ul{grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px){
+  body{font-size:17px}
+  nav{display:none}
+  .pitch{padding-top:26px}
+  .pitch p{margin:16px auto 24px}
+  .play{display:block;margin-inline:12px;padding-inline:10px;font-size:42px}
+  .roster,.new ul,.pair{grid-template-columns:minmax(0,1fr)}
+  .new ul{gap:28px}
+  .pet{display:grid;grid-template-columns:43% 57%;grid-template-rows:auto 1fr;background:linear-gradient(90deg,var(--d) 43%,var(--ink) 43%)}
+  .pet h3{grid-column:2;padding:16px 14px 0 16px;font-size:12.5cqi}
+  .pet img{grid-column:1;grid-row:1/3;align-self:end;width:112%;max-width:none;margin:14px 0 0 -6%}
+  .card{grid-column:2;border:0;padding:8px 14px 18px 16px;font-size:16px}
+  .pet dl{grid-template-columns:1fr;gap:6px;margin-top:10px;padding-top:10px}
+  .city .shot{height:auto;aspect-ratio:16/9}
+  .city::after{content:none}
+  .city>div{position:static;padding:20px 0 32px}
+  .city p{max-width:none;font-size:17px}
+  table{font-size:15px}th,td{padding:9px 5px 9px 0}thead th{font-size:15px}
+  kbd{padding:1px 5px 2px;min-width:1.55em;font-size:13px}
+  .walk kbd{margin-right:-2px;padding-inline:4px}
+  @media(min-width:350px){.walk{white-space:nowrap;padding-right:10px}}
+  .btn{flex:1 1 100%;text-align:center}
+}
+@media(prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  .play{transition:translate .15s,background .15s}
+  .play:hover{translate:-3px -3px}
+  .play:active{translate:4px 4px}
+  .peek img{animation:pop .7s .25s cubic-bezier(.2,1.2,.4,1) backwards}
+  .peek img+img{animation-delay:.5s}
+  @keyframes pop{from{transform:translateY(102%)}}
+}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="hero">
-  <div class="wrap">
-    <h1><img class="logo" src="media/logo.svg" width="1000" height="470" alt="Danzig &amp; Pumpkin: Biggest Little Monsters"></h1>
-    <p>Six real family pets are now the size of buildings. Pick one, then flatten Reno, San Francisco or the North Pole.</p>
-    <a class="play" href="play/">PLAY FREE</a>
-    <small>Runs in your browser. Nothing to install. Best on a computer with a keyboard or controller.</small>
+  <img class="sky" src="media/northpole.jpg" width="1280" height="720" alt="">
+  <nav class="wrap" aria-label="On this page">
+    <a href="#pets">Pets</a><a href="#villains">Villains</a><a href="#cities">Cities</a><a href="#new">Version 2.0</a><a href="#controls">Controls</a><a href="#get">Download</a>
+  </nav>
+  <div class="wrap stage">
+    <div class="pitch">
+      <h1><img class="logo" src="media/logo.svg" width="1000" height="470" fetchpriority="high" alt="Danzig &amp; Pumpkin: Biggest Little Monsters"></h1>
+      <p>Six real family pets are now the size of buildings. Pick one, then flatten Reno, San Francisco or the North Pole.</p>
+      <a class="play" href="play/">Play free</a>
+      <small>Runs in your browser. No account, no ads, nothing to install. Best on a computer. On a phone, turn it sideways.</small>
+    </div>
+    <div>
+      <div class="peek" aria-hidden="true"><img src="media/danzig.png" width="480" height="480" alt=""><img src="media/pumpkin.png" width="480" height="480" alt=""></div>
+      <div class="screen"><video controls playsinline preload="none" poster="media/zoomies.jpg" src="media/trailer.mp4" width="1280" height="720" aria-label="Game trailer, with music"><a href="media/trailer.mp4">Watch the trailer</a></video></div>
+      <p class="under"><span>The trailer was filmed in the game.</span><a href="https://youtu.be/1t6jSyU3uJ4">Watch the Christmas reel on YouTube</a></p>
+    </div>
   </div>
 </header>
-<main>
-<section class="wrap">
-  <h2>One minute of mayhem</h2>
-  <video controls preload="none" poster="media/title.jpg" src="media/trailer.mp4" aria-label="One-minute game trailer"></video>
-</section>
-<section class="stars" aria-label="The six pets">
-  <div class="star"><img src="media/danzig.png" alt="The real Danzig, a black cat with wide golden eyes" width="480" height="480" style="width:auto"><div><h2>Danzig</h2><p>The Midnight Menace. Black cat. No apologies.</p></div></div>
-  <div class="star"><img src="media/pumpkin.png" alt="The real Pumpkin, a grey and white pit bull puppy in a pink collar" width="480" height="480" style="width:auto"><div><h2>Pumpkin</h2><p>The Wiggly Wrecking Ball. All love, all demolition.</p></div></div>
-  <div class="star"><img src="media/kitty.png" alt="The real Kitty, a tortoiseshell cat" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Kitty</h2><p>Known only as Kitty. Black belt in Kitty Fu.</p></div></div>
-  <div class="star"><img src="media/atreyu.png" alt="The real Atreyu, a black and white Boston terrier with a ball" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Atreyu</h2><p>Also known as Addy-Roo. Will not drop the ball.</p></div></div>
-  <div class="star"><img src="media/shiloh.png" alt="The real Shiloh, a pure white golden retriever" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Shiloh</h2><p>Fluffy, friendly, and wanted for toy theft.</p></div></div>
-  <div class="star"><img src="media/kyla.png" alt="The real Kyla, a black lab and retriever mix" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Kyla</h2><p>Lab, retriever, and quite possibly kangaroo.</p></div></div>
-</section>
-<section class="wrap">
-  <h2>Break everything</h2>
-  <div class="shots">
-    <figure><img src="media/northpole.jpg" width="1280" height="720" loading="lazy" alt="The North Pole arena: a giant Christmas tree, candy canes and northern lights"><figcaption><b>New: the North Pole.</b> A giant tree, a toy factory and a town made of candy. All breakable.</figcaption></figure>
-    <figure><img src="media/family.jpg" width="1280" height="720" loading="lazy" alt="The character screen with Shiloh and Kitty picked"><figcaption><b>New: four more family pets.</b> Kitty Fu, Fetch, Polite Kisses and the Boing Boing Pounce.</figcaption></figure>
-    <figure><img src="media/versus.jpg" width="1280" height="720" loading="lazy" alt="Pumpkin blasts Danzig across a Reno street with a bark"><figcaption><b>Versus.</b> Best of three rounds against the computer or a friend on the same keyboard.</figcaption></figure>
-    <figure><img src="media/rampage.jpg" width="1280" height="720" loading="lazy" alt="Pumpkin stands in rubble as a casino comes down"><figcaption><b>Rampage.</b> Two minutes to flatten everything while tanks and helicopters object.</figcaption></figure>
-    <figure><img src="media/nova.jpg" width="1280" height="720" loading="lazy" alt="Danzig's purple shockwave hits a giant robot vacuum"><figcaption><b>Story.</b> Five stages, ending with one very angry vacuum cleaner.</figcaption></figure>
-    <figure><img src="media/clawdius.jpg" width="1280" height="720" loading="lazy" alt="Clawdius, a giant crab, raises both claws over San Francisco"><figcaption><b>Free for all.</b> Up to four monsters, including Clawdius, Tahoe Tessie, the Mount Rose Yeti and Suck-O-Tron 9000.</figcaption></figure>
+<main id="main">
+<section class="pets" id="pets" aria-labelledby="h-pets"><div class="wrap">
+  <h2 id="h-pets">The stars are real pets</h2>
+  <p class="lead">These are their actual photos. In the game the smallest one stands about 65 feet tall. Each one has a special attack, an ultimate, and their own way of being a menace.</p>
+  <ul class="roster">
+    <li class="pet" style="--c:#a86bff;--d:#3c1a7d">
+      <h3>Danzig</h3>
+      <img src="media/danzig.png" width="480" height="480" loading="lazy" decoding="async" alt="The real Danzig, a black cat with wide golden eyes">
+      <div class="card">
+        <p class="aka">The Midnight Menace</p>
+        <p>Black cat. Amber eyes. No apologies.</p>
+        <dl><div><dt>Special</dt><dd>Amber Glare</dd></div><div><dt>Ultimate</dt><dd>Nine Lives Nova</dd></div></dl>
+      </div>
+    </li>
+    <li class="pet" style="--c:#ff9a4a;--d:#8c3806">
+      <h3>Pumpkin</h3>
+      <img src="media/pumpkin.png" width="480" height="480" loading="lazy" decoding="async" alt="The real Pumpkin, a grey and white pit bull puppy in a checkered collar">
+      <div class="card">
+        <p class="aka">The Wiggly Wrecking Ball</p>
+        <p>Pit bull puppy. All love, all demolition.</p>
+        <dl><div><dt>Special</dt><dd>Mega Bark</dd></div><div><dt>Ultimate</dt><dd>The Zoomies</dd></div></dl>
+      </div>
+    </li>
+    <li class="pet" style="--c:#ff8a70;--d:#7d2415">
+      <h3>Kitty</h3>
+      <img src="media/kitty.png" width="480" height="480" loading="lazy" decoding="async" alt="The real Kitty, a tortoiseshell cat with a level stare">
+      <div class="card">
+        <p class="aka">Known only as Kitty</p>
+        <p>Tortoiseshell cat. No last name. No mercy.</p>
+        <dl><div><dt>Special</dt><dd>Kitty Fu</dd></div><div><dt>Ultimate</dt><dd>The Stink Eye</dd></div></dl>
+      </div>
+    </li>
+    <li class="pet" style="--c:#8fb0ff;--d:#1d3b8f">
+      <h3>Atreyu</h3>
+      <img src="media/atreyu.png" width="480" height="480" loading="lazy" decoding="async" alt="The real Atreyu, a black and white Boston terrier holding a baseball toy">
+      <div class="card">
+        <p class="aka">Also known as Addy-Roo</p>
+        <p>Boston terrier. Will not drop the ball.</p>
+        <dl><div><dt>Special</dt><dd>Fetch!</dd></div><div><dt>Ultimate</dt><dd>Addy-Roo Zoomies</dd></div></dl>
+      </div>
+    </li>
+    <li class="pet" style="--c:#ff9ad0;--d:#8c2260">
+      <h3>Shiloh</h3>
+      <img src="media/shiloh.png" width="480" height="480" loading="lazy" decoding="async" alt="The real Shiloh, a white golden retriever">
+      <div class="card">
+        <p class="aka">The Snow White Golden</p>
+        <p>Golden retriever. Fluffy, friendly, and wanted for toy theft.</p>
+        <dl><div><dt>Special</dt><dd>Polite Kisses</dd></div><div><dt>Ultimate</dt><dd>Crime Spree</dd></div></dl>
+      </div>
+    </li>
+    <li class="pet" style="--c:#ff8080;--d:#73121d">
+      <h3>Kyla</h3>
+      <img src="media/kyla.png" width="480" height="480" loading="lazy" decoding="async" alt="The real Kyla, a black lab and retriever mix with a white chest">
+      <div class="card">
+        <p class="aka">The Bouncing Black Lab</p>
+        <p>Lab, retriever, and quite possibly kangaroo.</p>
+        <dl><div><dt>Special</dt><dd>Boing Boing Pounce</dd></div><div><dt>Ultimate</dt><dd>Couch Commander</dd></div></dl>
+      </div>
+    </li>
+  </ul>
+</div></section>
+<section id="villains" aria-labelledby="h-villains"><div class="wrap split top">
+  <div>
+    <h2 id="h-villains">Four villains</h2>
+    <p class="lead">None of these are anybody’s pet. You fight them in Story, and you can play as them in every other mode.</p>
+    <img class="shot frame" src="media/clawdius.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Clawdius, a giant crab, raises both claws over San Francisco">
   </div>
+  <ul class="villains">
+      <li style="--c:#2fd0c0"><h3>Tahoe Tessie</h3><p><b>Legend of the Lake.</b> Ancient, scaly, and very wet.</p><p class="moves">Lake Blast <span aria-hidden="true">/</span> Deep Water Surge</p></li>
+      <li style="--c:#ff6a5e"><h3>Clawdius</h3><p><b>Emperor of the Wharf.</b> A Dungeness crab with imperial ambitions.</p><p class="moves">Bubble Barrage <span aria-hidden="true">/</span> Sideways Stampede</p></li>
+      <li style="--c:#a9dcff"><h3>Mount Rose Yeti</h3><p><b>The Cold Snap.</b> Came down the mountain looking for trouble.</p><p class="moves">Avalanche Toss <span aria-hidden="true">/</span> Whiteout</p></li>
+      <li style="--c:#ff5570"><h3>Suck-O-Tron 9000</h3><p><b>Every pet’s nightmare.</b> A vacuum cleaner that learned to walk.</p><p class="moves">Turbo Suction <span aria-hidden="true">/</span> Deep Clean</p></li>
+  </ul>
+</div></section>
+<section class="cities" id="cities" aria-labelledby="h-cities">
+  <div class="wrap">
+    <h2 id="h-cities">Three towns that fall down</h2>
+    <p class="lead">Punch chunks out of buildings, climb them, or throw somebody through them. Lose enough of a floor and the whole thing comes down.</p>
+  </div>
+  <div class="city" style="--c:#ff7fcb"><img class="shot" src="media/versus.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Pumpkin blasts Danzig across a Reno street with a bark">
+    <div><h3>Reno</h3><p>A rainy neon night on Virginia Street: the Arch, casino towers, the Truckee River, and the Sierra behind it all.</p></div></div>
+  <div class="city" style="--c:#ffa766"><img class="shot" src="media/sanfrancisco.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="San Francisco at sunset with the Golden Gate Bridge behind the towers">
+    <div><h3>San Francisco</h3><p>Sunset on the bay: the Golden Gate, the Pyramid, Coit Tower, cable cars and painted houses, with mist drifting through.</p></div></div>
+  <div class="city" style="--c:#8be9ff"><img class="shot" src="media/northpole.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The North Pole arena: a giant Christmas tree, candy canes and northern lights">
+    <div><h3>North Pole</h3><p>Christmas Eve under the northern lights: the big tree, the workshop, the toy factory and a town made of candy.</p></div></div>
 </section>
-<section class="wrap">
-  <h2>Controls</h2>
-  <div class="scroll"><table>
-    <tr><th>Move</th><th>Player 1</th><th>Player 2</th><th>Controller</th></tr>
-    <tr><td>Walk</td><td>W A S D</td><td>Arrow keys</td><td>Left stick</td></tr>
-    <tr><td>Claw, smash</td><td>J, K</td><td>N, M</td><td>X, Y</td></tr>
-    <tr><td>Grab and throw</td><td>L</td><td>,</td><td>B</td></tr>
-    <tr><td>Jump, climb</td><td>Space</td><td>.</td><td>A</td></tr>
-    <tr><td>Dash, block</td><td>Left Shift, H</td><td>Right Shift, '</td><td>RT, LB</td></tr>
-    <tr><td>Special</td><td>U</td><td>;</td><td>RB</td></tr>
-    <tr><td>Ultimate (full rage)</td><td>I</td><td>/</td><td>LT</td></tr>
-  </table></div>
-</section>
+<section class="new" id="new" aria-labelledby="h-new"><div class="wrap">
+  <h2 id="h-new">New in version 2.0</h2>
+  <p class="lead">The graphics have been rebuilt. Computers start on the High setting, which shows all of this. Phones start on Medium, which leaves some of it out.</p>
+  <div class="pair">
+    <img class="shot" src="media/nova.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Danzig’s purple shockwave hits a giant robot vacuum">
+    <img class="shot" src="media/rampage.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Pumpkin stands in rubble as a casino comes down">
+  </div>
+  <ul>
+    <li><h3>Fur you can see</h3><p>Coats are built from up to 18 thin layers of strands. They catch the light, stir in the wind, and lag behind when a pet takes off running.</p></li>
+    <li><h3>Wet neon streets</h3><p>Reno’s puddles reflect the signs, the buildings and the fight itself. So do the North Pole’s ice and San Francisco Bay.</p></li>
+    <li><h3>Skies with weather</h3><p>Drifting clouds everywhere. Rain and a big moon in Reno, mist and gulls in San Francisco, snow and northern lights at the Pole.</p></li>
+    <li><h3>Rooms behind windows</h3><p>Look into a building and there are sofas, bookshelves, desks and lamps. Break the wall and you see the wrecked rooms inside.</p></li>
+    <li><h3>Explosions in stages</h3><p>A flash, a fireball, a rolling cloud, then burning bits trailing smoke. The shock wave bends the picture as it passes.</p></li>
+    <li><h3>Adjusts to your computer</h3><p>The game times its own frames. If they get slow it draws the scene at a lower resolution, then sharpens up again when there is room.</p></li>
+  </ul>
+</div></section>
+<section class="modes" aria-labelledby="h-modes"><div class="wrap split">
+  <div>
+    <h2 id="h-modes">Four ways to play</h2>
+    <dl>
+      <dt>Story</dt><dd>Five stages as any of the six pets, ending with one very angry vacuum cleaner.</dd>
+      <dt>Versus</dt><dd>Best of three rounds against the computer or a friend beside you.</dd>
+      <dt>Free for all</dt><dd>Three or four monsters. Last one standing wins.</dd>
+      <dt>Rampage</dt><dd>Two minutes to flatten everything while tanks and helicopters object. Alone or with a friend.</dd>
+    </dl>
+  </div>
+  <img class="shot frame" src="media/family.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The character screen with Shiloh and Kitty picked">
+</div></section>
+<section id="controls" aria-labelledby="h-controls"><div class="wrap">
+  <h2 id="h-controls">Controls</h2>
+  <p class="lead">Two people can share one keyboard, use two controllers, or mix the two.</p>
+  <div class="keys">
+    <table>
+      <caption class="vh">Keyboard and controller buttons</caption>
+      <thead><tr><th scope="col">Action</th><th scope="col">Player 1</th><th scope="col">Player 2</th><th scope="col">Controller</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Walk</th><td class="walk"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Arrow keys</td><td>Left stick</td></tr>
+        <tr><th scope="row">Claw or paw</th><td><kbd>J</kbd></td><td><kbd>N</kbd></td><td><kbd>X</kbd></td></tr>
+        <tr><th scope="row">Smash</th><td><kbd>K</kbd></td><td><kbd>M</kbd></td><td><kbd>Y</kbd></td></tr>
+        <tr><th scope="row">Grab, lift, throw</th><td><kbd>L</kbd></td><td><kbd>,</kbd></td><td><kbd>B</kbd></td></tr>
+        <tr><th scope="row">Jump, climb</th><td><kbd>Space</kbd></td><td><kbd>.</kbd></td><td><kbd>A</kbd></td></tr>
+        <tr><th scope="row">Dash</th><td><kbd>Left Shift</kbd></td><td><kbd>Right Shift</kbd></td><td><kbd>RT</kbd></td></tr>
+        <tr><th scope="row">Block</th><td><kbd>H</kbd></td><td><kbd>'</kbd></td><td><kbd>LB</kbd></td></tr>
+        <tr><th scope="row">Special</th><td><kbd>U</kbd></td><td><kbd>;</kbd></td><td><kbd>RB</kbd></td></tr>
+        <tr><th scope="row">Ultimate</th><td><kbd>I</kbd></td><td><kbd>/</kbd></td><td><kbd>LT</kbd></td></tr>
+        <tr><th scope="row">Turn camera</th><td><kbd>Q</kbd> <kbd>E</kbd></td><td><span aria-hidden="true">–</span><span class="vh">None</span></td><td>Right stick</td></tr>
+        <tr><th scope="row">Pause</th><td><kbd>Esc</kbd></td><td><span aria-hidden="true">–</span><span class="vh">None</span></td><td><kbd>Start</kbd></td></tr>
+      </tbody>
+    </table>
+    <div class="touch">
+      <h3>On a touch screen</h3>
+      <ul>
+        <li><b>Left side:</b> drag anywhere to walk.</li>
+        <li><b>Right side:</b> buttons for claw, smash, grab, jump, dash and block.</li>
+        <li><b>Special and Ult</b> light up when they are ready.</li>
+        <li><b>Climb:</b> jump at a wall.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+<section class="get" id="get" aria-labelledby="h-get"><div class="wrap two">
+  <div>
+    <h2 id="h-get">Keep a copy</h2>
+    <p>The whole game is one HTML file. Download it, double-click it, and it plays without the internet.</p>
+    <p>The code is free to read and reuse. The photos of the pets are not, so please make one starring your own.</p>
+    <div class="btns"><a class="btn" href="https://github.com/jarretaorcutt/danzig-and-pumpkin/releases/latest">Download</a><a class="btn alt" href="https://github.com/jarretaorcutt/danzig-and-pumpkin">Source code</a></div>
+  </div>
+  <div>
+    <h2>Will it run?</h2>
+    <ul class="notes">
+      <li>It was made and tested in desktop Chrome on Windows. Phones, controllers and other browsers have had less testing.</li>
+      <li>You need a browser with WebGL 2.</li>
+      <li>If it is slow, open Options in the game and turn Graphics down to Medium or Low. That also turns off some of the new effects.</li>
+      <li>Something broke? <a href="https://github.com/jarretaorcutt/danzig-and-pumpkin/issues">Tell me what happened</a>.</li>
+    </ul>
+  </div>
+</div></section>
 </main>
-<footer><div class="wrap">Made by Jarret Orcutt with Claude. <a href="https://github.com/jarretaorcutt/danzig-and-pumpkin">Source code on GitHub</a></div></footer>
+<footer><div class="wrap">
+  <p>Made by Jarret Orcutt with Claude, as a Christmas present for the family and to show students what one person can build with AI.</p>
+  <p>An original game. Not affiliated with or endorsed by the makers of any other game or film. This page has no trackers and loads nothing from other sites.</p>
+</div></footer>
 </body>
 </html>
