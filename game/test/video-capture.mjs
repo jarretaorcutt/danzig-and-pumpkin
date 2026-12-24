@@ -61,6 +61,28 @@ Object.assign(SCENES, {
   npwin: { secs: 9, hud: true, cfg: versus('shiloh', 'sucktron', 'northpole', 'p1', 'p2'), warm: 6, win: true },
   npend: { secs: 8, cfg: np('shiloh', 'atreyu'), warm: 6, still: true, gap: 60, z: 40, cam: [104, 30, 34, 0.12, -0.03, 0] },
 });
+// The version 2.0 trailer: fur close up, the rebuilt cities, a blast in each town, one big move per pet, the modes and a knockout.
+const at = (a, b, city) => versus(a, b, city, 'p1', 'p2');
+const fur = (a, b, city, cam) => ({ secs: 4, cfg: at(a, b, city), warm: 6, still: true, gap: 40, z: 4, cam });
+const move2 = (a, b, city, kind, gap, cam, flip) => ({ secs: 4.6, cfg: at(a, b, city), warm: 6, move: kind, gap, cam, z: 4, flip, low: true });
+Object.assign(SCENES, {
+  t2_furdanzig: fur('danzig', 'pumpkin', 'reno', [27, 15, 17, 1.2, -0.13, 1]),
+  t2_furpumpkin: { ...fur('pumpkin', 'danzig', 'reno', [31, 15, 16, 1.2, -0.12, 1]) },
+  t2_furshiloh: fur('shiloh', 'kyla', 'northpole', [36, 17, 18, 1.25, -0.13, 1]),
+  t2_boomreno: { secs: 4, cfg: at('pumpkin', 'danzig', 'reno'), warm: 6, still: true, gap: 40, z: 4, cam: [70, 10, 22, -0.12, 0.03, 0], blast: [[45, -46, 14, -34], [45, -32, 22, -34], [48, -18, 30, -34]] },
+  t2_reno: move2('danzig', 'clawdius', 'reno', 'special', 44, DUEL),
+  t2_zoom: move2('pumpkin', 'sucktron', 'sanfrancisco', 'ultimate', 60, CHASE, true),
+  t2_kitty: move2('kitty', 'yeti', 'northpole', 'special', 30, DUEL),
+  t2_atreyu: move2('atreyu', 'tessie', 'sanfrancisco', 'special', 52, DUEL, true),
+  t2_shiloh: move2('shiloh', 'yeti', 'northpole', 'special', 34, DUEL),
+  t2_kyla: move2('kyla', 'clawdius', 'reno', 'special', 52, BLAST, true),
+  t2_nova: move2('danzig', 'sucktron', 'reno', 'ultimate', 30, BLAST),
+  t2_vs: { secs: 9, hud: true, cfg: versus('pumpkin', 'danzig', 'reno'), warm: 9 },
+  t2_story: { secs: 9, hud: true, cfg: versus('kyla', 'tessie', 'sanfrancisco'), warm: 9 },
+  t2_ffa: { secs: 9, hud: true, cfg: { mode: 'ffa', city: 'northpole', players: ['shiloh', 'atreyu', 'kitty', 'yeti'].map((monster) => ({ monster, control: 'cpu' })) }, warm: 8 },
+  t2_rampage: { secs: 9, hud: true, cfg: { mode: 'rampage', city: 'sanfrancisco', players: [{ monster: 'pumpkin', control: 'p1' }] }, warm: 6, mash: true },
+  t2_ko: { secs: 7, hud: true, cfg: at('danzig', 'sucktron', 'reno'), warm: 6, win: true },
+});
 const sc = SCENES[scene];
 const browser = await puppeteer.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, protocolTimeout: 300000,
@@ -72,6 +94,7 @@ await page.setViewport({ width: 1920, height: 1080 });
 const peek = process.argv.includes('--peek'); // ten stills instead of a film
 page.on('pageerror', (e) => console.log('ERR', e.message));
 await page.evaluateOnNewDocument(() => {
+  navigator.getGamepads = () => []; // a controller in use on this computer must not play in the film
   // timers follow the film clock once window.__film is set
   const st = window.setTimeout, ct = window.clearTimeout, pn = performance.now.bind(performance), dn = Date.now;
   const F = window.__clock = { on: false, now: 0, base: 0, dbase: 0, q: new Map(), id: 1e6 };
@@ -94,7 +117,8 @@ await page.evaluate((sc) => {
   window.__clock.start();
   const ev = window.__ev = []; window.__t = -1;
   const A = E.audio; let loopId = 0;
-  const sfx = A.sfx, loop = A.loop;
+  const sfx = A.sfx, loop = A.loop, say = A.announce;
+  A.announce = (n) => { if (window.__t >= 0) ev.push({ t: window.__t, k: 'say', n }); return say(n); };
   A.sfx = (n, o) => { if (window.__t >= 0) ev.push({ t: window.__t, k: 'sfx', n, o }); return sfx(n, o); };
   A.loop = (n, o) => {
     const id = ++loopId; if (window.__t >= 0) ev.push({ t: window.__t, k: 'loop', n, o, id });
@@ -155,6 +179,7 @@ for (let i = 0; i < total; i++) {
       g.setMeter(0, { energy: 1, rage: 1 });
       g.press(0, { x: -Math.cos(a), y: Math.sin(a) * 0.8, [['ultimate', 'heavy', 'light', 'special', 'heavy', 'light', 'heavy', 'special'][k % 8]]: true }, 12);
     }
+    for (const [f, x, y, z] of sc.blast || []) if (i === f) { const V = window.E.render.camera.position.constructor, p = new V(x, y, z); window.E.match.city.damage(p, 26, 4000, new V(0, 0, -1)); window.E.fx.explosion(p, 3); }
     if (sc.win && i > 30 && i < 200 && i % 24 === 0) g.press(0, { [i % 48 ? 'heavy' : 'light']: true }, 6);
     window.E.tick((sc.slow || 1) / 60); if (!skip || i % 6 === 0) window.E.draw();
     window.__clock.advance(1000 / 60);

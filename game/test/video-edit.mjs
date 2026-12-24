@@ -1,5 +1,5 @@
 // Cuts the trailer: footage + titles + the game's own sound, timed in bars of a song (the trailer: 176 bpm, 44 bars = 60 s).
-//   node test/video-edit.mjs <workDir> <edit.json> <music.wav> <out.mp4> [--draft]
+//   node test/video-edit.mjs <workDir> <edit.json> <music.wav> <out.mp4> [--draft | --keep-titles | --sound-only]
 import puppeteer from 'puppeteer-core';
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, linkSync, rmSync } from 'node:fs';
@@ -25,6 +25,7 @@ clips.forEach((c, n) => {
     const id = `${n}:${e.id}`;
     if (e.t >= c.from + len) break;
     if (e.t < c.from) { if (e.k === 'loop') live.set(id, e); if (e.k === 'stop') live.delete(id); continue; }
+    if (e.k === 'say' && !(edit.liveVoice || []).includes(c.scene)) continue; // the announcer speaks where the edit says so
     if (['fight', 'round', 'win', 'lose'].includes(e.n) && !edit.jingles) continue;
     events.push({ ...e, id, t: T + e.t - c.from });
     if (e.k === 'loop') live.set(id, e); if (e.k === 'stop') live.delete(id);
@@ -33,6 +34,7 @@ clips.forEach((c, n) => {
 });
 for (const d of titles) if (d.hit !== false) events.push({ k: 'sfx', n: d.kind === 'plate' ? 'whoosh' : 'heavy', t: d.at + 0.02, o: { volume: 0.8 } });
 for (const [n, b, volume] of edit.sounds || []) events.push({ k: 'sfx', n, t: b * BAR, o: { volume } });
+for (const [n, b] of edit.say || []) events.push({ k: 'say', n, t: b * BAR });
 events.sort((x, y) => x.t - y.t);
 
 const browsers = [];
@@ -41,7 +43,9 @@ const page = async (f) => { const b = await launch(); browsers.push(b); const p 
 const soundJob = (async () => {
   const t0 = Date.now();
   const p = await page('sound.html');
-  writeFileSync(join(W, 'sfx.wav'), await pcmWav(await p.evaluate((e) => window.__mix(e[0], e[1]), [events, SECS])));
+  for (const [file, list] of [['sfx.wav', events.filter((e) => e.k !== 'say')], ['voice.wav', events.filter((e) => e.k === 'say')]]) {
+    writeFileSync(join(W, file), await pcmWav(await p.evaluate((e) => window.__mix(e[0], e[1]), [list, SECS])));
+  }
   console.log('sound mixed in', Date.now() - t0, 'ms');
 })();
 async function pcmWav(b64) {
@@ -51,7 +55,8 @@ async function pcmWav(b64) {
   return Buffer.concat([h, d]);
 }
 const dir = join(W, 'titles');
-const keep = process.argv.includes('--keep-titles');
+const soundOnly = process.argv.includes('--sound-only'); // new sound under the picture of the last run
+const keep = soundOnly || process.argv.includes('--keep-titles');
 if (!keep) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
 const name = (i) => join(dir, `${String(i).padStart(5, '0')}.png`);
 if (!keep) await Promise.all([0, 1, 2].map(async (w) => {
@@ -76,11 +81,11 @@ const queue = clips.map((c, i) => async () => {
     '-filter_complex', `[0:v]setpts=PTS-STARTPTS[b];[b][1:v]overlay=0:0:format=auto${end},format=yuv420p[v]`, '-map', '[v]', '-frames:v', String(len), '-r', String(FPS),
     '-c:v', 'libx264', '-preset', draft ? 'ultrafast' : 'medium', '-crf', draft ? '26' : '20', '-maxrate', '16M', '-bufsize', '24M', '-video_track_timescale', '60000', '-an', seg(i)]);
 });
-await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await queue.shift()(); }));
+if (!soundOnly) await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await queue.shift()(); }));
 writeFileSync(join(W, 'segs.txt'), clips.map((_, i) => `file '${seg(i).replace(/\\/g, '/')}'`).join('\n'));
-await run(['-i', music, '-i', join(W, 'sfx.wav'), '-filter_complex',
+await run(['-i', music, '-i', join(W, 'sfx.wav'), '-i', join(W, 'voice.wav'), '-filter_complex',
   `[0:a]aresample=48000,atrim=0:${SECS},volume=${edit.musicGain}[m];[1:a]volume=${edit.sfxGain},asplit[s1][s2];`
-  + `[m][s2]sidechaincompress=threshold=0.12:ratio=2.5:attack=8:release=220[md];[md][s1]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=192000,alimiter=limit=0.76:level=0:attack=2:release=60,aresample=48000,atrim=0:${SECS},afade=t=out:st=${SECS - (edit.fade || 0.7)}:d=${edit.fade || 0.7}[a]`,
+  + `[m][s2]sidechaincompress=threshold=0.12:ratio=2.5:attack=8:release=220[md];[md][s1]amix=inputs=2:normalize=0[bed];[2:a]volume=${edit.voiceGain || 1},asplit[v1][v2];[bed][v2]sidechaincompress=threshold=0.03:ratio=5:attack=15:release=260[low];[low][v1]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=192000,alimiter=limit=0.76:level=0:attack=2:release=60,aresample=48000,atrim=0:${SECS},afade=t=out:st=${SECS - (edit.fade || 0.7)}:d=${edit.fade || 0.7}[a]`,
   '-map', '[a]', '-c:a', 'pcm_s16le', join(W, 'mix.wav')]);
 await run(['-f', 'concat', '-safe', '0', '-i', join(W, 'segs.txt'), '-i', join(W, 'mix.wav'), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-t', String(SECS), '-movflags', '+faststart', out]);
 console.log('cut', out, clips.length, 'clips', titles.length, 'titles', events.length, 'sounds');
