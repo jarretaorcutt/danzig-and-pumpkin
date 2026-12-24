@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Danzig &amp; Pumpkin: Biggest Little Monsters</title>
-<meta name="description" content="A free giant-monster brawler for your browser. A black cat, a pit bull puppy, and two cities that had it coming.">
+<meta name="description" content="A free giant-monster brawler for your browser. Six real family pets, four monsters, and three towns that had it coming.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Danzig &amp; Pumpkin: Biggest Little Monsters">
-<meta property="og:description" content="A free giant-monster brawler for your browser. A black cat, a pit bull puppy, and two cities that had it coming.">
+<meta property="og:description" content="A free giant-monster brawler for your browser. Six real family pets, four monsters, and three towns that had it coming.">
 <meta property="og:url" content="https://jarretaorcutt.github.io/danzig-and-pumpkin/">
 <meta property="og:image" content="https://jarretaorcutt.github.io/danzig-and-pumpkin/media/share.jpg">
 <meta property="og:image:alt" content="The game logo between a black cat and a grey and white pit bull puppy">
@@ -31,9 +31,9 @@ h2{font:400 clamp(34px,5vw,56px)/1.05 var(--disp);letter-spacing:.03em;margin-bo
 video{width:100%;aspect-ratio:16/9;display:block;border:5px solid var(--paper);background:#000}
 .stars{display:grid;grid-template-columns:1fr 1fr;padding:0}
 .star{position:relative;min-height:380px;padding:44px max(24px,calc((100vw - 1120px)/2)) 40px;overflow:hidden;background:#4a16a8}
-.star+.star{background:#a8440a}
+.star:nth-child(2){background:#a8440a}.star:nth-child(3){background:#8f2a18}.star:nth-child(4){background:#22408f}.star:nth-child(5){background:#a32a6c}.star:nth-child(6){background:#7a1420}
 .star img{position:absolute;bottom:0;right:4%;height:88%;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff)}
-.star+.star{padding-left:44px}
+.star:nth-child(even){padding-left:44px}
 .star div{position:relative;max-width:230px;text-shadow:0 2px 6px #0009}
 .star h2{margin-bottom:8px;font-size:clamp(44px,5vw,68px)}
 .shots{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
@@ -45,7 +45,7 @@ figure{margin:0}
 table{border-collapse:collapse;width:100%;min-width:520px}
 th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid #f7eedb2e}
 footer{padding:36px 0 60px;border-top:1px solid #f7eedb2e;font-size:16px}
-@media(max-width:760px){.stars,.shots{grid-template-columns:1fr}.star,.star+.star{padding:32px 24px;min-height:400px}.star img{height:62%}section{padding:44px 0}.stars{padding:0}.star div{max-width:none}}
+@media(max-width:760px){.stars,.shots{grid-template-columns:1fr}.star,.star:nth-child(even){padding:32px 24px;min-height:400px}.star img{height:62%}section{padding:44px 0}.stars{padding:0}.star div{max-width:none}}
 @media(prefers-reduced-motion:reduce){.play{transition:none}}
 </style>
 </head>
@@ -53,7 +53,7 @@ footer{padding:36px 0 60px;border-top:1px solid #f7eedb2e;font-size:16px}
 <header class="hero">
   <div class="wrap">
     <h1><img class="logo" src="media/logo.svg" width="1000" height="470" alt="Danzig &amp; Pumpkin: Biggest Little Monsters"></h1>
-    <p>A black cat and a pit bull puppy are now the size of buildings. Pick one, then flatten Reno or San Francisco.</p>
+    <p>Six real family pets are now the size of buildings. Pick one, then flatten Reno, San Francisco or the North Pole.</p>
     <a class="play" href="play/">PLAY FREE</a>
     <small>Runs in your browser. Nothing to install. Best on a computer with a keyboard or controller.</small>
   </div>
@@ -63,13 +63,19 @@ footer{padding:36px 0 60px;border-top:1px solid #f7eedb2e;font-size:16px}
   <h2>One minute of mayhem</h2>
   <video controls preload="none" poster="media/title.jpg" src="media/trailer.mp4" aria-label="One-minute game trailer"></video>
 </section>
-<section class="stars" aria-label="The two stars">
+<section class="stars" aria-label="The six pets">
   <div class="star"><img src="media/danzig.png" alt="The real Danzig, a black cat with wide golden eyes" width="480" height="480" style="width:auto"><div><h2>Danzig</h2><p>The Midnight Menace. Black cat. No apologies.</p></div></div>
   <div class="star"><img src="media/pumpkin.png" alt="The real Pumpkin, a grey and white pit bull puppy in a pink collar" width="480" height="480" style="width:auto"><div><h2>Pumpkin</h2><p>The Wiggly Wrecking Ball. All love, all demolition.</p></div></div>
+  <div class="star"><img src="media/kitty.png" alt="The real Kitty, a tortoiseshell cat" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Kitty</h2><p>Known only as Kitty. Black belt in Kitty Fu.</p></div></div>
+  <div class="star"><img src="media/atreyu.png" alt="The real Atreyu, a black and white Boston terrier with a ball" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Atreyu</h2><p>Also known as Addy-Roo. Will not drop the ball.</p></div></div>
+  <div class="star"><img src="media/shiloh.png" alt="The real Shiloh, a pure white golden retriever" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Shiloh</h2><p>Fluffy, friendly, and wanted for toy theft.</p></div></div>
+  <div class="star"><img src="media/kyla.png" alt="The real Kyla, a black lab and retriever mix" width="480" height="480" loading="lazy" style="width:auto"><div><h2>Kyla</h2><p>Lab, retriever, and quite possibly kangaroo.</p></div></div>
 </section>
 <section class="wrap">
-  <h2>Four ways to break a city</h2>
+  <h2>Break everything</h2>
   <div class="shots">
+    <figure><img src="media/northpole.jpg" width="1280" height="720" loading="lazy" alt="The North Pole arena: a giant Christmas tree, candy canes and northern lights"><figcaption><b>New: the North Pole.</b> A giant tree, a toy factory and a town made of candy. All breakable.</figcaption></figure>
+    <figure><img src="media/family.jpg" width="1280" height="720" loading="lazy" alt="The character screen with Shiloh and Kitty picked"><figcaption><b>New: four more family pets.</b> Kitty Fu, Fetch, Polite Kisses and the Boing Boing Pounce.</figcaption></figure>
     <figure><img src="media/versus.jpg" width="1280" height="720" loading="lazy" alt="Pumpkin blasts Danzig across a Reno street with a bark"><figcaption><b>Versus.</b> Best of three rounds against the computer or a friend on the same keyboard.</figcaption></figure>
     <figure><img src="media/rampage.jpg" width="1280" height="720" loading="lazy" alt="Pumpkin stands in rubble as a casino comes down"><figcaption><b>Rampage.</b> Two minutes to flatten everything while tanks and helicopters object.</figcaption></figure>
     <figure><img src="media/nova.jpg" width="1280" height="720" loading="lazy" alt="Danzig's purple shockwave hits a giant robot vacuum"><figcaption><b>Story.</b> Five stages, ending with one very angry vacuum cleaner.</figcaption></figure>

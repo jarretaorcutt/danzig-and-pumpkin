@@ -1,4 +1,4 @@
-"""Cut Danzig and Pumpkin out of their reference photos into transparent portraits.
+"""Cut the family pets out of their reference photos into transparent portraits.
 
 Run from the project root:  python game/tools/make_portraits.py
 Each photo has a hand-drawn outline; GrabCut then finds the real fur edge within a band around it.
@@ -20,9 +20,27 @@ PUMPKIN = [(22, 238), (35, 190), (48, 130), (60, 75), (100, 45), (165, 35), (230
            (295, 760), (272, 690), (275, 645), (300, 630), (262, 588), (250, 545), (170, 532), (100, 512), (62, 487),
            (25, 485), (30, 440), (60, 350), (70, 290), (72, 200), (50, 205)]
 
+# outlines for the four newer pets, in the pixels of the original photo; `scale` enlarges small photos first
+KITTY = [(748, 662), (770, 647), (800, 660), (850, 702), (940, 692), (985, 660), (1045, 630), (1051, 720), (1062, 790),
+         (1070, 850), (1052, 920), (1052, 960), (1080, 1010), (1090, 1060), (1088, 1110), (650, 1110), (642, 1010),
+         (665, 940), (705, 900), (742, 880), (745, 800), (755, 740)]
+ATREYU = [(141, 112), (152, 108), (180, 135), (200, 165), (215, 168), (243, 166), (262, 138), (290, 108), (302, 110),
+          (298, 160), (288, 190), (282, 215), (290, 240), (297, 275), (302, 310), (310, 345), (310, 358), (262, 358),
+          (240, 350), (205, 356), (160, 348), (135, 327), (124, 305), (133, 283), (160, 264), (174, 252), (167, 225),
+          (163, 195), (150, 165)]
+SHILOH = [(150, 115), (190, 104), (235, 108), (275, 130), (300, 165), (325, 205), (332, 235), (318, 270), (298, 292),
+          (303, 320), (314, 370), (312, 420), (320, 460), (325, 480), (100, 480), (90, 440), (78, 390), (78, 340),
+          (95, 300), (88, 283), (62, 260), (59, 235), (72, 195), (85, 150), (110, 130)]
+KYLA = [(690, 700), (740, 688), (830, 687), (870, 705), (905, 740), (914, 790), (906, 837), (884, 832), (868, 822),
+        (868, 840), (900, 872), (950, 940), (1010, 1000), (1060, 1060), (1100, 1105), (1115, 1150), (722, 1150),
+        (712, 1080), (706, 1000), (700, 960), (700, 880), (675, 840), (665, 780), (650, 832), (635, 847), (625, 780), (640, 735)]
 
-def cut(src, outline, band, fade_from, fade_len):
+
+def cut(src, outline, band, fade_from, fade_len, scale=1):
     im = cv2.imread(src)
+    if scale != 1:
+        im = cv2.resize(im, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        outline = [(x * scale, y * scale) for x, y in outline]
     h, w = im.shape[:2]
     poly = np.zeros((h, w), np.uint8)
     cv2.fillPoly(poly, [np.array(outline, np.int32)], 255)
@@ -66,6 +84,44 @@ def pumpkin():
     finish(im, mask, "pumpkin.png")
 
 
+def kitty():
+    im, mask = cut("refs/kitty_photo.jpg", KITTY, 12, 1070, 12)
+    im = im.point(lambda v: int(255 * ((v / 255.0) ** 0.66)))
+    im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.15)).enhance(1.2)
+    finish(im, mask, "kitty.png")
+
+
+def atreyu():
+    im, mask = cut("refs/atreyu_photo.jpg", ATREYU, 12, 1044, 12, scale=3)
+    # the camera flash turned her eyes green: put the brown back
+    hsv = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2HSV)
+    h, w = hsv.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    near = np.zeros((h, w), bool)
+    for ex, ey in ((181, 217), (257, 219)):
+        near |= (xx - ex * 3) ** 2 + (yy - ey * 3) ** 2 < 33 ** 2
+    green = (near & (hsv[..., 0] > 38) & (hsv[..., 0] < 110) & (hsv[..., 1] > 45)).astype(np.float32)
+    green = cv2.GaussianBlur(cv2.dilate(green, np.ones((5, 5), np.uint8)), (0, 0), 1.5)[..., None]
+    px = np.asarray(im).astype(np.float32)
+    lum = px.mean(axis=2, keepdims=True)
+    px = px * (1 - green) + lum * np.array([0.46, 0.27, 0.16]) * green
+    im = Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)).point(lambda v: int(255 * ((v / 255.0) ** 0.85)))
+    finish(im, mask, "atreyu.png")
+
+
+def shiloh():
+    im, mask = cut("refs/shiloh_photo.jpg", SHILOH, 14, 1380, 12, scale=3)
+    # snow white: ease off the yellow of the room
+    im = Image.merge("RGB", [b.point(lambda v, g=g: min(255, int(255 * ((v / 255.0) ** 0.9) * g))) for b, g in zip(im.split(), (1.0, 1.02, 1.12))])
+    finish(im, mask, "shiloh.png")
+
+
+def kyla():
+    im, mask = cut("refs/kyla_photo.jpg", KYLA, 12, 1110, 12)
+    im = im.point(lambda v: int(255 * ((v / 255.0) ** 0.74)))
+    finish(ImageEnhance.Contrast(im).enhance(1.08), mask, "kyla.png")
+
+
 def finish(im, mask, name):
     img = ImageEnhance.Sharpness(im).enhance(1.3).convert("RGBA")
     img.putalpha(mask)
@@ -82,6 +138,8 @@ def finish(im, mask, name):
 
 
 if __name__ == "__main__":
-    danzig()
-    pumpkin()
+    import sys
+    makers = {f.__name__: f for f in (danzig, pumpkin, kitty, atreyu, shiloh, kyla)}
+    for name in sys.argv[1:] or makers:
+        makers[name]()
     print("ok")

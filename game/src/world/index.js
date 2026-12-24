@@ -12,7 +12,11 @@ import { SignAtlas, Riders, registerTrimTypes } from './decor.js';
 import { GroundPainter, groundMaterial, terrainMesh, apronTextures, GROUND_EXTENT } from './ground.js';
 import { skyMesh } from './sky.js';
 import { buildReno } from './reno.js';
+import { buildNorthPole } from './northpole.js';
 import { buildSanFrancisco } from './sanfrancisco.js';
+
+const BUILDERS = { reno: buildReno, sanfrancisco: buildSanFrancisco, northpole: buildNorthPole };
+const SEEDS = { reno: 1868, sanfrancisco: 1906, northpole: 1225 };
 
 /** Wrap fx so a missing effect can never break the city. */
 function safeFx(fx) {
@@ -68,7 +72,7 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
 
   const C = {
     id: meta.id, quality, low, group, U, parts, material, painter, fx: effects, bus,
-    rand: rng(meta.id === 'reno' ? 1868 : 1906),
+    rand: rng(SEEDS[meta.id] ?? 1868),
     groundStatic: () => 0,
     followers: [], anims: [], disposables, lightsDirty: false,
   };
@@ -91,7 +95,7 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
   const riders = new Riders({ group, parts, sys, fx: effects, groundHeight });
   Object.assign(C, { sys, props, atlas, riders, chunks });
 
-  const layout = meta.id === 'sanfrancisco' ? buildSanFrancisco(C) : buildReno(C);
+  const layout = (BUILDERS[meta.id] ?? buildReno)(C);
   const theme = layout.theme;
 
   sys.finalize();

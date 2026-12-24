@@ -95,6 +95,12 @@ export class Monster {
     }
 
     this.rig = new Rig(bones, bind, species);
+    if (species.prop) {
+      // a toy that appears in the paws or the mouth during some animations
+      this.prop = species.prop.build();
+      this.prop.visible = false;
+      this.inner.add(this.prop);
+    }
     // bodies are sculpted at species.height; the roster decides how big they stand in the city
     this.inner.scale.setScalar(this.height / species.height);
 
@@ -202,6 +208,24 @@ export class Monster {
     ctx.t = t;
     this.rig.apply(this.pose, ctx);
 
+    if (this.prop) {
+      const sp = this.species.prop;
+      const paws = sp.hands.includes(a), jaws = !paws && !!this.carryToy && sp.mouth.includes(a);
+      this.prop.visible = paws || jaws;
+      if (this.prop.visible) {
+        const s = this.species.sockets;
+        this.inner.updateWorldMatrix(true, true);
+        if (paws) {
+          this._socket(s.handL, _v);
+          this._socket(s.handR, _w);
+          _v.add(_w).multiplyScalar(0.5);
+        } else this._socket(s.mouth, _v);
+        this.inner.worldToLocal(_v);
+        this.prop.position.copy(_v);
+        this.prop.rotation.set(0, 0, Math.sin(ctx.time * 9) * 0.35);
+      }
+    }
+
     // materials: flash, rage and glow
     this.flashLeft = Math.max(0, this.flashLeft - dt);
     const flash = this.flashLeft > 0 ? Math.min(1, (this.flashLeft / this.flashDur) * 1.4) : 0;
@@ -278,6 +302,7 @@ export class Monster {
   dispose() {
     this.root.removeFromParent();
     for (const m of this.materials) m.dispose();
+    this.prop?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.skeleton.dispose();
     // geometry is cached and shared between instances
   }

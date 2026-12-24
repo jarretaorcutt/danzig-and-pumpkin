@@ -31,7 +31,7 @@ const TIPS = [
   ['CLIMB', 'Jump at a wall to hang on. Punch chunks out, leap off, ride it down.'],
   ['THROW STUFF', 'Grab beside a tank, car or cable car to lift it, then grab again to hurl it.'],
   ['METERS', '<b class="en">Blue</b> energy fires your special. A full <b class="rg">red</b> rage bar unlocks the ultimate.'],
-  ['PICKUPS', 'Bone heals. Fish restores energy. Catnip fills rage.'],
+  ['PICKUPS', 'Bone heals. Fish restores energy. Catnip fills rage. Toys give a bit of both, and Shiloh keeps them.'],
   ['RAMPAGE', '120 seconds of demolition. Keep hitting to hold the combo multiplier.'],
 ];
 

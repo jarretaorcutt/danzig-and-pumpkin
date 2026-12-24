@@ -6,8 +6,12 @@ import { ANIM, neonText, signPanel, tagPart } from './decor.js';
 import { patchParts } from './parts.js';
 import danzigUrl from '../../assets/danzig.png';
 import pumpkinUrl from '../../assets/pumpkin.png';
+import kittyUrl from '../../assets/kitty.png';
+import atreyuUrl from '../../assets/atreyu.png';
+import shilohUrl from '../../assets/shiloh.png';
+import kylaUrl from '../../assets/kyla.png';
 
-export const PHOTOS = { danzig: danzigUrl, pumpkin: pumpkinUrl };
+export const PHOTOS = { danzig: danzigUrl, pumpkin: pumpkinUrl, kitty: kittyUrl, atreyu: atreyuUrl, shiloh: shilohUrl, kyla: kylaUrl };
 
 export function faceCells(g, face, j0 = 0, j1 = g.levels - 1) {
   const out = [];

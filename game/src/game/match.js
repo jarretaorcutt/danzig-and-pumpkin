@@ -1,7 +1,7 @@
 // One match of any mode: sets up the city and monsters, runs the simulation, rules and cinematics.
 import * as THREE from 'three';
 import { createCity } from '../world/index.js';
-import { rosterById } from '../monsters/roster.js';
+import { rosterById, PETS, SIDEKICK } from '../monsters/roster.js';
 import { cityById } from '../world/cities.js';
 import { STORY } from '../core/constants.js';
 import { clamp, wrapAngle, yawOf } from '../core/math.js';
@@ -28,11 +28,18 @@ const STAGE_POWER = [0.86, 0.92, 1.0, 0.97, 1.06];
 const WIN_LINES = {
   danzig: 'Danzig has seen enough. Nap time.',
   pumpkin: 'Pumpkin wants belly rubs. Immediately.',
+  kitty: 'Kitty bows. Kitty does not mean it.',
+  atreyu: 'Atreyu brings the ball back. Again. Again. Again.',
+  shiloh: 'Shiloh kisses everyone goodbye and leaves with their toys.',
+  kyla: 'Kyla has the couch. Kyla will always have the couch.',
   tessie: 'Tessie slips back under the surface. For now.',
   clawdius: 'The Emperor accepts your surrender.',
   yeti: 'The Yeti heads home, very pleased with himself.',
   sucktron: 'Suck-O-Tron 9000: floor is now clean.',
 };
+
+const ATTRACT = [['danzig', 'pumpkin'], ['kitty', 'kyla'], ['shiloh', 'atreyu'], ['danzig', 'kitty'], ['pumpkin', 'shiloh'], ['atreyu', 'kyla']];
+let attractTurn = 0;
 
 export class Match {
   constructor(game, config, { seed = 1 } = {}) {
@@ -126,7 +133,7 @@ export class Match {
     const out = [];
     if (this.mode === 'story') {
       const player = players[0] || { monster: 'danzig', control: 'p1' };
-      const hero = player.monster === 'pumpkin' ? 'pumpkin' : 'danzig';
+      const hero = PETS.includes(player.monster) ? player.monster : 'danzig';
       const foe = this.stageDef.foe;
       out.push({ id: hero, control: player.control, team: 0 });
       const mercy = Math.min(3, c.mercy || 0);
@@ -134,12 +141,14 @@ export class Match {
         id: foe, control: 'cpu', team: 1, hpMul: STAGE_HP[this.stage] * (1 - 0.1 * mercy), powerScale: cpuPower * STAGE_POWER[this.stage] * (1 - 0.08 * mercy),
         scale: this.stageDef.boss ? 1.2 : 1, variant: this.stageDef.boss ? 1 : 0,
       });
-      if (this.stageDef.ally) out.push({ id: hero === 'danzig' ? 'pumpkin' : 'danzig', control: 'cpu', team: 0, hpMul: 0.85, powerScale: 0.62, ally: true });
+      if (this.stageDef.ally) out.push({ id: SIDEKICK[hero] || 'pumpkin', control: 'cpu', team: 0, hpMul: 0.85, powerScale: 0.62, ally: true });
     } else if (this.mode === 'rampage') {
       const humans = players.length ? players.slice(0, 2) : [{ monster: 'danzig', control: 'p1' }];
       for (const p of humans) out.push({ id: p.monster, control: p.control, team: 0 });
     } else if (this.mode === 'attract') {
-      out.push({ id: 'danzig', control: 'cpu', team: 0 }, { id: 'pumpkin', control: 'cpu', team: 1 });
+      // the title screen works its way round the family
+      const [a, b] = ATTRACT[attractTurn++ % ATTRACT.length];
+      out.push({ id: a, control: 'cpu', team: 0 }, { id: b, control: 'cpu', team: 1 });
     } else {
       let list = players.slice(0, 4);
       if (this.mode === 'versus') list = list.slice(0, 2);
@@ -527,8 +536,9 @@ export class Match {
       f.cine('victory');
     });
     this.cameraDir.closeup(hero, { angle: 0.1, distance: 126, rise: 1.3, aim: 1.12, spin: 0.07, push: 10, blend: 1.4, base: hero.yaw });
-    this.ui.announce('THE CITIES ARE SAVED!', { sub: 'Danzig & Pumpkin: Biggest Little Monsters', duration: 4, style: 'win' });
-    this.audio.announce('Danzig and Pumpkin save the day!');
+    const [star, pal] = pets.map((f) => rosterById(f.id).name).map((n) => n[0] + n.slice(1).toLowerCase());
+    this.ui.announce('THE CITIES ARE SAVED!', { sub: `${star} & ${pal || 'Friends'}: Biggest Little Monsters`, duration: 4, style: 'win' });
+    this.audio.announce(`${star} and ${pal || 'friends'} save the day!`);
     this.audio.music('victory');
   }
 
@@ -573,7 +583,7 @@ export class Match {
         canRetry = !won;
         title = won ? (final ? 'THE BIGGEST LITTLE HEROES' : 'STAGE CLEAR') : 'DEFEATED';
         sub = won
-          ? (final ? 'Reno and San Francisco are safe. Danzig demands breakfast. Pumpkin demands belly rubs.' : `${rosterById(this.stageDef.foe).name} has been sent packing.`)
+          ? (final ? 'Reno, San Francisco and the North Pole are safe. Every pet in the family now demands breakfast.' : `${rosterById(this.stageDef.foe).name} has been sent packing.`)
           : 'Shake it off. Good pets try again.';
       } else {
         const anyHuman = humans.length > 0;

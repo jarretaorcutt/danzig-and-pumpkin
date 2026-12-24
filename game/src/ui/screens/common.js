@@ -57,6 +57,7 @@ export function statBars(def) {
 
 const MOVE_KIND = {
   beam: 'Sustained beam', sonic: 'Shockwave bark', projectile: 'Ranged barrage', vacuum: 'Drags foes in',
+  kittyfu: 'Flurry and flying kick', fetch: 'Toy comes right back', kiss: 'Kisses near, hearts far', pounce: 'Triple bounce attack',
   nova: 'Huge area blast', charge: 'Unstoppable rush', megabeam: 'Giant beam',
 };
 

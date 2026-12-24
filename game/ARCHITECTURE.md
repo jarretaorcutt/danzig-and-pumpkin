@@ -12,7 +12,7 @@ It is an **original** giant-monster brawler: an arena city, grabs and throws, be
 ## Ground rules
 - Three.js r188 via `import * as THREE from 'three'` (addons from `three/addons/...`). No other runtime libraries.
 - No network at runtime, no external files: geometry, textures (canvas), sound and music are all made in code.
-  The only binary assets are `assets/danzig.png` and `assets/pumpkin.png` (imported; the build inlines them).
+  The only binary assets are the six pet photos in `assets/` (imported; the build inlines them).
 - ES modules. Y is up. 1 unit = 1 m. Monsters are 21-29 units tall. Arena: x,z in [-240, 240].
 - Performance: 60 fps at 1080p on an RTX 3060, and usable on a mid laptop at "medium". Keep draw calls under ~500
   and triangles under ~900k. Use InstancedMesh and merged geometry. Do not allocate in per-frame hot loops.
@@ -150,7 +150,7 @@ config:
   city: 'reno' | 'sanfrancisco',     // ignored by story
   difficulty: 'easy' | 'normal' | 'hard' }
 ```
-story: one player, monster must be danzig or pumpkin. versus: exactly 2 players. ffa: 3-4, up to 2 human.
+story: one player, monster must be one of the family pets (`PETS`). versus: exactly 2 players. ffa: 3-4, up to 2 human.
 rampage: 1 or 2 humans (co-op), no CPU monsters.
 
 hud:

@@ -1,16 +1,18 @@
-// Bone = heal, fish = energy, catnip = rage. Parachuted in or shaken loose from collapsing buildings.
+// Bone = heal, fish = energy, catnip = rage, toy = a bit of everything (Shiloh's favourite). Parachuted in or shaken loose from collapsing buildings.
 import * as THREE from 'three';
 import { makePickup, PICKUP_COLORS } from './models.js';
 
 const P = new THREE.Vector3();
-const TYPES = ['bone', 'fish', 'catnip'];
+const TYPES = ['bone', 'fish', 'catnip', 'toy'];
+const RANDOM = 3; // toys never turn up by accident
 const LIFETIME = 24;
 const MAX = 5;
 
-const modelPool = { bone: [], fish: [], catnip: [] };
+const modelPool = { bone: [], fish: [], catnip: [], toy: [] };
 
 export function createPickups(m) {
   const items = [];
+  let toyT = 5;
 
   function remove(i) {
     const it = items[i];
@@ -21,7 +23,7 @@ export function createPickups(m) {
 
   function spawn(type, x, z, fromY = 110) {
     if (items.length >= MAX) remove(0);
-    const kind = TYPES.includes(type) ? type : TYPES[Math.floor(m.rng() * TYPES.length)];
+    const kind = TYPES.includes(type) ? type : TYPES[Math.floor(m.rng() * RANDOM)];
     const model = modelPool[kind].pop() || makePickup(kind);
     const it = { type: kind, model, pos: new THREE.Vector3(x, fromY, z), age: 0, falling: true, taken: false };
     model.group.position.copy(it.pos);
@@ -59,6 +61,17 @@ export function createPickups(m) {
       f.energy = Math.min(1, f.energy + 0.7);
       m.fx.text(P, '+ENERGY', { color, size: 1.5 });
       m.audio.sfx('pickup', { pan: m.pan(f.pos) });
+    } else if (it.type === 'toy') {
+      f.heal(0.03);
+      f.energy = Math.min(1, f.energy + 0.3);
+      if (f.id === 'shiloh') {
+        // hers now
+        f.toyT = 9;
+        f.model.carryToy = true;
+        f.addRage(0.18);
+      }
+      m.fx.text(P, f.id === 'shiloh' ? 'MINE!' : '+TOY', { color, size: 1.5 });
+      m.audio.sfx('squeak', { pan: m.pan(f.pos) });
     } else {
       f.addRage(0.55);
       m.fx.text(P, '+RAGE', { color, size: 1.5 });
@@ -83,6 +96,23 @@ export function createPickups(m) {
       }
     },
     update(dt) {
+      // toys rain down for Shiloh, and she runs faster with one in her mouth
+      const shiloh = m.fighters.find((f) => f.id === 'shiloh' && f.alive);
+      if (shiloh) {
+        toyT -= dt;
+        if (toyT <= 0) {
+          toyT = 13 + m.rng() * 4;
+          if (!items.some((it) => it.type === 'toy') && items.length < MAX) {
+            const a = m.rng() * Math.PI * 2, r = 34 + m.rng() * 26;
+            spawn('toy', Math.max(-200, Math.min(200, shiloh.pos.x + Math.cos(a) * r)), Math.max(-200, Math.min(200, shiloh.pos.z + Math.sin(a) * r)));
+          }
+        }
+        for (const f of m.fighters) {
+          if (!(f.toyT > 0)) continue;
+          f.toyT -= dt;
+          if (f.toyT <= 0) f.model.carryToy = false;
+        }
+      }
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
         it.age += dt;

@@ -1,11 +1,10 @@
 // Monster select: fighting-game card strip, player panels, CPU / P2 slots.
 import { h, clickable, button, esc, pulse } from '../dom.js';
 import { burstPath, pawIcon } from '../art.js';
-import { ROSTER, rosterById } from '../../monsters/roster.js';
+import { ROSTER, PETS, SIDEKICK, rosterById } from '../../monsters/roster.js';
 import { hintBar, statBars, moveList } from './common.js';
 
 const ORDER = [...ROSTER.map((m) => m.id), 'random'];
-const PETS = ['danzig', 'pumpkin'];
 const SHORT = { tessie: 'TESSIE', yeti: 'YETI', sucktron: 'SUCK-O-TRON' };
 const MODE_NAME = { story: 'STORY', versus: 'VERSUS', ffa: 'FREE-FOR-ALL', rampage: 'RAMPAGE' };
 
@@ -255,8 +254,8 @@ export function selectScreen(ctx) {
 
   function infoHTML() {
     if (mode === 'story') {
-      const hero = slots[0].monster === 'pumpkin' ? 'PUMPKIN' : 'DANZIG';
-      const pal = hero === 'DANZIG' ? 'PUMPKIN' : 'DANZIG';
+      const hero = slots[0].monster === 'random' ? 'ANY PET' : rosterById(slots[0].monster).name;
+      const pal = SIDEKICK[slots[0].monster] ? rosterById(SIDEKICK[slots[0].monster]).name : 'A FRIEND';
       return `<div class="dp-panel-top"><span class="dp-chip dp-chip-info">STORY</span><span class="dp-state">5 STAGES</span></div>
         <div class="dp-info-big">NOBODY<br>NAPS</div>
         <p class="dp-blurb">A casino-sized vacuum is loose and three more troublemakers came with it.</p>

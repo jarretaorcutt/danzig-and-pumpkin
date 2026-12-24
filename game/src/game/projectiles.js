@@ -37,7 +37,8 @@ export function createProjectiles(m) {
       gravity: o.gravity || 0, radius: o.radius || 2, ttl: o.ttl ?? 3, age: 0,
       homing: o.homing || 0, target: o.target || null, hit: o.hit, splash: o.splash || 0,
       cityR: o.cityR ?? 5, cityPower: o.cityPower ?? 15, spin: o.spin || 0,
-      item: o.item || null, onImpact: o.onImpact || null, smoke: 0,
+      item: o.item || null, onImpact: o.onImpact || null, smoke: 0, ghost: !!o.ghost,
+      boomerang: o.boomerang || 0, back: o.back || null, returning: false, hitSet: o.boomerang ? new Set() : null,
     };
     mesh.position.copy(p.pos);
     mesh.visible = true;
@@ -86,6 +87,10 @@ export function createProjectiles(m) {
       case 'bubble':
         m.fx.splash(at, 0.55);
         break;
+      case 'hairball':
+        m.fx.debris(at, { count: 12, color: 0x2a1c14, size: 0.8 });
+        m.fx.dust(at, 1.2);
+        break;
       case 'boulder':
         m.fx.debris(at, { count: 14, color: 0xd8f0ff, size: 1.3 });
         m.fx.dust(at, 1.8);
@@ -115,6 +120,56 @@ export function createProjectiles(m) {
         break;
     }
     p.onImpact?.(at);
+  }
+
+  /** A boomerang passes through what it hits, turns round, and ends in its owner's paws. */
+  function boomerang(p) {
+    const f = p.owner;
+    const turn = () => {
+      if (p.returning) return;
+      p.returning = true;
+      p.hit = p.back || p.hit;
+      p.hitSet.clear();
+      p.target = f;
+      p.homing = 7;
+      p.vel.multiplyScalar(-0.35);
+      m.audio.sfx('whoosh', { pan: m.pan(p.pos), pitch: 0.8 });
+    };
+    if (!p.returning && p.age > p.boomerang) turn();
+    for (const e of m.fighters) {
+      if (e === f || e.team === p.team || p.hitSet.has(e) || !targetable(e)) continue;
+      if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > e.radius * 0.95 + p.radius) continue;
+      if (p.pos.y < e.pos.y - p.radius || p.pos.y > e.pos.y + e.height + p.radius) continue;
+      p.hitSet.add(e);
+      applyHit(m, f, e, p.hit, p.vel.x, p.vel.z);
+    }
+    for (const u of m.military.units) {
+      if (!u.alive || p.hitSet.has(u) || p.pos.distanceTo(u.pos) > u.radius + p.radius) continue;
+      p.hitSet.add(u);
+      m.military.damage(u, p.hit.dmg * 1.5, f);
+    }
+    const floor = m.city.groundHeight(p.pos.x, p.pos.z) + p.radius;
+    if (p.pos.y < floor) p.pos.y = floor;
+    if (!p.returning) {
+      P.copy(p.pos);
+      const out = Math.abs(p.pos.x) > ARENA_HALF || Math.abs(p.pos.z) > ARENA_HALF;
+      if (out || m.city.collideCircle(P, p.radius * 0.5, 1)) {
+        if (!out) m.damageCity(f, p.pos, p.cityR, p.cityPower * f.powerMul(), D.copy(p.vel).normalize());
+        turn();
+      }
+    } else {
+      p.vel.setLength(Math.min(190, 70 + (p.age - p.boomerang) * 260));
+      if (Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z) < f.radius + 5) {
+        if (f.alive) {
+          P.set(f.pos.x, f.pos.y + f.height + 6, f.pos.z);
+          m.fx.text(P, 'GOOD CATCH!', { color: 0xff6a60, size: 1 });
+          f.energy = Math.min(1, f.energy + 0.06);
+          m.audio.sfx('squeak', { pan: m.pan(f.pos), pitch: 1.2 });
+        }
+        return true;
+      }
+    }
+    return p.age > p.ttl || !f.alive;
   }
 
   return {
@@ -148,6 +203,14 @@ export function createProjectiles(m) {
         if (p.type === 'missile') {
           p.smoke -= dt;
           if (p.smoke <= 0) { p.smoke = 0.07; m.fx.smoke(p.pos, 0.35, 0.3); }
+        }
+
+        if (p.boomerang || p.ghost) {
+          if (p.ghost ? p.age > p.ttl : boomerang(p)) {
+            release(p);
+            live.splice(i, 1);
+          }
+          continue;
         }
 
         let struck = false;

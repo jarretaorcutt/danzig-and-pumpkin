@@ -2,7 +2,7 @@
 
 [![The game logo between the real Danzig, a black cat, and the real Pumpkin, a grey and white pit bull puppy](docs/media/share.jpg)](https://jarretaorcutt.github.io/danzig-and-pumpkin/play/)
 
-**A black cat and a pit bull puppy are now the size of buildings. Pick one, then flatten Reno or San Francisco.**
+**Six real family pets are now the size of buildings. Pick one, then flatten Reno, San Francisco or the North Pole.**
 
 ### [Play in your browser](https://jarretaorcutt.github.io/danzig-and-pumpkin/play/) &nbsp;·&nbsp; [Watch the one-minute trailer](https://jarretaorcutt.github.io/danzig-and-pumpkin/media/trailer.mp4) &nbsp;·&nbsp; [Download](https://github.com/jarretaorcutt/danzig-and-pumpkin/releases/latest)
 
@@ -13,17 +13,33 @@ Free, nothing to install. The whole game is one HTML file, so the download also 
 | ![Pumpkin blasts Danzig across a Reno street with a bark](docs/media/versus.jpg) | ![Pumpkin wrapped in fire in San Francisco, about to charge](docs/media/zoomies.jpg) |
 | ![Pumpkin stands in rubble as a casino comes down](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
 
+### New in 1.1: the family arrives for Christmas
+
+![Shiloh and Kyla face off at the North Pole under the northern lights](docs/media/northpole.jpg)
+
+![The six family pets on the character screen, with Shiloh and Kitty picked](docs/media/family.jpg)
+
+| Pet | Special | Ultimate |
+|---|---|---|
+| **Danzig**, black cat | Amber Glare | Nine Lives Nova |
+| **Pumpkin**, pit bull puppy | Mega Bark | The Zoomies |
+| **Kitty**, tortoiseshell cat | Kitty Fu | The Stink Eye |
+| **Atreyu**, Boston terrier | Fetch! | Addy-Roo Zoomies |
+| **Shiloh**, snow white golden | Polite Kisses | Crime Spree |
+| **Kyla**, black lab and retriever mix | Boing Boing Pounce | Couch Commander |
+
 ## Why I made it
 
 I love *Rampage* and the old Godzilla fighting games, and I love these two animals. So I made them the main characters.
+Then the rest of the family's pets wanted in.
 It's a Christmas present for my family, and it's also here to show students what one person can build with AI and a good
 idea. Play it, read the code, then make one starring your own pets.
 
 ## What you get
 
-- **Six monsters.** Danzig and Pumpkin are real pets. Tahoe Tessie, Clawdius, the Mount Rose Yeti and Suck-O-Tron 9000,
+- **Ten monsters.** Six are real family pets. Tahoe Tessie, Clawdius, the Mount Rose Yeti and Suck-O-Tron 9000,
   a vacuum cleaner that learned to walk, are not.
-- **Two cities that fall down.** Punch buildings, climb them, or throw somebody through them.
+- **Three towns that fall down:** Reno, San Francisco and the North Pole. Punch buildings, climb them, or throw somebody through them.
 - **Four modes.** Story, Versus, Free for All and Rampage, with one or two players on the same computer.
 - **Special attacks and ultimates**, including Mega Bark, Nine Lives Nova and The Zoomies.
 
@@ -47,8 +63,8 @@ Chrome on Windows. Real controllers and phones have had less testing, so please
 ## How it was made
 
 Built and directed by **Jarret Orcutt** with Claude, from Anthropic. The monsters, cities, effects, sounds and music are
-all made by code, with [three.js](https://threejs.org) and Web Audio. The only pictures in the game are the two pets'
-photos. The trailer was filmed in the game and cut to its title song.
+all made by code, with [three.js](https://threejs.org) and Web Audio. The only pictures in the game are the six pets'
+photos. The North Pole music is a rock medley of traditional, public-domain carols. The trailer was filmed in the game and cut to its title song.
 
 ## I teach AI
 
@@ -80,7 +96,7 @@ Chrome; set `CHROME_PATH` if it can't find yours.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos of Danzig and Pumpkin are not: please don't reuse them.
+The code is under the [MIT license](LICENSE). The photos of the pets are not: please don't reuse them.
 three.js keeps its own MIT license, included in the built game.
 
 This is an original fan-of-the-genre game. It isn't affiliated with or endorsed by the makers of *Rampage*, *Godzilla* or

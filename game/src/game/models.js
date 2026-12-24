@@ -202,7 +202,7 @@ export function makeHelicopter() {
 }
 
 // ---- pickups -----------------------------------------------------------------------------------------
-export const PICKUP_COLORS = { bone: 0xff8a7a, fish: 0x48c8ff, catnip: 0x74ff62 };
+export const PICKUP_COLORS = { bone: 0xff8a7a, fish: 0x48c8ff, catnip: 0x74ff62, toy: 0xff7ac0 };
 
 function pickupGeometry(type) {
   return once(`pickup-${type}`, () => {
@@ -229,6 +229,14 @@ function pickupGeometry(type) {
         parts.push(part(ball(0.44, 10, 8), 0xffffff, [2.0, 0.35, side * 0.6]));
         parts.push(part(ball(0.23, 8, 6), 0x0a0a12, [2.14, 0.37, side * 0.94]));
       }
+    } else if (type === 'toy') {
+      // a rattle leaning on a red ball
+      parts.push(part(ball(1.7, 20, 14), 0xe83038, [1.1, -0.9, 0]));
+      parts.push(part(new THREE.TorusGeometry(1.72, 0.2, 8, 28), 0xffffff, [1.1, -0.9, 0], [0, 0.6, 0]));
+      parts.push(part(cyl(0.3, 0.3, 3.6, 12), 0xfff0c0, [-0.6, 0.9, 0.9], [0, 0, 0.7]));
+      parts.push(part(ball(1.25, 18, 12), 0x54c8f0, [-1.9, 2.3, 0.9]));
+      parts.push(part(new THREE.TorusGeometry(1.28, 0.2, 8, 24), 0xffd23c, [-1.9, 2.3, 0.9], [Math.PI / 2, 0.7, 0]));
+      parts.push(part(new THREE.TorusGeometry(0.75, 0.28, 8, 18), 0xff6fb0, [0.95, -0.95, 1.7]));
     } else {
       const leaf = new THREE.Shape();
       leaf.moveTo(0, 0);
@@ -350,6 +358,31 @@ export function makePickup(type) {
   chute.add(canopy, new THREE.LineSegments(cordGeo, once('mat-cords', () => new THREE.LineBasicMaterial({ color: 0xdddddd }))));
   group.add(item, ring, column, chute);
   return { group, item, ring, column, chute };
+}
+
+/** Kyla's big red recliner, seat about 5 units up. */
+export function makeCouch() {
+  const geo = once('geo-couch', () => {
+    const red = 0xa81c26, lit = 0xc42a32, dark = 0x6c1018;
+    const soft = (w, h, d, r = 0.7) => {
+      const s = new THREE.Shape();
+      const x = w / 2 - r, y = h / 2 - r;
+      s.absarc(x, y, r, 0, Math.PI / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI);
+      s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2);
+      return new THREE.ExtrudeGeometry(s, { depth: d - 0.8, bevelEnabled: true, bevelSize: 0.4, bevelThickness: 0.4, bevelSegments: 2, curveSegments: 5 }).translate(0, 0, -(d - 0.8) / 2);
+    };
+    const parts = [
+      part(soft(18, 3.4, 12), dark, [0, 1.8, 0]),
+      part(soft(8.2, 2.4, 11), lit, [-4.2, 4.1, 0.8]), part(soft(8.2, 2.4, 11), lit, [4.2, 4.1, 0.8]),
+      part(soft(8.6, 11, 3), red, [-4.4, 9, -5.6], [-0.18, 0, 0]), part(soft(8.6, 11, 3), red, [4.4, 9, -5.6], [-0.18, 0, 0]),
+      part(soft(3, 6.4, 12.5), red, [-10, 3.6, 0]), part(soft(3, 6.4, 12.5), red, [10, 3.6, 0]),
+      part(soft(16, 1.6, 6), lit, [0, 3.2, 9], [0.18, 0, 0]),
+    ];
+    return merge(parts);
+  });
+  const mesh = new THREE.Mesh(geo, once('mat-couch', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, emissive: 0x300408 })));
+  mesh.castShadow = true;
+  return mesh;
 }
 
 // ---- telegraphs --------------------------------------------------------------------------------------

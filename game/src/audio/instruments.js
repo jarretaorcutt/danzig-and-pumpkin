@@ -305,6 +305,20 @@ function twang(midi, { bend = false, seed = 31 } = {}) {
   return done([out], 0.7, TSR, { out: 0.2 });
 }
 
+/** A bright glockenspiel bar for Christmas tunes. */
+function bell(midi) {
+  const f = midiHz(midi);
+  const parts = [[1, 1, 3.2], [2.756, 0.42, 6.5], [5.404, 0.2, 13], [8.93, 0.07, 26]].filter(([k]) => f * k < TSR * 0.45);
+  const osc = parts.map(() => new Osc(0, TSR));
+  const out = render(1.5, (t) => {
+    let v = 0;
+    for (let i = 0; i < parts.length; i++) v += osc[i].sin(f * parts[i][0]) * parts[i][1] * Math.exp(-t * parts[i][2]);
+    return v * Math.min(1, t / 0.0015);
+  }, TSR);
+  normalize([out], 1);
+  return done([out], 0.5, TSR, { out: 0.3 });
+}
+
 /** Tight clean chord chop. */
 function stab(notes, { seed = 41 } = {}) {
   const out = silence(0.5, TSR);
@@ -561,6 +575,7 @@ export function renderInstrument({ inst, notes, dur, mode, bend, take = 0 }) {
     case 'gtr': return powerChord(m, { muted: mode === 'mute', seed: m + take * 7 });
     case 'riff': return powerChord(m, { muted: mode === 'mute', seed: m + 3 + take * 7, single: true });
     case 'lead': return leadNote(m, dur, { bend });
+    case 'bell': return bell(m);
     case 'twang': return twang(m, { bend });
     case 'stab': return stab(notes);
     case 'bass': return bassNote(m, dur);

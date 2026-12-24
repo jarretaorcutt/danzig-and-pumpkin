@@ -116,7 +116,7 @@ export function createBrain(m, f, difficulty = 'normal') {
     let best = null, bd = Infinity;
     for (const it of m.pickups.items) {
       const d = Math.hypot(it.pos.x - f.pos.x, it.pos.z - f.pos.z);
-      const want = it.type === 'bone' ? (hurt ? 150 : 25) : it.type === 'fish' ? (f.energy < 0.4 ? 80 : 30) : 90;
+      const want = it.type === 'bone' ? (hurt ? 150 : 25) : it.type === 'fish' ? (f.energy < 0.4 ? 80 : 30) : it.type === 'toy' ? (f.id === 'shiloh' ? 170 : 40) : 90;
       if (it.pos.y < f.pos.y + f.height && d < want && d < bd) { bd = d; best = it; }
     }
     if (best && rng() < p.pickup) { goal = best; goalT = 4; return; }
@@ -233,7 +233,7 @@ export function createBrain(m, f, difficulty = 'normal') {
 
       if (decide) {
         if (wantsUltimate(gap) && rng() < p.ultimate) { cmd.ultimate = true; return cmd; }
-        const range = f.def.special.type === 'sonic' ? 65 : f.def.special.type === 'vacuum' ? 80 : 140;
+        const range = f.def.special.type === 'sonic' ? 65 : f.def.special.type === 'vacuum' ? 80 : f.def.special.type === 'pounce' ? 105 : f.def.special.type === 'kiss' ? 95 : 140;
         if (f.energy >= TUNING.specialCost && gap > 14 && gap < range && Math.abs(above) < 30 && rest <= 0.4 && rng() < p.special) {
           cmd.special = true;
           moveDir(dx, dz, 0.3);

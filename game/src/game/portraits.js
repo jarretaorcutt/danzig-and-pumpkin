@@ -1,15 +1,14 @@
-// Portraits: the real photos for Danzig and Pumpkin, an offscreen studio render for everyone else.
+// Portraits: the real photos for the family pets, an offscreen studio render for everyone else.
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createMonster } from '../monsters/index.js';
 import { ROSTER, rosterById } from '../monsters/roster.js';
-import danzigPhoto from '../../assets/danzig.png';
-import pumpkinPhoto from '../../assets/pumpkin.png';
+import { PHOTOS } from '../world/kit.js';
 
 const SIZE = 384;
 
 export function createPortraits(renderer) {
-  const cache = new Map([['danzig', danzigPhoto], ['pumpkin', pumpkinPhoto]]);
+  const cache = new Map(Object.entries(PHOTOS));
 
   function render(id) {
     const def = rosterById(id);

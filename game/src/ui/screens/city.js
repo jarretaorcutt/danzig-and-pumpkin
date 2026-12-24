@@ -128,7 +128,7 @@ export function cityScreen(ctx) {
       el.innerHTML = `
         <div class="dp-city-shade"></div>
         <header class="dp-head"><h1>${story() ? 'THE ROAD <em>AHEAD</em>' : 'CHOOSE YOUR <em>CITY</em>'}</h1><span class="dp-head-mode">${MODE_NAME[mode]}</span></header>
-        ${story() ? ladder() : `${posterHTML(CITIES[0], 'left')}${posterHTML(CITIES[1], 'right')}
+        ${story() ? ladder() : `${CITIES.map((c, i) => posterHTML(c, i)).join('')}
         <div class="dp-city-center"><div class="dp-city-now"></div><div class="dp-city-tag"></div><div class="dp-city-blurb"></div></div>`}
         <div class="dp-city-bottom">
           <div class="dp-mini-row">${lineup()}</div>

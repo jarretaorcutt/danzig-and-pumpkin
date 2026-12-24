@@ -4,7 +4,7 @@ import { noteNumber } from './dsp.js';
 
 const BEATS = 4;
 const DRUM_VEL = { x: 1, X: 1.2, o: 0.45 };
-const TONAL = ['gtr', 'riff', 'lead', 'twang', 'stab', 'bass', 'organ', 'theremin', 'choir', 'brass', 'mew'];
+const TONAL = ['gtr', 'riff', 'lead', 'twang', 'stab', 'bass', 'organ', 'theremin', 'choir', 'brass', 'mew', 'bell'];
 
 /** One bar string -> [{ at (beats), dur (beats), tok }]. */
 function parseBar(str, barStart) {
@@ -147,6 +147,7 @@ export function sampleKey(e) {
     case 'gtr':
     case 'riff': return `${e.inst}:${e.notes[0]}:${e.mode}:${e.take || 0}`;
     case 'twang': return `twang:${e.notes[0]}:${e.bend ? 1 : 0}`;
+    case 'bell': return `bell:${e.notes[0]}`;
     case 'stab': return `stab:${e.notes.join('.')}`;
     case 'foghorn':
     case 'wash':

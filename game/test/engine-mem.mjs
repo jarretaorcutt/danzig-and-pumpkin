@@ -21,13 +21,13 @@ const mem = await t.game((shim) => {
       teardown();
     };
   }
-  const ids = ['danzig', 'pumpkin', 'tessie', 'clawdius', 'yeti', 'sucktron'];
+  const ids = ['kitty', 'pumpkin', 'atreyu', 'shiloh', 'kyla', 'danzig'];
   const out = [];
   for (let n = 0; n < 18; n++) {
     const mode = ['versus', 'ffa', 'rampage'][n % 3];
     const count = mode === 'ffa' ? 4 : mode === 'rampage' ? 1 : 2;
     const players = Array.from({ length: count }, (_, i) => ({ monster: ids[(n + i) % 6], control: mode === 'rampage' ? 'p1' : 'cpu' }));
-    g.start({ mode, players, city: n % 2 ? 'sanfrancisco' : 'reno', difficulty: 'hard' });
+    g.start({ mode, players, city: n % 2 ? 'northpole' : 'reno', difficulty: 'hard' });
     g.step(2);
     const m = g.engine.match;
     m.startFight();

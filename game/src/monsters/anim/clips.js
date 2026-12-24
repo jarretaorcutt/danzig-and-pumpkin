@@ -129,8 +129,22 @@ export function createClips(species) {
     p[P.jaw] = 0.2;
   };
 
+  /** Both hind feet together, spring, float, land: a run made of hops. */
+  const boundRun = (p, ph) => {
+    p.set(stance);
+    const u = (ph / TAU) % 1, air = max(0, sin(u * TAU)), sq = max(0, -sin(u * TAU));
+    p[P.by] = air * 0.24; p[P.hy] = -0.03 - sq * 0.13;
+    p[P.hrx] = 0.3 + sq * 0.12; p[P.crx] = 0.16 + sq * 0.2; p[P.erx] = -0.4 - sq * 0.15; p[P.cry] = 0; p[P.ery] = 0;
+    p[P.fly] = air * 0.34; p[P.fry] = air * 0.34; p[P.flp] = air * 0.8; p[P.frp] = air * 0.8;
+    p[P.flz] = 0.22 - air * 0.5 + sq * 0.1; p[P.frz] = 0.18 - air * 0.5 + sq * 0.1;
+    p[P.alx] = 0.25; p[P.arx] = 0.25; p[P.aly] = -0.4 + air * 0.65; p[P.ary] = -0.4 + air * 0.65; p[P.alz] = 0.6 + air * 0.2; p[P.arz] = 0.6 + air * 0.2;
+    p[P.ears] = 0.5 - air * 1.1; p[P.tup] = 0.7; p[P.tamp] = 0.4; p[P.tspd] = 9; p[P.jaw] = 0.55; p[P.tongue] = 0.9;
+  };
+
   loop('run', (p, t, time, st) => {
-    if (gait.run === 'quad') quadRun(p, st.phase, time, st); else leanRun(p, st.phase, time, st);
+    if (gait.run === 'quad') quadRun(p, st.phase, time, st);
+    else if (gait.run === 'bound') boundRun(p, st.phase, time, st);
+    else leanRun(p, st.phase, time, st);
   });
 
   // ---- jumping ----

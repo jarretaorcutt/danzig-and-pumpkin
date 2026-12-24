@@ -290,6 +290,57 @@ export function createProjectiles(shared, textures) {
       };
     },
 
+    /** Atreyu's toy: a soft white disc with red stitching and a red rim. */
+    baseball() {
+      const parts = [
+        tinted(new THREE.CylinderGeometry(3.6, 3.6, 0.7, 36), 0xf6f1e6),
+        tinted(new THREE.TorusGeometry(3.6, 0.42, 10, 40).rotateX(Math.PI / 2), 0xd8242c),
+      ];
+      for (const side of [-1, 1]) {
+        for (let i = -4; i <= 4; i++) {
+          const a = i * 0.17;
+          const x = side * (5.4 - Math.cos(a) * 3.9), z = Math.sin(a) * 3.9;
+          parts.push(tinted(new THREE.BoxGeometry(0.75, 0.86, 0.2).rotateY(side * (a + (i % 2 ? 0.4 : -0.4))).translate(x, 0, z), 0xd8242c));
+        }
+      }
+      const geo = keep(placed(parts.map((g) => [g, 0, 0, 0])));
+      for (const g of parts) g.dispose();
+      const mat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0x403030 }));
+      const halo = glowSprite(0xff5048, 0.9, 11, 0.35);
+      return () => {
+        const g = new THREE.Group();
+        const spin = solid(geo, mat);
+        animate(spin, shared.time, (o, t) => o.rotation.set(0.35, t * 16, 0));
+        g.add(halo(), spin);
+        return g;
+      };
+    },
+
+    heart() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const x = c.getContext('2d');
+      const path = (s) => {
+        x.beginPath();
+        x.moveTo(64, 64 + 46 * s);
+        x.bezierCurveTo(64 - 78 * s, 64 - 4 * s, 64 - 44 * s, 64 - 62 * s, 64, 64 - 22 * s);
+        x.bezierCurveTo(64 + 44 * s, 64 - 62 * s, 64 + 78 * s, 64 - 4 * s, 64, 64 + 46 * s);
+      };
+      path(1); x.fillStyle = '#ffffff'; x.fill();
+      path(0.84); x.fillStyle = '#ff4fa0'; x.fill();
+      x.beginPath(); x.ellipse(44, 44, 9, 6, -0.7, 0, 7); x.fillStyle = '#ffd0e6'; x.fill();
+      const tex = keep(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = keep(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+      return () => {
+        const s = new THREE.Sprite(mat);
+        s.scale.setScalar(6);
+        const g = new THREE.Group();
+        g.add(s);
+        return g;
+      };
+    },
+
     shell() {
       const profile = [[0, -1.6], [0.56, -1.6], [0.6, -1.45], [0.5, -1.38], [0.56, -1.25], [0.56, 0.45], [0.53, 0.52], [0.52, 0.66], [0.4, 1.25], [0.2, 1.7], [0, 1.9]]
         .map(([x, y]) => new THREE.Vector2(x, y));

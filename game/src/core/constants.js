@@ -29,13 +29,14 @@ export const FIRE_END_T = 0.85;
 export const SFX = [
   'punch', 'heavy', 'whoosh', 'block', 'grab', 'throw', 'jump', 'land', 'step',
   'roar_danzig', 'roar_pumpkin', 'roar_tessie', 'roar_clawdius', 'roar_yeti', 'roar_sucktron',
+  'roar_kitty', 'roar_atreyu', 'roar_shiloh', 'roar_kyla', 'boing', 'kiss', 'squeak',
   'beam_start', 'beam_loop', 'sonic', 'projectile', 'vacuum_loop', 'charge',
   'crumble', 'collapse', 'explosion', 'glass', 'splash',
   'tank_fire', 'heli_loop', 'missile',
   'pickup', 'heal', 'rage', 'ko',
   'ui_move', 'ui_select', 'ui_back', 'round', 'fight', 'win', 'lose',
 ];
-export const MUSIC = ['title', 'select', 'reno', 'sanfrancisco', 'boss', 'victory'];
+export const MUSIC = ['title', 'select', 'reno', 'sanfrancisco', 'northpole', 'boss', 'victory'];
 
 export const BUTTONS = ['light', 'heavy', 'grab', 'jump', 'dash', 'special', 'block', 'ultimate', 'pause'];
 
@@ -73,7 +74,7 @@ export const PADMAP = { jump: 0, grab: 1, light: 2, heavy: 3, block: 4, special:
 
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 
-/** Story ladder. The player is Danzig or Pumpkin; `ally: true` adds the other pet as a CPU partner. */
+/** Story ladder. The player is any of the family pets; `ally: true` brings a second pet as a CPU partner. */
 export const STORY = [
   { city: 'reno', foe: 'sucktron', title: 'Stage 1: Virginia Street',
     text: 'A robot vacuum the size of a casino just rolled into Reno. Nobody naps until it stops.' },
@@ -81,8 +82,8 @@ export const STORY = [
     text: 'The Emperor of the Wharf has claimed San Francisco. He did not ask nicely.' },
   { city: 'reno', foe: 'tessie', title: 'Stage 3: Truckee Rising',
     text: 'Tahoe Tessie swam down the Truckee River and she is in a mood.' },
-  { city: 'sanfrancisco', foe: 'yeti', title: 'Stage 4: Fog and Frost',
-    text: 'The Mount Rose Yeti took a road trip. The fog has turned to snow.' },
+  { city: 'northpole', foe: 'yeti', title: 'Stage 4: Not So Silent Night',
+    text: 'The Mount Rose Yeti went to the North Pole and wrote himself onto the Nice List. In pen.' },
   { city: 'reno', foe: 'sucktron', boss: true, ally: true, title: 'Finale: The Biggest Little Battle',
-    text: 'The vacuum is back, and it upgraded. This time cat and dog fight side by side.' },
+    text: 'The vacuum is back, and it upgraded. This time, bring a friend.' },
 ];

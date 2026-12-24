@@ -519,6 +519,15 @@ export class Fighter {
       this.airControl(dt);
       const want = this.peek();
       if (want === 'light' || want === 'heavy') { this.eat(); this.startAirAttack(); return; }
+      if (want === 'jump' && this.hopsLeft > 0 && this.t > 0.12) {
+        // boing: springy pets can jump again in mid-air
+        this.eat();
+        this.hopsLeft--;
+        this.vel.y = Math.sqrt(2 * GRAVITY * TUNING.jumpHeight * this.jumpMul) * 0.86;
+        this.m.audio.sfx('boing', { pan: this.m.pan(this.pos), pitch: 1.3 - this.hopsLeft * 0.15 });
+        this.m.fx.shockwave(this.pos, { radius: 14, color: this.impactColor, duration: 0.3 });
+        return;
+      }
       if (this.tryClimb(this.cmd.mx, this.cmd.mz)) return;
       if (this.model.anim !== 'air' && this.t > 0.05) this.play('air');
       return;
@@ -535,7 +544,7 @@ export class Fighter {
     const c = this.cmd;
     const mag = Math.hypot(c.mx, c.mz);
     let speed = 0;
-    if (mag > 0.15) speed = (mag < 0.62 ? TUNING.walk : TUNING.run) * this.speedMul * factor;
+    if (mag > 0.15) speed = (mag < 0.62 ? TUNING.walk : TUNING.run) * this.speedMul * factor * (this.toyT > 0 ? 1.15 : 1);
     const tx = mag > 0.15 ? (c.mx / mag) * speed : 0;
     const tz = mag > 0.15 ? (c.mz / mag) * speed : 0;
     const rate = (speed > 0 ? TUNING.accel : TUNING.decel) * dt;
@@ -543,7 +552,7 @@ export class Fighter {
     const d = Math.hypot(dx, dz);
     if (d <= rate || d < 1e-4) { this.vel.x = tx; this.vel.z = tz; }
     else { this.vel.x += (dx / d) * rate; this.vel.z += (dz / d) * rate; }
-    if (mag > 0.15) this.yaw = turnToward(this.yaw, yawOf(c.mx, c.mz), 15 * dt);
+    if (mag > 0.15) this.yaw = turnToward(this.yaw, yawOf(c.mx, c.mz), (this.def.spin || 15) * dt);
   }
 
   airControl(dt) {
@@ -579,7 +588,8 @@ export class Fighter {
     this.setState('free');
     this.leaveGround(vy);
     this.play('air', undefined, 0.08);
-    this.m.audio.sfx('jump', { pan: this.m.pan(this.pos) });
+    this.hopsLeft = this.def.hops ? 2 : 0;
+    this.m.audio.sfx(this.def.hops ? 'boing' : 'jump', { pan: this.m.pan(this.pos) });
     this.m.fx.dust(this.pos, 1.8);
   }
 

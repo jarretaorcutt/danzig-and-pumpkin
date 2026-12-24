@@ -9,7 +9,7 @@ const H = 24;
 const HC = [0, 18.9, 1.25];
 const h = (x, y, z) => add3(HC, [x, y, z]);
 
-const RIG = {
+export const RIG = {
   hips: [0, 9.1, -0.3], spine: [0, 10.8, -0.1], chest: [0, 12.8, 0.1],
   necks: [[0, 15.2, 0.3]], head: [0, 16.6, 0.8],
   jaw: h(0, -2.35, 0.8), tongue: h(0, -2.95, 1.7),
@@ -62,7 +62,7 @@ function jawClay() {
   return c;
 }
 
-function bodyClay() {
+export function bodyClay() {
   const c = new Clay();
   c.ellipsoid([0, 9.3, -0.7], [3.05, 2.6, 2.8], { bone: 'hips', k: 1.5 });
   c.ellipsoid([0, 11.0, -0.1], [3.1, 3.0, 2.8], { bone: 'spine', k: 1.6 });
@@ -219,7 +219,7 @@ function buildEar(ctx, side, suf) {
   });
 }
 
-function buildCollar(ctx, clays) {
+export function buildCollar(ctx, clays, { a: colA = 0xff4fa3, b: colB = 0x17121a, tagColor = 0xffc640, lift = 0.1 } = {}) {
   const center = new THREE.Vector3(0, 15.3, 0.55);
   const tilt = 0.95; // lower at the front
   const segs = 40;
@@ -230,7 +230,7 @@ function buildCollar(ctx, clays) {
     const from = [center.x, center.y + yo, center.z];
     let r = 0;
     for (const c of clays) r = Math.max(r, c.raySurface(from, dir, 8));
-    return { p: new THREE.Vector3(from[0] + dir[0] * (r + 0.1), from[1], from[2] + dir[2] * (r + 0.1)), n: new THREE.Vector3(dir[0], 0, dir[2]) };
+    return { p: new THREE.Vector3(from[0] + dir[0] * (r + lift), from[1], from[2] + dir[2] * (r + lift)), n: new THREE.Vector3(dir[0], 0, dir[2]) };
   };
   const rows = [0, 1, 2].map((row) => {
     const out = [];
@@ -243,7 +243,7 @@ function buildCollar(ctx, clays) {
     return out;
   });
   const skin = ctx.mesh.skinOf([['neck', 0.55], ['chest', 0.45]]);
-  const black = C(0x17121a), pink = C(0xff4fa3);
+  const black = C(colB), pink = C(colA);
   const surf = [0.42, 0, 0];
   const pinkSurf = [0.42, 0, 0.07];
   for (let row = 0; row < 2; row++) {
@@ -261,7 +261,7 @@ function buildCollar(ctx, clays) {
   for (const row of [0, 2]) {
     const pts = rows[row].map((q) => q.p.clone());
     pts.push(pts[0].clone());
-    ctx.mesh.addTube(pts, { radius: () => 0.17, radial: 6, segments: 80, color: 0x17121a, surf, skin: () => [['neck', 0.55], ['chest', 0.45]], capStart: false, capEnd: false });
+    ctx.mesh.addTube(pts, { radius: () => 0.17, radial: 6, segments: 80, color: colB, surf, skin: () => [['neck', 0.55], ['chest', 0.45]], capStart: false, capEnd: false });
   }
   // gold tag on a little ring
   const front = rows[0][0].p;
@@ -269,7 +269,7 @@ function buildCollar(ctx, clays) {
   ctx.mesh.addGeometry(ringGeo, { matrix: new THREE.Matrix4().makeTranslation(front.x, front.y - 0.32, front.z + 0.18), bone: 'chest', color: 0xffd25a, surf: [0.28, 0.85, 0.06] });
   const tag = new THREE.CylinderGeometry(0.82, 0.82, 0.2, 24);
   const tm = new THREE.Matrix4().compose(new THREE.Vector3(front.x, front.y - 1.35, front.z + 0.32), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 - 0.15, 0, 0)), new THREE.Vector3(1, 1, 1));
-  ctx.mesh.addGeometry(tag, { matrix: tm, bone: 'chest', color: 0xffc640, surf: [0.3, 0.8, 0.08] });
+  ctx.mesh.addGeometry(tag, { matrix: tm, bone: 'chest', color: tagColor, surf: [0.3, 0.8, 0.08] });
   // embossed paw print on the tag
   const dot = (x, y, r) => ctx.mesh.addGeometry(new THREE.SphereGeometry(r, 8, 6), { matrix: tm.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0.11, -y)).multiply(new THREE.Matrix4().makeScale(1, 0.4, 1)), bone: 'chest', color: 0x8a5a10, surf: [0.4, 0.6, 0] });
   dot(0, -0.16, 0.24);

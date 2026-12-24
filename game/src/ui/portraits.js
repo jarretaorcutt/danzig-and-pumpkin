@@ -1,12 +1,20 @@
-// Portrait images. Danzig and Pumpkin are the real photos (with die-cut "sticker" treatment made
+// Portrait images. The family pets are the real photos (with die-cut "sticker" treatment made
 // on a canvas); the other monsters use the engine's 3D render, or a drawn emblem until one exists.
 import danzigPng from '../../assets/danzig.png';
 import pumpkinPng from '../../assets/pumpkin.png';
+import kittyPng from '../../assets/kitty.png';
+import atreyuPng from '../../assets/atreyu.png';
+import shilohPng from '../../assets/shiloh.png';
+import kylaPng from '../../assets/kyla.png';
 import { emblem } from './art.js';
 
 const PHOTOS = {
   danzig: { src: danzigPng, crop: 0.815, glow: '#a86bff' },
   pumpkin: { src: pumpkinPng, crop: 1, glow: '#ff7a1a' },
+  kitty: { src: kittyPng, crop: 1, glow: '#ff5a3c' },
+  atreyu: { src: atreyuPng, crop: 1, glow: '#5a86ff' },
+  shiloh: { src: shilohPng, crop: 1, glow: '#ff7ac0' },
+  kyla: { src: kylaPng, crop: 1, glow: '#ff4040' },
 };
 
 export function createPortraits(provider) {

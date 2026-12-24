@@ -7,11 +7,18 @@ import { open } from './harness.mjs';
 const argv = process.argv.slice(2);
 const noBuild = argv.includes('--no-build');
 const [set = 'turn', ...ids] = argv.filter((a) => !a.startsWith('--'));
-const ALL = ['danzig', 'pumpkin', 'tessie', 'clawdius', 'yeti', 'sucktron'];
+const ALL = ['danzig', 'pumpkin', 'kitty', 'atreyu', 'shiloh', 'kyla', 'tessie', 'clawdius', 'yeti', 'sucktron'];
 const list = ids.length ? ids : ['danzig'];
 
 if (!noBuild) execFileSync('node', ['build.mjs', '--entry', 'test/monsters-viewer.entry.js', '--out', 'test/out/monsters-viewer.html'], { stdio: 'inherit' });
 
+const COMMON = ['taunt:0.6', 'taunt:1.4', 'victory:0.8', 'victory:2.0', 'ultimate:0.5', 'run:0.3'];
+const SIGNATURE = {
+  kitty: ['kittyfu:0.1', 'kittyfu:0.3', 'flykick:0.3', ...COMMON],
+  atreyu: ['special:0.3', 'special:0.6', 'intro:0.6', ...COMMON],
+  shiloh: ['ask:0.3', 'kiss:0.2', 'kiss:0.6', ...COMMON],
+  kyla: ['crouch:0.2', 'pounce:0.3', 'boing:0.3', 'ride:0.3', ...COMMON],
+};
 const ANIM_SETS = {
   anims1: ['idle', 'walk:0.3', 'run:0.2', 'run:0.45', 'jumpStart:0.9', 'air:0.4', 'land:0.3', 'block:0.5', 'light1:0.45', 'light2:0.45', 'light3:0.45', 'heavy:0.3'],
   anims2: ['heavy:0.47', 'airAttack:0.45', 'dashAttack:0.47', 'grab:0.45', 'grabHold:0.4', 'throw:0.34', 'throw:0.56', 'carryIdle:0.5', 'carryWalk:0.3', 'carryThrow:0.56', 'hitLight:0.2', 'hitHeavy:0.2'],
@@ -29,8 +36,8 @@ for (const id of list === 'all' ? ALL : list) {
     const panels = [];
     for (const env of ['night', 'sunset']) for (const yaw of [0, -35, -75]) panels.push({ id, env, yaw, anim: 'idle', t: 0.4, view: 'face' });
     sheets.push({ name: `face-${id}`, spec: { panels, cols: 3, pw: 560, ph: 500 } });
-  } else if (ANIM_SETS[set]) {
-    const panels = ANIM_SETS[set].map((s, i) => {
+  } else if (ANIM_SETS[set] || (set === 'signature' && SIGNATURE[id])) {
+    const panels = (ANIM_SETS[set] || SIGNATURE[id]).map((s, i) => {
       const [anim, t] = s.split(':');
       const speed = anim === 'run' ? 45 : anim.endsWith('alk') ? 20 : 0;
       const panel = { id, env: i % 2 && set === 'anims4' ? 'sunset' : 'sunset', yaw: -50, anim, t: t === undefined ? 0.4 : Number(t), speed, zoom: 1.12 };

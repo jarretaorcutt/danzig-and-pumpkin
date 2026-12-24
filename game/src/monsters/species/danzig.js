@@ -80,10 +80,14 @@ function bodyClay() {
 
 const _c = new THREE.Color();
 
+/** Markings for another cat that shares this body: { coat(c, x, y, z), head(c, lx, ly, lz), nose, extras(ctx, h) }. */
+let LOOK = {};
+
 function furPaint(x, y, z, nx, ny, nz, color, surf) {
   const n = fbm(x * 0.55, y * 0.4, z * 0.55);
   color.copy(FUR);
   if (n > 0) color.lerp(FUR_SOFT, n * 0.9); else color.lerp(FUR_DARK, -n * 0.8);
+  LOOK.coat?.(color, x, y, z);
   surf[0] = 0.66; surf[1] = 0; surf[2] = 0;
 }
 
@@ -102,6 +106,7 @@ function headPaint(x, y, z, nx, ny, nz, color, surf) {
   // dark liner around the eyes
   const eye = Math.hypot(ax - 1.74, ly + 0.1, lz - 2.9);
   color.lerp(FUR_DARK, 1 - smooth(1.0, 1.55, eye));
+  LOOK.head?.(color, lx, ly, lz);
   // inside of the mouth
   const m = Math.hypot(lx / 1.3, (ly + 2.45) / 0.65, (lz - 2.45) / 1.75);
   if (m < 1.12 && ny < -0.15) { color.copy(MOUTH); surf[0] = 0.35; }
@@ -148,7 +153,7 @@ function buildEar(ctx, side, suf) {
       c.copy(FUR).lerp(INNER_EAR, inner);
       c.multiplyScalar(1 - 0.45 * inner * (1 - smooth(0.1, 0.5, v)));
     },
-    colorBack: (u, v, c, p) => { c.copy(FUR).lerp(FUR_SOFT, Math.max(0, noise3(p.x * 2, p.y * 2, p.z * 2))); },
+    colorBack: (u, v, c, p) => { c.copy(FUR).lerp(FUR_SOFT, Math.max(0, noise3(p.x * 2, p.y * 2, p.z * 2))); LOOK.coat?.(c, p.x, p.y, p.z); },
   });
   // pale wisps of hair inside the ear
   for (let i = 0; i < 9; i++) {
@@ -202,7 +207,7 @@ function buildFace(ctx) {
     p.setXYZ(i, x * (0.62 + y * 0.28), y * 0.4 + (y > 0 ? 0 : x * x * 0.1), z * 0.32 * (1 + y * 0.2));
   }
   nose.computeVertexNormals();
-  ctx.mesh.addGeometry(nose, { matrix: new THREE.Matrix4().makeTranslation(...h(0, -0.82, 4.14)), bone: 'head', color: 0x64424f, surf: [0.2, 0, 0.02] });
+  ctx.mesh.addGeometry(nose, { matrix: new THREE.Matrix4().makeTranslation(...h(0, -0.82, 4.14)), bone: 'head', color: LOOK.nose ?? 0x64424f, surf: [0.2, 0, 0.02] });
   for (const [, s] of SIDES) {
     const n = new THREE.SphereGeometry(0.1, 8, 6);
     ctx.mesh.addGeometry(n, { matrix: new THREE.Matrix4().makeTranslation(...h(s * 0.22, -0.88, 4.39)), bone: 'head', color: 0x0a0508, surf: [0.6, 0, 0] });
@@ -326,12 +331,13 @@ function build(ctx) {
   addEyes(ctx, { center: RIG.eye, radius: 1.0, yaw: 9 });
   addLids(ctx, {
     center: RIG.eye, radius: 1.07, yaw: 9, surf: [0.66, 0, 0], rim: 0x050307,
-    colorFn: (p, n, c, side, upper) => c.copy(upper ? FUR : FUR_DARK).lerp(FUR_SOFT, upper ? 0.35 : 0),
+    colorFn: (p, n, c, side, upper) => { c.copy(upper ? FUR : FUR_DARK).lerp(FUR_SOFT, upper ? 0.35 : 0); LOOK.coat?.(c, p.x, p.y, p.z); },
   });
+  LOOK.extras?.(ctx, h);
   void _c;
 }
 
-export default {
+const danzig = {
   id: 'danzig',
   tailClear: 1.8,
   height: H,
@@ -434,3 +440,14 @@ export default {
     ], (p, t) => { if (t > 0.34 && t < 0.86) p[lib.P.shake] = 0.5; });
   },
 };
+
+export default danzig;
+
+/** Another cat on Danzig's body, with its own markings and any overrides. */
+export function makeCat(look, over) {
+  return {
+    ...danzig, ...over,
+    build(ctx) { LOOK = look; try { build(ctx); } finally { LOOK = {}; } },
+    clips(lib) { danzig.clips(lib); over.clips?.(lib); },
+  };
+}

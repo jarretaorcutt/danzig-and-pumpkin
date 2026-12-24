@@ -219,7 +219,62 @@ function sfPoster() {
   </svg>`;
 }
 
-export const cityPoster = (id) => (id === 'sanfrancisco' ? sfPoster() : renoPoster());
+function northPolePoster() {
+  const id = `dpn${uid++}`;
+  let flakes = '';
+  for (let i = 0; i < 90; i++) flakes += `<circle cx="${(i * 89 + 13) % 330}" cy="${(i * 137) % 470}" r="${i % 9 === 0 ? 3.4 : i % 3 === 0 ? 2.1 : 1.2}" fill="#fff" opacity="${0.45 + (i % 5) * 0.12}"/>`;
+  const tree = [];
+  for (let i = 0; i < 5; i++) {
+    const y = 262 + i * 30, w = 22 + i * 15;
+    tree.unshift(`<path d="M165 ${y - 26}L${165 + w} ${y + 24}Q165 ${y + 38} ${165 - w} ${y + 24}Z" fill="${i % 2 ? '#1f7a48' : '#17633a'}" stroke="#06231c" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M${165 - w * 0.78} ${y + 18}Q165 ${y + 6} ${165 + w * 0.78} ${y + 18}" stroke="#ffd24a" stroke-width="3" fill="none"/>`);
+  }
+  let bulbs = '';
+  for (let i = 0; i < 26; i++) {
+    const t = (i * 0.618) % 1, y = 258 + (i / 26) * 148, w = 6 + ((y - 246) / 150) * 66;
+    bulbs += `<circle cx="${(165 + (t * 2 - 1) * w).toFixed(0)}" cy="${y.toFixed(0)}" r="4" fill="${['#ff3040', '#ffd24a', '#5ee7ff', '#ff7ac8'][i % 4]}"/>`;
+  }
+  const cane = (flip) => `<g transform="${flip ? 'translate(330 0) scale(-1 1)' : ''}">
+    <path d="M44 420V286Q44 252 74 252Q104 252 104 284" fill="none" stroke="#06122c" stroke-width="28" stroke-linecap="round"/>
+    <path d="M44 420V286Q44 252 74 252Q104 252 104 284" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
+    <path d="M44 420V286Q44 252 74 252Q104 252 104 284" fill="none" stroke="#e01a30" stroke-width="20" stroke-dasharray="14 14"/></g>`;
+  return `<svg viewBox="0 0 330 470" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#040a24"/><stop offset=".5" stop-color="#0e3560"/><stop offset=".85" stop-color="#3f86a8"/></linearGradient>
+    <linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a4dff" stop-opacity="0"/><stop offset=".5" stop-color="#36ffb0" stop-opacity=".55"/><stop offset="1" stop-color="#36ff9a" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="330" height="470" fill="url(#${id}s)"/>
+  <path d="M-10 60Q60 0 130 50T270 30T350 60V190Q280 130 210 170T80 160T-10 200Z" fill="url(#${id}a)"/>
+  <!-- the looming snow white golden, in a borrowed hat -->
+  <g stroke="#0a1a3c" stroke-width="4.5" stroke-linejoin="round">
+    <path d="M92 116C62 122 52 158 58 194C62 214 74 226 88 224C96 200 98 164 112 140Z" fill="#dfe6f4"/>
+    <path d="M238 116C268 122 278 158 272 194C268 214 256 226 242 224C234 200 232 164 218 140Z" fill="#d3dcee"/>
+    <path d="M165 82C112 82 90 118 92 164C94 206 116 250 165 250C214 250 236 206 238 164C240 118 218 82 165 82Z" fill="#fbfdff"/>
+    <path d="M96 108Q110 40 178 20Q236 24 262 92Q238 66 220 74Q236 92 234 108Q165 78 96 108Z" fill="#e01a30"/>
+    <path d="M88 118Q84 98 102 98Q165 72 228 98Q246 98 242 118Q240 126 228 122Q165 98 102 122Q90 126 88 118Z" fill="#fff"/>
+    <circle cx="264" cy="100" r="14" fill="#fff"/>
+  </g>
+  <ellipse cx="131" cy="160" rx="11" ry="12.500" fill="#14131c"/><ellipse cx="199" cy="160" rx="11" ry="12.500" fill="#14131c"/>
+  <circle cx="135" cy="155" r="4" fill="#fff"/><circle cx="203" cy="155" r="4" fill="#fff"/>
+  <path d="M140 190Q165 178 190 190Q188 212 165 216Q142 212 140 190Z" fill="#1c1a24"/>
+  <ellipse cx="156" cy="192" rx="7" ry="3.500" fill="#6a6880"/>
+  <path d="M165 214V226M138 226Q151 240 165 226Q179 240 192 226" stroke="#1c1a24" stroke-width="3.500" fill="none" stroke-linecap="round"/>
+  <!-- hills -->
+  <path d="M0 330Q60 286 120 322T250 312T330 326V470H0Z" fill="#a9c6ea"/>
+  ${tree.join('')}${bulbs}
+   <path d="M165 234l6 12 14 2-10 9 3 14-13-7-13 7 3-14-10-9 14-2z" fill="#ffd24a" stroke="#7a3c00" stroke-width="3"/>
+  <path d="M-4 420Q80 392 165 408T334 404V474H-4Z" fill="#e8f2ff"/>
+  ${cane(false)}${cane(true)}
+  <rect x="74" y="366" width="182" height="50" rx="7" fill="#5a2c16" stroke="#2a1008" stroke-width="4"/>
+  <path d="M72 370Q84 356 104 366Q126 354 150 365Q176 353 200 365Q228 354 258 370Z" fill="#fff"/>
+  <text x="165" y="406" text-anchor="middle" font-family="${DISPLAY}" font-size="34" textLength="158" lengthAdjust="spacingAndGlyphs" fill="#fff" stroke="#e01a30" stroke-width="3" paint-order="stroke">NORTH POLE</text>
+  <g stroke="#0a1a3c" stroke-width="3"><rect x="98" y="430" width="32" height="28" fill="#e01a30"/><rect x="204" y="434" width="28" height="24" fill="#2a9a50"/><rect x="150" y="438" width="30" height="24" fill="#5a86ff"/></g>
+  <path d="M114 430V458M98 443H130M218 434V458M204 446H232M165 438V462M150 450H180" stroke="#ffd24a" stroke-width="4.500"/>
+  ${flakes}
+  </svg>`;
+}
+
+export const cityPoster = (id) => (id === 'sanfrancisco' ? sfPoster() : id === 'northpole' ? northPolePoster() : renoPoster());
 
 // ---------------------------------------------------------------- villain emblems (used until a 3D render exists)
 

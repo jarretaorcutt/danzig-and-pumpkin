@@ -195,6 +195,91 @@ const BUILDERS = {
     g.sphere(0.72, 10, 8, 0xfff2d0, { y: 4.4, glow: 0xffd08a, k: 1.35 });
     return g.build();
   },
+  snowpine: () => {
+    const g = new Geo(true);
+    g.cyl(0.35, 0.55, 3, 7, 0x3d2a1e, { y: -4.5 });
+    for (const [r, h, y, c] of [[3.2, 4.6, -1.4, 0x1c4a34], [2.6, 4.0, 0.9, 0x22583c], [1.9, 3.8, 3.2, 0x286445]]) {
+      g.cone(r, h, 9, c, { y });
+      g.cone(r * 0.72, h * 0.72, 9, 0xe6f0ff, { y: y + h * 0.17 });
+    }
+    return g.build();
+  },
+  candylamp: () => {
+    const g = new Geo(true);
+    for (let i = 0; i < 9; i++) g.cyl(0.42, 0.42, 0.86, 10, i % 2 ? 0xf6f6ff : 0xd8182a, { y: -4.2 + i * 0.86 });
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI - (i / 6) * Math.PI * 1.05;
+      g.cyl(0.42, 0.42, 0.9, 10, i % 2 ? 0xd8182a : 0xf6f6ff, { x: 1.45 + Math.cos(a) * 1.45, y: 3.2 + Math.sin(a) * 1.45, rz: a });
+    }
+    g.sphere(0.62, 10, 8, 0xfff2d0, { x: 2.9, y: 2.3, glow: 0xffc870, k: 1.7 });
+    return g.build();
+  },
+  present: () => {
+    const g = new Geo(true);
+    g.box(4, 3.4, 4, 0xffffff, { y: -0.4 });
+    g.box(4.35, 0.8, 4.35, 0xffffff, { y: 1.3 });
+    g.box(0.8, 4.4, 4.45, 0xffffff, { y: -0.1, glow: 0xffc02a, k: 0.55 });
+    g.box(4.45, 4.4, 0.8, 0xffffff, { y: -0.1, glow: 0xffc02a, k: 0.55 });
+    for (const s of [-1, 1]) g.torus(0.75, 0.24, 6, 12, 0xffffff, { x: s * 0.8, y: 2.5, rz: s * 0.5, glow: 0xffc02a, k: 0.55 });
+    return g.build();
+  },
+  snowman: () => {
+    const g = new Geo(true);
+    g.sphere(2.3, 14, 10, 0xeef4ff, { y: -2.4 });
+    g.sphere(1.7, 14, 10, 0xf4f8ff, { y: 0.7 });
+    g.sphere(1.2, 14, 10, 0xffffff, { y: 3.0 });
+    g.cone(0.25, 1.5, 7, 0xff7a1a, { y: 3.0, z: 1.8, rx: Math.PI / 2 });
+    for (const x of [-0.42, 0.42]) g.sphere(0.17, 6, 5, 0x101014, { x, y: 3.35, z: 1.08 });
+    for (const y of [0.2, 0.9, 1.6]) g.sphere(0.2, 6, 5, 0x101014, { y, z: 1.66 - Math.abs(y - 0.7) * 0.16 });
+    g.torus(1.15, 0.34, 7, 16, 0xd8182a, { y: 2.1, rx: Math.PI / 2 });
+    g.box(0.6, 1.8, 0.25, 0xd8182a, { x: 0.8, y: 1.3, z: 1.6, rz: 0.15 });
+    g.cyl(1.35, 1.35, 0.2, 14, 0x16161c, { y: 3.95 });
+    g.cyl(0.85, 0.85, 1.4, 14, 0x16161c, { y: 4.7 });
+    g.cyl(0.88, 0.88, 0.3, 14, 0x1f9a4a, { y: 4.2 });
+    g.beam(-1.5, 0.9, 0, -3.3, 2.3, 0.3, 0.2, 0x4a3020);
+    g.beam(1.5, 0.9, 0, 3.3, 2.0, 0.5, 0.2, 0x4a3020);
+    return g.build();
+  },
+  sleigh: () => {
+    const g = new Geo(true);
+    for (const x of [-1.5, 1.5]) {
+      g.box(0.24, 0.24, 8, 0xe8b838, { x, y: -1.45 });
+      g.beam(x, -1.45, 4, x, -0.2, 5.2, 0.24, 0xe8b838);
+      for (const z of [-2.4, 0, 2.4]) g.box(0.18, 0.9, 0.18, 0xe8b838, { x, y: -1, z });
+    }
+    g.box(3.4, 1.3, 6.6, 0xffffff, { y: 0 });
+    g.box(3.6, 1.5, 0.5, 0xffffff, { y: 1.1, z: -3.2, rx: -0.2 });
+    g.box(3.4, 1.4, 0.5, 0xffffff, { y: 0.8, z: 3.2, rx: 0.45 });
+    g.box(3.7, 0.2, 6.8, 0xe8b838, { y: 0.72 });
+    g.ico(1.7, 1, 0x8a5a30, { y: 1.3, z: -1.2 });
+    g.box(1.2, 1.2, 1.2, 0x2a9a50, { x: -0.7, y: 1.2, z: 1.2, ry: 0.4 });
+    g.box(1.1, 0.9, 1.1, 0x3a7ae0, { x: 0.8, y: 1.1, z: 1.0, ry: -0.3 });
+    lamps(g, 1.3, 0.2, 3.5, -3.5);
+    return g.build();
+  },
+  toytrain: () => {
+    const g = new Geo(true);
+    wheels(g, 1.9, -1.5, [-3, 0, 3], 1.0);
+    g.box(3.4, 1.0, 9, 0x2a2a34, { y: -0.7 });
+    g.cyl(1.5, 1.5, 5.4, 14, 0xffffff, { y: 0.9, z: 1.2, rx: Math.PI / 2 });
+    g.cyl(1.6, 1.6, 0.4, 14, 0xe8b838, { y: 0.9, z: 3.9, rx: Math.PI / 2 });
+    g.box(3.5, 3.6, 2.8, 0xffffff, { y: 1.4, z: -2.8 });
+    g.box(4.1, 0.4, 3.4, 0xe8b838, { y: 3.4, z: -2.8 });
+    g.box(3.6, 1.1, 1.6, 0x0d1420, { y: 2.2, z: -2.8, glow: 0xffc870, k: 0.8 });
+    g.cyl(0.75, 0.4, 1.7, 10, 0xe8b838, { y: 2.9, z: 2.9 });
+    g.sphere(0.5, 8, 6, 0xfff6d8, { y: 1.5, z: 4.2, glow: 0xfff0c0, k: 2 });
+    return g.build();
+  },
+  toywagon: () => {
+    const g = new Geo(true);
+    wheels(g, 1.8, -1.5, [-2.4, 2.4], 0.9);
+    g.box(3.6, 1.9, 7.6, 0xffffff, { y: -0.1 });
+    g.box(3.9, 0.3, 7.9, 0xe8b838, { y: 0.9 });
+    g.box(1.6, 1.6, 1.6, 0xd8182a, { x: -0.6, y: 1.7, z: 2, ry: 0.3 });
+    g.box(1.9, 1.5, 1.9, 0x2a9a50, { x: 0.5, y: 1.6, z: -0.2, ry: -0.2 });
+    g.box(1.5, 1.9, 1.5, 0x3a7ae0, { x: -0.4, y: 1.8, z: -2.3, ry: 0.5 });
+    return g.build();
+  },
   rubble: () => {
     const g = new Geo(true);
     g.add(chunkGeometry(31), 0xffffff, { sx: 4.4, sy: 3.4, sz: 4.0 });
@@ -219,6 +304,13 @@ export const PROP_KINDS = {
   palm: { type: 'tree', mass: 1.4, damage: 75, halfH: 6, radius: 2.4, plant: true },
   lamp: { type: 'lamp', mass: 0.6, damage: 50, halfH: 4.6, radius: 1.4, plant: true },
   globe: { type: 'lamp', mass: 0.6, damage: 50, halfH: 4.6, radius: 1.4, plant: true },
+  snowpine: { type: 'tree', mass: 1.3, damage: 70, halfH: 6, radius: 2.4, plant: true },
+  candylamp: { type: 'lamp', mass: 0.6, damage: 55, halfH: 4.6, radius: 1.4, plant: true },
+  present: { type: 'ac', mass: 1, damage: 75, halfH: 2.1, radius: 2.8 },
+  snowman: { type: 'tree', mass: 1.1, damage: 65, halfH: 4.7, radius: 2.4, plant: true },
+  sleigh: { type: 'car', mass: 1.2, damage: 85, halfH: 1.6, radius: 3.8, vehicle: true },
+  toytrain: { type: 'bus', mass: 2.4, damage: 130, halfH: 2.5, radius: 5, vehicle: true },
+  toywagon: { type: 'car', mass: 1.4, damage: 85, halfH: 2.4, radius: 4, vehicle: true },
   rubble: { type: 'rubble', mass: 1.6, damage: 90, halfH: 2, radius: 2.6 },
   billboard: { type: 'billboard', mass: 1.8, damage: 100, halfH: 6, radius: 6 },
 };

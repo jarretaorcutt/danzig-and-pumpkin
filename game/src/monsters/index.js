@@ -4,12 +4,16 @@ import { MeshBuilder } from './lib/builder.js';
 import { Monster } from './model.js';
 import danzig from './species/danzig.js';
 import pumpkin from './species/pumpkin.js';
+import kitty from './species/kitty.js';
+import atreyu from './species/atreyu.js';
+import shiloh from './species/shiloh.js';
+import kyla from './species/kyla.js';
 import tessie from './species/tessie.js';
 import clawdius from './species/clawdius.js';
 import yeti from './species/yeti.js';
 import sucktron from './species/sucktron.js';
 
-const SPECIES = { danzig, pumpkin, tessie, clawdius, yeti, sucktron };
+const SPECIES = { danzig, pumpkin, kitty, atreyu, shiloh, kyla, tessie, clawdius, yeti, sucktron };
 
 const QUALITY = {
   high: { voxel: 1, tufts: 1 },

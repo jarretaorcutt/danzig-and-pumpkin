@@ -1,4 +1,5 @@
-// The soundtrack. All six pieces were written for this game.
+// The soundtrack. Six pieces were written for this game; the North Pole one is a punk
+// medley of traditional, public-domain carols, arranged here.
 //
 // Notation: one string per bar, split on spaces. The number of tokens sets the grid for that bar
 // (8 tokens = eighth notes, 16 = sixteenths). "-" holds the previous note, "." is a rest, "+" stacks a chord.
@@ -640,4 +641,77 @@ const victory = {
   },
 };
 
-export const SONGS = { title, select, reno, sanfrancisco, boss, victory };
+// ---------------------------------------------------------------- NORTH POLE: "Silent Night, Violent Fight"
+// Three old carols at punk speed: God Rest Ye Merry, Gentlemen (traditional, E minor), Jingle Bells
+// (J. Pierpont, 1857, G major) and Deck the Halls (traditional Welsh, G major).
+
+const chug = (n, turn = n) => `${n}! ${n}m ${n}m ${n}m ${turn}! ${turn}m ${turn}m ${turn}m`;
+const ringOut = (n, turn = n) => `${n} - ${n} ${n} ${turn} - ${turn} ${turn}`;
+const sleighBeat = { k: 'x.....x.x.x.....', s: '....x.......x...', q: 'x.x.x.x.x.x.x.x.', h: 'x...x...x...x...' };
+const sleighRush = { k: 'x...x...x...x...', s: '..x...x...x...x.', q: 'x.x.x.x.x.x.x.x.', r: 'x...x...x...x...' };
+const drumsFor = (beat, bars, fill = 'x.x.x.x.xxxxXXXX') => ({
+  ...beat, s: rep(bars - 1, beat.s).concat(fill), c: crash1(8),
+});
+const merryTune = [
+  'E4 - B4 - B4 - A4 -', 'G4 - F#4 - E4 - D4 -', 'E4 - F#4 - G4 - A4 -', 'B4 - - - - - E4 -',
+  'E4 - B4 - B4 - A4 -', 'G4 - F#4 - E4 - D4 -', 'E4 - F#4 - G4 - A4 -', 'B4 - - - - - B4 -',
+  'C5 - A4 - B4 - C5 -', 'D5 - E5 - B4 - A4 -', 'G4 - E4 - F#4 - G4 -', 'A4 - - - G4 - A4 -',
+  'B4 - - - C5 - B4 -', 'B4 - A4 - G4 - F#4 -', 'E4 - - - G4 F#4 E4 -', 'A4 - - - G4 - A4 -',
+  'B4 - C5 - D5 - E5 -', 'B4 - A4 - G4 - F#4 -', 'E4 - - - - - - -', '. . . . . . . .',
+];
+const merryChords = [
+  chug('E2'), chug('E2', 'D2'), chug('E2', 'C2'), chug('B1'), chug('E2'), chug('E2', 'D2'), chug('E2', 'C2'), chug('B1'),
+  chug('A2'), chug('G2'), chug('E2'), chug('D2'), chug('G2'), chug('E2', 'B1'), chug('E2'), chug('D2'),
+  chug('G2'), chug('E2', 'B1'), chug('E2'), 'E2! - D2! - C2! - B1! -',
+];
+const jingleTune = [
+  'B4 - B4 - B4 - - -', 'B4 - B4 - B4 - - -', 'B4 - D5 - G4 - - A4', 'B4 - - - - - - -',
+  'C5 - C5 - C5 - - C5', 'C5 - B4 - B4 - B4 B4', 'B4 - A4 - A4 - B4 -', 'A4 - - - D5 - - -',
+  'B4 - B4 - B4 - - -', 'B4 - B4 - B4 - - -', 'B4 - D5 - G4 - - A4', 'B4 - - - - - - -',
+  'C5 - C5 - C5 - - C5', 'C5 - B4 - B4 - B4 B4', 'D5 - D5 - C5 - A4 -', 'G4 - - - - - . .',
+];
+const jingleChords = [
+  ringOut('G2'), ringOut('G2'), ringOut('G2'), ringOut('G2'), ringOut('C3'), ringOut('G2'), ringOut('A2'), ringOut('D3'),
+  ringOut('G2'), ringOut('G2'), ringOut('G2'), ringOut('G2'), ringOut('C3'), ringOut('G2'), ringOut('D3'), 'G2 - G2 G2 G2! - - -',
+];
+const deckTune = [
+  'D5 - - C5 B4 - A4 -', 'G4 - A4 - B4 - G4 -', 'A4 B4 C5 A4 B4 - - A4', 'G4 - F#4 - G4 - - -',
+  'D5 - - C5 B4 - A4 -', 'G4 - A4 - B4 - G4 -', 'A4 B4 C5 A4 B4 - - A4', 'G4 - F#4 - G4 - - -',
+  'A4 - - B4 C5 - A4 -', 'B4 - - C5 D5 - A4 -', 'B4 C#5 D5 - E5 F#5 G5 -', 'F#5 - E5 - D5 - - -',
+  'D5 - - C5 B4 - A4 -', 'G4 - A4 - B4 - G4 -', 'E5 E5 E5 E5 D5 - - C5', 'B4 - A4 - G4 - - -',
+];
+const deckBass = [
+  'G1 . G2 . G1 . D2 .', 'G1 . D2 . G1 . G2 .', 'D2 . D2 . G1 . G2 .', 'D2 . D2 . G1 . G2 .',
+  'G1 . G2 . G1 . D2 .', 'G1 . D2 . G1 . G2 .', 'D2 . D2 . G1 . G2 .', 'D2 . D2 . G1 . G2 .',
+  'D2 . A2 . D2 . F#2 .', 'G1 . D2 . G1 . D2 .', 'G1 . D2 . A1 . E2 .', 'A1 . A2 . D2 . D2 .',
+  'G1 . G2 . G1 . D2 .', 'G1 . D2 . G1 . G2 .', 'C2 . C2 . G1 . G2 .', 'D2 . D2 . G1 - - -',
+];
+
+const northpole = {
+  bpm: 172,
+  mix: {
+    drums: { gain: 0.68, send: 0.09 }, gtr: { gain: 0.8, send: 0.07 }, bass: { gain: 0.68 },
+    bell: { gain: 0.62, pan: 0.2, send: 0.34, delay: 0.174 }, lead: { gain: 0.62, pan: -0.15, send: 0.24 },
+    choir: { gain: 0.6, send: 0.34 }, brass: { gain: 0.42, send: 0.3 }, organ: { gain: 0.24, send: 0.35 },
+  },
+  intro: ['snowfall'],
+  loop: ['merry', 'jingle', 'deck', 'merry2', 'jingle2'],
+  sections: {
+    snowfall: {
+      bars: 4,
+      drums: { q: ['x...x...x...x...', 'x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.x.'], s: ['................', '................', '................', '........xxxxXXXX'], T: ['x...............', '................', 'x...............', 'x...x...x.x.x.x.'] },
+      bell: merryTune.slice(0, 4),
+      organ: ['E3+G3+B3 - - - - - - -', 'E3+G3+B3 - - - D3+F#3+A3 - - -', 'E3+G3+B3 - - - C3+E3+G3 - - -', 'B2+D#3+F#3 - - - - - - -'],
+    },
+    merry: { bars: 20, drums: drumsFor(sleighBeat, 20), gtr: merryChords, bass: 'follow', bell: merryTune },
+    jingle: { bars: 16, drums: drumsFor(sleighRush, 16), gtr: jingleChords, bass: 'follow', bell: jingleTune, brass: jingleTune.map((b) => b.replace(/(\d)/g, (d) => d - 1)) },
+    deck: {
+      bars: 16, drums: { k: ['x.......x.......'], p: ['....x.......x...'], q: ['x.x.x.x.x.x.x.x.'], s: rep(15, '................').concat('x.x.x.x.xxxxXXXX'), c: crash1(8) },
+      bass: deckBass, bell: deckTune,
+    },
+    merry2: { bars: 20, drums: drumsFor(sleighBeat, 20), gtr: merryChords, bass: 'follow', lead: merryTune, bell: Array.from({ length: 20 }, (_, b) => (b === 3 || b === 7 ? 'B5 . F#5 . B5 . D#5 .' : '.')) },
+    jingle2: { bars: 16, drums: drumsFor(sleighRush, 16), gtr: jingleChords, bass: 'follow', lead: jingleTune, bell: jingleTune.map((b) => b.replace(/(\d)/g, (d) => +d + 1)), choir: ['G4 - - - - - - -', 'D5 - - - - - - -', 'B4 - - - - - - -', 'G4 - - - - - - -', 'E5 - - - - - - -', 'D5 - - - - - - -', 'C#5 - - - - - - -', 'D5 - - - - - - -', 'G4 - - - - - - -', 'D5 - - - - - - -', 'B4 - - - - - - -', 'G4 - - - - - - -', 'E5 - - - - - - -', 'D5 - - - - - - -', 'F#5 - - - - - - -', 'G5 - - - - - . .'] },
+  },
+};
+
+export const SONGS = { title, select, reno, sanfrancisco, northpole, boss, victory };

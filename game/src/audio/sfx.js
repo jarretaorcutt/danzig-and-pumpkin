@@ -271,6 +271,99 @@ function roarPumpkin() {
   return done([L, R], 0.96, { out: 0.2 });
 }
 
+/** Kitty: a rising kung fu "wah-TAAAH" with a spit on the end. */
+function roarKitty() {
+  const dry = silence(1.5);
+  const cry = (dur, f, seed) => vocal({
+    dur,
+    f0: [[0, f * 0.7], [dur * 0.3, f * 1.35], [dur * 0.6, f * 1.6], [dur, f * 0.85]],
+    formants: [[0, 420, 950, 2700], [dur * 0.35, 980, 1700, 3100], [dur * 0.75, 900, 1550, 3000], [dur, 480, 1000, 2600]],
+    amp: [[0, 0], [0.02, 0.9], [dur * 0.5, 1], [dur * 0.85, 0.6], [dur, 0]],
+    vib: { rate: 8, depth: [[0, 0], [dur * 0.5, 0.03], [dur, 0.09]] },
+    rasp: { rate: 52, depth: 0.35 }, breath: 0.18, q: [6, 8, 9], gains: [1, 0.95, 0.5], scale: 1.02, seed,
+  });
+  mix(dry, cry(0.2, 330, 201), 0, 0.8);
+  mix(dry, cry(0.62, 400, 203), 0.24, 1);
+  mix(dry, cry(0.62, 202, 205), 0.25, 0.5);
+  mix(dry, hiss({ dur: 0.34, amp: [[0, 0], [0.01, 1], [0.34, 0]], f1: 3900, f2: 6900, seed: 207 }), 0.88, 0.5);
+  drive(dry, 1.9);
+  const [L, R] = reverb(dry, { room: 0.72, damp: 0.35, wet: 0.24, tail: 0.5, pre: 0.02 });
+  return done([L, R], 0.92, { out: 0.2 });
+}
+
+/** Atreyu: three snappy little barks and a tiny "aroo". */
+function roarAtreyu() {
+  const dry = silence(1.35);
+  mix(dry, bark(330, 0.13, 211, 1.12), 0, 1);
+  mix(dry, bark(360, 0.12, 213, 1.12), 0.2, 1);
+  mix(dry, bark(390, 0.12, 215, 1.15), 0.38, 0.95);
+  mix(dry, vocal({
+    dur: 0.62, f0: [[0, 300], [0.18, 470], [0.45, 560], [0.62, 420]],
+    formants: [[0, 700, 1250, 2700], [0.2, 520, 950, 2600], [0.62, 360, 760, 2500]],
+    amp: [[0, 0], [0.04, 0.9], [0.45, 0.8], [0.62, 0]], vib: { rate: 7, depth: [[0, 0], [0.62, 0.05]] }, breath: 0.2, scale: 1.1, seed: 217,
+  }), 0.62, 0.5);
+  drive(dry, 2.1);
+  const [L, R] = reverb(dry, { room: 0.66, damp: 0.4, wet: 0.2, tail: 0.45, pre: 0.02 });
+  return done([L, R], 0.92, { out: 0.2 });
+}
+
+/** Shiloh: one friendly woof, then a delighted grumbly "a-woo-woo". */
+function roarShiloh() {
+  const dry = silence(1.75);
+  mix(dry, bark(205, 0.24, 221), 0, 0.95);
+  const woo = (at, f, len, seed) => mix(dry, vocal({
+    dur: len, f0: [[0, f * 0.85], [len * 0.4, f * 1.15], [len, f * 0.8]],
+    formants: [[0, 620, 1050, 2500], [len * 0.35, 430, 800, 2400], [len, 330, 700, 2300]],
+    amp: [[0, 0], [0.05, 0.9], [len * 0.7, 0.7], [len, 0]], vib: { rate: 5.5, depth: [[0, 0.01], [len, 0.05]] }, rasp: { rate: 26, depth: 0.25 }, breath: 0.2, sub: 0.2, scale: 0.92, seed,
+  }), at, 0.8);
+  woo(0.42, 240, 0.34, 223);
+  woo(0.78, 290, 0.3, 225);
+  woo(1.1, 265, 0.5, 227);
+  drive(dry, 1.8);
+  const [L, R] = reverb(dry, { room: 0.74, damp: 0.42, wet: 0.24, tail: 0.6, pre: 0.025 });
+  return done([L, R], 0.92, { out: 0.2 });
+}
+
+/** Kyla: three bouncing Lab barks, each one higher than the last. */
+function roarKyla() {
+  const dry = silence(1.2);
+  mix(dry, bark(190, 0.22, 231), 0, 1);
+  mix(dry, bark(228, 0.2, 233, 0.95), 0.3, 1);
+  mix(dry, bark(268, 0.2, 235, 1.0), 0.58, 1);
+  drive(dry, 2.2);
+  const [L, R] = reverb(dry, { room: 0.74, damp: 0.4, wet: 0.22, tail: 0.55, pre: 0.025 });
+  return done([L, R], 0.94, { out: 0.2 });
+}
+
+/** A cartoon spring. */
+function boing() {
+  const o = new Osc(), w = new Osc();
+  const env = curve([[0, 0], [0.008, 1], [0.12, 0.6], [0.5, 0]]);
+  const out = render(0.52, (t) => o.tri((150 + 330 * Math.min(1, t / 0.24)) * (1 + 0.2 * Math.exp(-t * 5) * w.sin(24))) * env(t));
+  mix(out, thump({ dur: 0.14, from: 150, to: 70, speed: 30, decay: 24 }), 0, 0.6);
+  return done([out], 0.55);
+}
+
+/** A very polite smooch. */
+function kiss() {
+  const out = silence(0.24);
+  const o = new Osc();
+  const env = curve([[0, 0], [0.05, 0.5], [0.1, 0.9], [0.115, 0], [0.24, 0]]);
+  mix(out, render(0.24, (t) => o.sin(700 + 1500 * (t / 0.11) ** 2) * env(t)), 0, 0.6);
+  mix(out, noise(0.1, { type: 'bp', fc: [[0, 1400], [0.1, 3400]], q: 3, amp: [[0, 0], [0.08, 1], [0.1, 0]], seed: 241 }), 0.01, 1);
+  mix(out, noise(0.05, { type: 'bp', fc: 1900, q: 1.2, amp: exp(70, 1, 0.001), seed: 242 }), 0.115, 1.6);
+  return done([out], 0.5);
+}
+
+/** Squeaky toy: in and out. */
+function squeak() {
+  const o = new Osc(), v = new Osc();
+  const env = curve([[0, 0], [0.012, 1], [0.1, 0.8], [0.13, 0], [0.17, 0], [0.18, 0.8], [0.26, 0.5], [0.3, 0]]);
+  const f = curve([[0, 1250], [0.05, 2050], [0.13, 1750], [0.17, 1500], [0.22, 1850], [0.3, 1150]]);
+  const out = render(0.32, (t) => o.tri(f(t) * (1 + 0.03 * v.sin(48))) * env(t));
+  return done([out], 0.34);
+}
+
 /** Tahoe Tessie: a long gurgling lake-monster bellow with a whale-like song on top. */
 function roarTessie() {
   const dry = silence(2.5);
@@ -894,6 +987,13 @@ export const RECIPES = {
   step: { make: step, variants: 3, gap: 0.085, max: 4, jitter: 0.1, pri: 0 },
   roar_danzig: { make: roarDanzig, gap: 0.5, max: 1, jitter: 0, pri: 5, duck: 0.45 },
   roar_pumpkin: { make: roarPumpkin, gap: 0.4, max: 1, jitter: 0, pri: 5, duck: 0.45 },
+  roar_kitty: { make: roarKitty, gap: 0.4, max: 1, jitter: 0, pri: 5, duck: 0.45 },
+  roar_atreyu: { make: roarAtreyu, gap: 0.4, max: 1, jitter: 0, pri: 5, duck: 0.45 },
+  roar_shiloh: { make: roarShiloh, gap: 0.4, max: 1, jitter: 0, pri: 5, duck: 0.45 },
+  roar_kyla: { make: roarKyla, gap: 0.4, max: 1, jitter: 0, pri: 5, duck: 0.45 },
+  boing: { make: boing, gap: 0.06, max: 3, jitter: 0.05, pri: 2 },
+  kiss: { make: kiss, gap: 0.05, max: 4, jitter: 0.06, pri: 3 },
+  squeak: { make: squeak, gap: 0.1, max: 3, jitter: 0.06, pri: 3 },
   roar_tessie: { make: roarTessie, gap: 0.5, max: 1, jitter: 0, pri: 5, duck: 0.5 },
   roar_clawdius: { make: roarClawdius, gap: 0.5, max: 1, jitter: 0, pri: 5, duck: 0.5 },
   roar_yeti: { make: roarYeti, gap: 0.5, max: 1, jitter: 0, pri: 5, duck: 0.45 },

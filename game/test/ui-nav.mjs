@@ -60,7 +60,7 @@ await test('story as Danzig (all confirms)', async () => {
 });
 
 await test('story as Pumpkin, easy; villains cannot be picked', async () => {
-  await press('confirm confirm right right'); // danzig -> pumpkin -> wraps back to danzig
+  await press('confirm confirm right right right right right right'); // past Kyla, over the villains, back to danzig
   await press('right'); // pumpkin
   await press('confirm confirm');
   await press('up left down confirm');
@@ -79,8 +79,8 @@ await test('versus against the CPU', async () => {
 await test('versus, two humans, San Francisco, hard', async () => {
   await press('confirm down confirm');
   await press('start:1'); // second player joins
-  await press('right right confirm'); // P1 takes Tessie
-  await press('right:1 right:1 confirm:1'); // P2 moves from Pumpkin to Clawdius
+  await press('right right right right right right confirm'); // P1 takes Tessie
+  await press('right:1 right:1 right:1 right:1 right:1 right:1 confirm:1'); // P2 moves from Pumpkin to Clawdius
   await press('confirm'); // NEXT
   assert.equal(await screen(), 'city');
   await press('right confirm up right down confirm');
@@ -142,7 +142,7 @@ await test('solo player on the arrow keys (slot 1 directions) still drives playe
 await test('random card resolves to a real monster', async () => {
   await press('confirm down confirm left confirm confirm confirm confirm confirm');
   const [cfg] = await events('ui:start');
-  const ids = ['danzig', 'pumpkin', 'tessie', 'clawdius', 'yeti', 'sucktron'];
+  const ids = ['danzig', 'pumpkin', 'kitty', 'atreyu', 'shiloh', 'kyla', 'tessie', 'clawdius', 'yeti', 'sucktron'];
   assert.ok(ids.includes(cfg.players[0].monster), cfg.players[0].monster);
   assert.notEqual(cfg.players[0].monster, cfg.players[1].monster);
 });

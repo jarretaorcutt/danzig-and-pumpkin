@@ -83,7 +83,7 @@ export function titleScreen(ctx) {
         <div class="dp-title-logo">${logoSVG('dp-logo-main')}</div>
         <div class="dp-title-foot">
           <div class="dp-press"><span>${touch ? 'TAP TO START' : 'PRESS ENTER'}</span></div>
-          <div class="dp-title-tag">A BLACK CAT &nbsp;&#9733;&nbsp; A PIT BULL PUPPY &nbsp;&#9733;&nbsp; TWO CITIES THAT HAD IT COMING</div>
+          <div class="dp-title-tag">SIX FAMILY PETS &nbsp;&#9733;&nbsp; FOUR MONSTERS &nbsp;&#9733;&nbsp; THREE TOWNS THAT HAD IT COMING</div>
         </div>`;
     },
     nav(action) {
@@ -95,7 +95,7 @@ export function titleScreen(ctx) {
 export const MODES = [
   {
     id: 'story', name: 'STORY', sub: 'Five stages. One very bad vacuum.', color: '#a86bff',
-    head: 'SAVE THE<br>NAP', blurb: 'A robot vacuum, an emperor crab, a lake monster and a yeti. Fight through Reno and San Francisco as Danzig or Pumpkin.',
+    head: 'SAVE THE<br>NAP', blurb: 'A robot vacuum, an emperor crab, a lake monster and a yeti. Pick a family pet and fight from Reno to the North Pole.',
     tags: ['1 PLAYER', '5 STAGES'],
   },
   {
@@ -163,7 +163,7 @@ export function menuScreen(ctx) {
         <div class="dp-menu-logo">${logoSVG()}</div>
         <div class="dp-menu-list"></div>
         <div class="dp-flyer">
-          <div class="dp-flyer-top"><span>LIVE &amp; VERY LOUD</span><span>RENO &#9733; SF</span></div>
+          <div class="dp-flyer-top"><span>LIVE &amp; VERY LOUD</span><span>RENO &#9733; SF &#9733; N. POLE</span></div>
           <div class="dp-flyer-head"></div>
           <div class="dp-flyer-blurb"></div>
           <div class="dp-flyer-tags"></div>

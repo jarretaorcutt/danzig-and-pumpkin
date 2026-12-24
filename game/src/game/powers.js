@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CHARGE_T, FIRE_END_T } from '../core/constants.js';
 import { turnToward, wrapAngle, yawOf, clamp } from '../core/math.js';
 import { applyHit, strikeRadius, isEnemy, targetable } from './combat.js';
+import { makeCouch } from './models.js';
 
 const FROM = new THREE.Vector3();
 const TO = new THREE.Vector3();
@@ -16,6 +17,10 @@ export function createSpecial(f) {
   switch (sp.type) {
     case 'sonic': return sonic(f, sp);
     case 'vacuum': return vacuum(f, sp);
+    case 'kittyfu': return kittyFu(f, sp);
+    case 'kiss': return kisses(f, sp);
+    case 'fetch': return fetchToy(f, sp);
+    case 'pounce': return pounce(f, sp);
     case 'projectile': return sp.projectile === 'bubble' ? bubbles(f, sp) : boulders(f, sp);
     default: return beam(f, {
       anim: 'special', dur: 1.55, color: sp.color, radius: 2.1, socket: sp.from, dmg: 17, tick: 0.1,
@@ -32,7 +37,7 @@ export function createUltimate(f) {
   switch (ult.type) {
     case 'charge': return charge(f, ult);
     case 'megabeam': return beam(f, {
-      anim: 'ultimate', dur: 3.3, color: ult.color, radius: 5.2, socket: 'mouth', dmg: 16, tick: 0.1,
+      anim: 'ultimate', dur: 3.3, color: ult.color, radius: 5.2, socket: ult.from || 'mouth', dmg: 16, tick: 0.1,
       turn: 0.85, range: 230, cityR: 15, cityPower: 65, finisher: true, mega: true,
     });
     default: return nova(f, ult);
@@ -471,7 +476,9 @@ function charge(f, ult) {
   const m = f.m;
   const sideways = f.id === 'clawdius';
   const windup = 0.7, length = 3.4, total = windup + length + 0.35;
-  const speed = sideways ? 112 : 124;
+  const speed = ult.speed || (sideways ? 112 : 124);
+  const turn = ult.turn || 3.4;
+  let ride = null;
   const cooldown = new Map();
   let t = 0, running = false, smashT = 0, heading = f.yaw, trail = null, loopT = 0;
   const hit = { dmg: 70, kb: 108, lift: 60, stun: 0.6, hitstop: 0.09, shake: 3, knockdown: true, heavyFx: true, sfx: 'heavy', guardBreak: true };
@@ -495,7 +502,15 @@ function charge(f, ult) {
           mark?.release();
           mark = null;
           trail = m.fx.trail(f.model.root, { color: ult.color });
-          f.play('run', undefined, 0.08);
+          if (ult.ride) {
+            // the big red recliner arrives, and it can fly
+            ride = makeCouch();
+            ride.scale.setScalar(f.def.height / 27);
+            f.model.root.add(ride);
+            m.fx.shockwave(f.pos, { radius: 26, color: ult.color, duration: 0.4 });
+          }
+          if (ult.spree) f.model.carryToy = true;
+          f.play(ult.ride ? 'ride' : 'run', undefined, 0.08);
           m.audio.sfx(`roar_${f.id}`, { pan: m.pan(f.pos), pitch: 1.2 });
         }
         let want = null;
@@ -505,7 +520,7 @@ function charge(f, ult) {
           const toward = yawOf(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
           if (want === null || Math.abs(wrapAngle(toward - want)) < 0.5) want = toward;
         }
-        if (want !== null) heading = turnToward(heading, want, 3.4 * dt);
+        if (want !== null) heading = turnToward(heading, want, turn * dt);
         // Turn back before grinding along the edge of the map.
         if (Math.abs(f.pos.x) > 205 || Math.abs(f.pos.z) > 205) heading = turnToward(heading, yawOf(-f.pos.x, -f.pos.z), 6 * dt);
         f.vel.x = Math.sin(heading) * speed;
@@ -517,6 +532,7 @@ function charge(f, ult) {
           if (Math.hypot(enemy.pos.x - f.pos.x, enemy.pos.z - f.pos.z) > f.radius + enemy.radius + 5) continue;
           if (Math.abs(enemy.pos.y - f.pos.y) > f.height) continue;
           cooldown.set(enemy, t + 0.95);
+          if (ult.spree) steal(m, f, enemy);
           applyHit(m, f, enemy, hit, Math.sin(heading) + (enemy.pos.x - f.pos.x) * 0.05, Math.cos(heading) + (enemy.pos.z - f.pos.z) * 0.05);
         }
         for (const unit of m.military.units) {
@@ -544,13 +560,342 @@ function charge(f, ult) {
           self.charging = false;
           trail?.stop();
           trail = null;
-          f.play('taunt', 0.6, 0.1);
+          if (ride) {
+            ride.removeFromParent();
+            ride = null;
+            P.set(f.pos.x, f.pos.y + 4, f.pos.z);
+            strikeRadius(m, f, P, 34, { ...hit, dmg: 60 }, null);
+            m.fx.explosion(P, 2);
+            m.fx.debris(P, { count: 26, color: 0xb0202a, size: 1.5 });
+            m.audio.sfx('explosion', { pan: m.pan(P) });
+          }
+          f.play(ult.spree ? 'idle' : 'taunt', ult.spree ? undefined : 0.6, 0.1);
         }
         f.brake(dt, 420);
       }
       return t >= total;
     },
-    end() { trail?.stop(); trail = null; mark?.release(); self.charging = false; },
+    end() { trail?.stop(); trail = null; mark?.release(); self.charging = false; ride?.removeFromParent(); ride = null; if (ult.spree && !(f.toyT > 0)) f.model.carryToy = false; },
   };
   return self;
+}
+
+/** Crime spree: whatever they were holding is Shiloh's now. */
+function steal(m, f, enemy) {
+  const got = Math.min(enemy.energy, 0.25);
+  enemy.energy -= got;
+  f.energy = Math.min(1, f.energy + got + 0.08);
+  P.set(enemy.pos.x, enemy.pos.y + enemy.height + 5, enemy.pos.z);
+  m.fx.text(P, 'STOLEN!', { color: 0xff7ac0, size: 1.4 });
+  m.audio.sfx('squeak', { pan: m.pan(enemy.pos) });
+  const a = m.rng() * Math.PI * 2;
+  m.pickups.spawn('toy', clamp(enemy.pos.x + Math.cos(a) * 16, -220, 220), clamp(enemy.pos.z + Math.sin(a) * 16, -220, 220), enemy.pos.y + 34);
+}
+
+// ---- kitty fu --------------------------------------------------------------------------------------
+/** Up close: a blur of paws and one enormous flying kick. From far away: hairballs. */
+function kittyFu(f, sp) {
+  const m = f.m;
+  const foe = f.nearestEnemy(220, Math.PI * 1.7, f.yaw, true);
+  if (foe && Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) > 62) return hairballs(f, sp);
+  const rush = 0.42, flurry = 0.85, kickAt = rush + flurry + 0.12, dur = kickAt + 0.42;
+  const jab = { dmg: 9.5, kb: 5, lift: 0, stun: 0.34, hitstop: 0.018, shake: 0.7, sfx: 'punch' };
+  const boot = { dmg: 58, kb: 150, lift: 56, stun: 0.6, hitstop: 0.14, shake: 3.2, knockdown: true, heavyFx: true, sfx: 'heavy', guardBreak: true };
+  let t = 0, next = 0, n = 0, phase = 0, kicked = false;
+  f.play('taunt', 1.6, 0.06); // crane stance first
+  m.audio.sfx(`roar_${f.id}`, { pan: m.pan(f.pos) });
+  let mark = m.marks.line(sp.color, 0.2);
+  const front = (e, reach) => {
+    const dx = e.pos.x - f.pos.x, dz = e.pos.z - f.pos.z;
+    return Math.hypot(dx, dz) < f.radius + e.radius + reach && Math.abs(e.pos.y - f.pos.y) < f.height
+      && Math.abs(wrapAngle(yawOf(dx, dz) - f.yaw)) < 1.1;
+  };
+  return {
+    update(dt) {
+      t += dt;
+      const target = track(f, dt, phase < 1 ? 12 : 7, 110);
+      const gap = target ? Math.hypot(target.pos.x - f.pos.x, target.pos.z - f.pos.z) - f.radius - (target.radius || 3) : 99;
+      const go = (speed) => { f.vel.x = Math.sin(f.yaw) * speed; f.vel.z = Math.cos(f.yaw) * speed; };
+      if (t < 0.16) {
+        f.brake(dt, 500);
+        mark?.line(f.pos, f.yaw, 60, 14, m.floorAt(f.pos));
+      } else if (phase === 0) {
+        mark?.release();
+        mark = null;
+        phase = 1;
+        next = t;
+        f.play('kittyfu', undefined, 0.05);
+        m.audio.sfx('whoosh', { pan: m.pan(f.pos), pitch: 1.4 });
+      }
+      if (phase === 1) {
+        go(gap > 2 ? Math.min(t < rush ? 175 : 95, gap * 12) : 0);
+        if (t >= next && t < rush + flurry) {
+          next += 0.085;
+          n++;
+          let landed = false;
+          for (const e of m.fighters) {
+            if (!isEnemy(f, e) || !targetable(e) || !front(e, 11)) continue;
+            applyHit(m, f, e, jab, Math.sin(f.yaw), Math.cos(f.yaw));
+            landed = true;
+          }
+          for (const u of m.military.units) if (u.alive && front(u, 12)) m.military.damage(u, 40, f);
+          if (!landed && n % 2) m.audio.sfx('whoosh', { pan: m.pan(f.pos), pitch: 1.5, volume: 0.5 });
+          P.set(f.pos.x + Math.sin(f.yaw) * (f.radius + 4), f.pos.y + f.height * 0.5, f.pos.z + Math.cos(f.yaw) * (f.radius + 4));
+          if (n % 3 === 0) m.damageCity(f, P, 7, 34, null);
+        }
+        if (t >= rush + flurry) {
+          phase = 2;
+          f.play('flykick', 0.6, 0.04);
+          if (f.grounded) f.leaveGround(26);
+        }
+      } else if (phase === 2) {
+        go(t < kickAt + 0.12 ? 105 : 30);
+        if (t >= kickAt && !kicked) {
+          for (const e of m.fighters) {
+            if (!isEnemy(f, e) || !targetable(e) || !front(e, 13)) continue;
+            applyHit(m, f, e, boot, Math.sin(f.yaw), Math.cos(f.yaw));
+            P.set(e.pos.x, e.pos.y + e.height + 7, e.pos.z);
+            m.fx.text(P, 'HI-YAH!', { color: sp.color, size: 1.8 });
+            kicked = true;
+          }
+          P.set(f.pos.x + Math.sin(f.yaw) * 14, f.pos.y + f.height * 0.5, f.pos.z + Math.cos(f.yaw) * 14);
+          if (kicked || t > kickAt + 0.1) {
+            kicked = true;
+            m.damageCity(f, P, 12, 90, null);
+            m.fx.shockwave(P, { radius: 22, color: sp.color, duration: 0.3 });
+          }
+        }
+      }
+      return t >= dur;
+    },
+    end() { mark?.release(); },
+  };
+}
+
+function hairballs(f, sp) {
+  const m = f.m;
+  const dur = 1.35, start = dur * CHARGE_T;
+  let t = 0, n = 0;
+  let mark = m.marks.line(sp.color, start + 0.1);
+  P.set(f.pos.x, f.pos.y + f.height + 7, f.pos.z);
+  m.fx.text(P, 'HAIRBALL!', { color: 0xe0a060, size: 1.1 });
+  f.play('special', dur, 0.08);
+  return {
+    update(dt) {
+      t += dt;
+      f.brake(dt, 300);
+      const target = track(f, dt, t < start ? 6 : 3);
+      if (t < start) mark?.line(f.pos, f.yaw, 120, 12, m.floorAt(f.pos));
+      else if (n < 3 && t >= start + n * 0.2) {
+        mark?.release();
+        mark = null;
+        n++;
+        const last = n === 3;
+        f.socket('mouth', FROM);
+        const d = target ? Math.max(10, Math.hypot(target.pos.x - FROM.x, target.pos.z - FROM.z)) : 90;
+        const vy = target ? clamp((aimY(target) - FROM.y) / d, -0.6, 0.5) : -0.05;
+        DIR.set(Math.sin(f.yaw) * 125, vy * 125, Math.cos(f.yaw) * 125);
+        m.projectiles.spawn({
+          type: 'hairball', owner: f, pos: FROM, vel: DIR, radius: 3.2, ttl: 1.9, homing: 1.8,
+          hit: { dmg: last ? 46 : 32, kb: last ? 95 : 30, lift: last ? 38 : 6, stun: 0.42, hitstop: 0.06, shake: 1.6, knockdown: last, heavyFx: last, sfx: 'splash' },
+          cityR: 8, cityPower: 45,
+        });
+        m.audio.sfx('projectile', { pan: m.pan(f.pos), pitch: 0.65 });
+      }
+      return t >= dur;
+    },
+    end() { mark?.release(); },
+  };
+}
+
+// ---- polite kisses ---------------------------------------------------------------------------------
+function heart(m, x, y, z, speed = 16) {
+  P.set(x + (m.rng() - 0.5) * 12, y, z + (m.rng() - 0.5) * 12);
+  DIR.set((m.rng() - 0.5) * 12, speed + m.rng() * 10, (m.rng() - 0.5) * 12);
+  m.projectiles.spawn({ type: 'heart', pos: P, vel: DIR, radius: 0.1, ttl: 0.9, hit: null, cityPower: 0, ghost: true });
+}
+
+/** She asks first. Then she kisses you until you fall over. Kisses make Shiloh feel better too. */
+function kisses(f, sp) {
+  const m = f.m;
+  const ask = 0.5, dur = 2.25, stop = dur - 0.35;
+  const lick = { dmg: 9.5, kb: 0, lift: 0, stun: 0.36, hitstop: 0, shake: 0.2, quiet: true, unblockable: true };
+  const swoon = { dmg: 42, kb: 74, lift: 46, stun: 0.7, hitstop: 0.1, shake: 2, knockdown: true, sfx: 'kiss' };
+  let t = 0, next = ask, n = 0, blow = false, done = false;
+  f.play('ask', 0.55, 0.12);
+  P.set(f.pos.x, f.pos.y + f.height + 8, f.pos.z);
+  m.fx.text(P, 'MAY I PLEASE', { color: 0xffffff, size: 1 });
+  m.audio.sfx('squeak', { pan: m.pan(f.pos), pitch: 0.8 });
+  let mark = m.marks.line(sp.color, ask + 0.1);
+  return {
+    update(dt) {
+      t += dt;
+      const target = track(f, dt, t < ask ? 8 : 4, 130);
+      const gap = target ? Math.hypot(target.pos.x - f.pos.x, target.pos.z - f.pos.z) - f.radius - (target.radius || 3) : 99;
+      if (t < ask) {
+        f.brake(dt, 400);
+        mark?.line(f.pos, f.yaw, 70, 16, m.floorAt(f.pos));
+        return false;
+      }
+      if (mark) {
+        mark.release();
+        mark = null;
+        blow = gap > 46;
+        f.play('kiss', undefined, 0.1);
+      }
+      const go = !blow && t < stop && gap > 1.5 ? Math.min(145, gap * 9) : 0;
+      if (go) { f.vel.x = Math.sin(f.yaw) * go; f.vel.z = Math.cos(f.yaw) * go; } else f.brake(dt, 500);
+      if (t >= next && t < stop) {
+        next += blow ? 0.24 : 0.17;
+        n++;
+        if (blow) {
+          // too far for a proper one, so she blows them
+          f.socket('mouth', FROM);
+          const d = target ? Math.max(10, Math.hypot(target.pos.x - FROM.x, target.pos.z - FROM.z)) : 80;
+          const vy = target ? clamp((aimY(target) - FROM.y) / d, -0.6, 0.5) : 0;
+          DIR.set(Math.sin(f.yaw) * 92, vy * 92, Math.cos(f.yaw) * 92);
+          m.projectiles.spawn({
+            type: 'heart', owner: f, pos: FROM, vel: DIR, radius: 3.4, ttl: 2.2, homing: 3,
+            hit: { dmg: 18, kb: n > 4 ? 66 : 14, lift: n > 4 ? 34 : 3, stun: 0.45, hitstop: 0.02, shake: 0.5, knockdown: n > 4, sfx: 'kiss' }, cityR: 4, cityPower: 8,
+          });
+          m.audio.sfx('kiss', { pan: m.pan(f.pos), pitch: 1.1 });
+        } else {
+          // one at a time: it would be rude otherwise
+          for (const e of m.fighters) {
+            if (e !== target || !isEnemy(f, e) || !targetable(e)) continue;
+            if (Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z) > f.radius + e.radius + 9 || Math.abs(e.pos.y - f.pos.y) > f.height) continue;
+            if (applyHit(m, f, e, lick, Math.sin(f.yaw), Math.cos(f.yaw)) === 'immune') continue;
+            heart(m, e.pos.x, e.pos.y + e.height * 0.9, e.pos.z);
+            f.heal(0.004);
+            m.audio.sfx('kiss', { pan: m.pan(e.pos), pitch: 0.9 + (n % 4) * 0.09 });
+          }
+        }
+        heart(m, f.pos.x, f.pos.y + f.height, f.pos.z, 11);
+      }
+      if (t >= stop && !done) {
+        done = true;
+        f.play('ask', 0.6, 0.12);
+        P.set(f.pos.x, f.pos.y + f.height + 8, f.pos.z);
+        m.fx.text(P, 'THANK YOU!', { color: 0xffffff, size: 1.1 });
+        if (!blow) {
+          for (const e of m.fighters) {
+            if (e !== target || !isEnemy(f, e) || !targetable(e)) continue;
+            if (Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z) > f.radius + e.radius + 12) continue;
+            applyHit(m, f, e, swoon, e.pos.x - f.pos.x, e.pos.z - f.pos.z);
+            for (let i = 0; i < 7; i++) heart(m, e.pos.x, e.pos.y + e.height * (0.4 + i * 0.08), e.pos.z, 20);
+          }
+        }
+      }
+      return t >= dur;
+    },
+    end() { mark?.release(); },
+  };
+}
+
+// ---- fetch -----------------------------------------------------------------------------------------
+/** The baseball toy goes out, hits everything, and always comes back. */
+function fetchToy(f, sp) {
+  const m = f.m;
+  const dur = 1.5, release = dur * 0.23;
+  let t = 0, thrown = null;
+  f.play('special', dur, 0.06);
+  let mark = m.marks.line(sp.color, release + 0.1);
+  return {
+    update(dt) {
+      t += dt;
+      f.brake(dt, 320);
+      const target = track(f, dt, t < release ? 9 : 2);
+      if (t < release) mark?.line(f.pos, f.yaw, 120, 15, m.floorAt(f.pos));
+      else if (!thrown) {
+        mark?.release();
+        mark = null;
+        f.socket(sp.from, FROM);
+        FROM.y = Math.max(FROM.y, f.pos.y + f.height * 0.5);
+        const d = target ? Math.max(10, Math.hypot(target.pos.x - FROM.x, target.pos.z - FROM.z)) : 90;
+        const vy = target ? clamp((aimY(target) - FROM.y) / d, -0.5, 0.5) : 0;
+        DIR.set(Math.sin(f.yaw) * 185, vy * 185, Math.cos(f.yaw) * 185);
+        thrown = m.projectiles.spawn({
+          type: 'baseball', owner: f, pos: FROM, vel: DIR, radius: 4.4, ttl: 4, homing: 2.4, boomerang: 0.6,
+          hit: { dmg: 48, kb: 44, lift: 16, stun: 0.6, hitstop: 0.09, shake: 2.2, heavyFx: true, sfx: 'heavy' },
+          back: { dmg: 44, kb: 96, lift: 44, stun: 0.6, hitstop: 0.1, shake: 2.4, knockdown: true, heavyFx: true, sfx: 'heavy' },
+          cityR: 9, cityPower: 70,
+        });
+        m.audio.sfx('throw', { pan: m.pan(f.pos), pitch: 1.2 });
+        m.audio.sfx('squeak', { pan: m.pan(f.pos) });
+      }
+      return t >= dur;
+    },
+    end() { mark?.release(); },
+  };
+}
+
+// ---- boing boing pounce ----------------------------------------------------------------------------
+function pounce(f, sp) {
+  const m = f.m;
+  const hops = [
+    { vy: 50, dmg: 42, kb: 24, lift: 26, r: 17, down: false },
+    { vy: 84, dmg: 82, kb: 118, lift: 52, r: 25, down: true },
+  ];
+  let t = 0, phase = 'crouch', n = 0, wait = 0.3, air = 0;
+  f.play('crouch', 0.28, 0.06);
+  m.audio.sfx('charge', { pan: m.pan(f.pos), pitch: 1.6 });
+  let mark = m.marks.ring(sp.color, 3);
+  const spot = new THREE.Vector3();
+  return {
+    update(dt) {
+      t += dt;
+      const target = track(f, dt, 9, 150);
+      if (target) spot.set(target.pos.x, 0, target.pos.z);
+      else if (phase === 'crouch') spot.set(f.pos.x + Math.sin(f.yaw) * 60, 0, f.pos.z + Math.cos(f.yaw) * 60);
+      if (phase !== 'done') mark?.ring(spot, 15, m.floorAt(spot), phase === 'air' ? 1 : 0.4);
+      if (phase === 'crouch') {
+        f.brake(dt, 600);
+        wait -= dt;
+        if (wait <= 0) {
+          phase = 'air';
+          air = 0;
+          f.leaveGround(hops[n].vy);
+          f.play(n ? 'boing' : 'boing', undefined, 0.06);
+          m.audio.sfx('boing', { pan: m.pan(f.pos), pitch: n ? 1.25 : 1 });
+          m.fx.dust(f.pos, 2);
+          m.fx.shockwave(f.pos, { radius: 14, color: sp.color, duration: 0.25 });
+        }
+      } else if (phase === 'air') {
+        air += dt;
+        const dx = spot.x - f.pos.x, dz = spot.z - f.pos.z, d = Math.hypot(dx, dz) || 1;
+        const sp2 = Math.min(125, Math.max(0, d - 3) * 5);
+        f.vel.x = (dx / d) * sp2;
+        f.vel.z = (dz / d) * sp2;
+        if (f.vel.y < 0) {
+          if (f.model.anim !== 'pounce') f.play('pounce', 0.4, 0.06);
+          if (hops[n].down) f.vel.y -= 170 * dt;
+        }
+        if (f.grounded && air > 0.12) {
+          const h = hops[n];
+          P.set(f.pos.x, f.pos.y + 3, f.pos.z);
+          strikeRadius(m, f, P, h.r, { dmg: h.dmg, kb: h.kb, lift: h.lift, stun: 0.6, hitstop: 0.1, shake: 3, knockdown: h.down, heavyFx: true, sfx: 'heavy' }, null);
+          m.damageCity(f, P, h.r, h.down ? 130 : 60, null);
+          m.fx.shockwave(P, { radius: h.r + 6, color: sp.color, duration: 0.4 });
+          m.fx.dust(P, 2.6);
+          m.fx.debris(P, { count: 12, size: 1 });
+          m.shake(h.down ? 3.6 : 2, 0.3);
+          m.audio.sfx('land', { pan: m.pan(P) });
+          n++;
+          if (n < hops.length) { phase = 'crouch'; wait = 0.13; f.play('crouch', 0.12, 0.04); } else {
+            phase = 'done';
+            wait = 0.32;
+            mark?.release();
+            mark = null;
+            f.play('land', 0.34, 0.05);
+          }
+        }
+      } else {
+        f.brake(dt, 500);
+        wait -= dt;
+        if (wait <= 0) return true;
+      }
+      return t > 5;
+    },
+    end() { mark?.release(); mark = null; },
+  };
 }
