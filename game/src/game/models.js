@@ -458,6 +458,23 @@ export function makeCouch() {
   return mesh;
 }
 
+// ---- warm-up -----------------------------------------------------------------------------------------
+/** One of everything that can turn up in the middle of a match, so its shaders are built while loading. */
+export function makeSpares(quality) {
+  return once(`spares-${quality}`, () => {
+    const g = new THREE.Group(), geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3));
+    g.name = 'spares';
+    const add = (o) => g.add(o.isObject3D ? o : o.group);
+    add(makeTank(quality)); add(makeHelicopter(quality)); add(makeCouch()); add(makeMark('ring')); add(makeMark('line'));
+    for (const type of Object.keys(PICKUP_COLORS)) add(makePickup(type));
+    // plain toys and props carried by the pets
+    for (const o of [{}, { side: THREE.DoubleSide }, { vertexColors: true }, { transparent: true }]) {
+      g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial(o)), new THREE.Mesh(geo, new THREE.MeshBasicMaterial(o)));
+    }
+    return g;
+  });
+}
+
 // ---- telegraphs --------------------------------------------------------------------------------------
 export function makeMark(kind) {
   const geo = kind === 'ring'

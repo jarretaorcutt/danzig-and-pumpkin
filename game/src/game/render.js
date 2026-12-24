@@ -98,14 +98,14 @@ export function createRenderSystem(canvas, quality = 'high') {
   }
 
   // Warm-up must build the same shader variants the real frame uses (environment on, linear output).
-  const compileAsync = renderer.compileAsync.bind(renderer);
-  renderer.compileAsync = (scene, cam, target) => {
+  // Resolves when the browser has finished building them; the page stays responsive meanwhile.
+  renderer.compileAsync = async (scene, cam, target) => {
     prepare(target || scene);
     const previous = renderer.getRenderTarget();
     if (chain) renderer.setRenderTarget(chain.sceneRT);
-    const done = compileAsync(scene, cam, target);
-    renderer.setRenderTarget(previous);
-    return done;
+    try { renderer.compile(scene, cam, target); } finally { renderer.setRenderTarget(previous); }
+    while (!renderer.info.programs.every((p) => p.isReady())) await new Promise((r) => setTimeout(r, 20));
+    return scene;
   };
 
   setQuality(quality);

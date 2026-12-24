@@ -17,6 +17,7 @@ import { createMarks } from './marks.js';
 import { createStage } from './stage.js';
 import { createPortraits } from './portraits.js';
 import { Match } from './match.js';
+import { makeSpares } from './models.js';
 
 const EXPOSURE = 1.05;
 const MENU_SCREENS = new Set(['title', 'menu', 'howto', 'options', 'select', 'city']);
@@ -85,7 +86,7 @@ export class Engine {
     progress('Building Reno');
     await wait(10);
     this.startAttract('reno');
-    try { await this.render.renderer.compileAsync(this.scene, this.render.camera); } catch { /* compile lazily instead */ }
+    await this.compile(this.scene, this.render.camera);
     progress('Ready');
     this.booted = true;
     this.ui.show('title', { cities: CITIES });
@@ -162,6 +163,52 @@ export class Engine {
     this.audio.pause(false);
   }
 
+  async compile(scene, camera) {
+    const spares = scene === this.scene ? makeSpares(this.settings.quality) : null;
+    if (spares) scene.add(spares);
+    let done;
+    try { done = this.render.renderer.compileAsync(scene, camera); } catch { /* built at first use instead */ }
+    if (spares) scene.remove(spares);
+    try { await Promise.race([done, wait(25000)]); } catch { /* same */ }
+  }
+
+  /** Draws everything once behind the loading screen, on or off camera: the graphics card finishes its own setup at first use. */
+  async rehearse(scene, camera) {
+    const spares = makeSpares(this.settings.quality), culled = [];
+    scene.add(spares);
+    scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    try { this.render.render(scene, camera); } catch (err) { console.error(err); }
+    for (const o of culled) o.frustumCulled = true;
+    scene.remove(spares);
+    const gl = this.render.renderer.getContext(), fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    for (const end = performance.now() + 8000; performance.now() < end;) {
+      const s = gl.clientWaitSync(fence, 0, 0);
+      if (s !== gl.TIMEOUT_EXPIRED) break;
+      await wait(16);
+    }
+    gl.deleteSync(fence);
+  }
+
+  /**
+   * Builds the shaders of a new scene before it is first drawn. On a first visit that can take seconds, so the
+   * match waits (`holding`) while the menus keep running. Resolves to false if another scene took over.
+   */
+  async warm(scene = this.scene, camera = this.render.camera) {
+    if (this.manual || this.autotest || !this.booted) return true;
+    const ticket = this.ticket = (this.ticket || 0) + 1;
+    this.holding = true;
+    await this.compile(scene, camera);
+    if (ticket !== this.ticket) return false;
+    if (scene === this.scene && this.view === 'match') {
+      await this.rehearse(scene, camera);
+      if (ticket !== this.ticket) return false;
+    }
+    this.holding = false;
+    this.last = performance.now();
+    return true;
+  }
+
   startAttract(cityId) {
     if (this.match?.mode === 'attract' && this.match.cityId === cityId) {
       this.view = 'attract';
@@ -173,6 +220,7 @@ export class Engine {
     this.match = new Match(this, { mode: 'attract', city: cityId }, { seed: 977 });
     this.match.begin();
     this.view = 'attract';
+    this.warm();
   }
 
   setPreview(slots, area) {
@@ -184,6 +232,7 @@ export class Engine {
     }
     this.stage.set(slots, area);
     this.view = 'preview';
+    this.warm(this.stage.scene, this.stage.camera);
   }
 
   setPreviewCity(cityId) {
@@ -268,9 +317,15 @@ export class Engine {
 
   launch() {
     this.buildMatch();
-    this.ui.show('hud');
-    this.ui.updateHUD(this.match.buildHud());
-    this.match.begin();
+    const match = this.match;
+    const go = () => {
+      this.ui.show('hud');
+      this.ui.updateHUD(match.buildHud());
+      match.begin();
+    };
+    if (this.manual || this.autotest || !this.booted) { go(); return; }
+    this.ui.show('loading', { label: `Welcome to ${cityById(match.cityId).name}` });
+    this.warm().then((mine) => { if (mine && this.match === match) go(); });
   }
 
   openStoryCard() {
@@ -278,6 +333,7 @@ export class Engine {
     const match = this.match;
     const def = STORY[this.storyStage];
     match.card();
+    this.warm();
     const player = match.fighters[0];
     const foe = match.fighters.find((f) => f.team === 1);
     const ally = match.fighters.find((f) => f.ally);
@@ -325,7 +381,7 @@ export class Engine {
   }
 
   pause() {
-    if (this.paused || this.view !== 'match' || !this.match || !PAUSABLE.has(this.match.phase)) return;
+    if (this.paused || this.holding || this.view !== 'match' || !this.match || !PAUSABLE.has(this.match.phase)) return;
     this.paused = true;
     this.audio.pause(true);
     this.ui.show('pause', { mode: this.match.mode });
@@ -382,7 +438,8 @@ export class Engine {
       return;
     }
     const dt = Math.min(0.05, Math.max(0, elapsed));
-    if (!this.booted) {
+    if (!this.booted || this.holding) {
+      if (this.booted) { this.input.update(); this.audio.update(dt); }
       this.ui.update(dt);
       return;
     }

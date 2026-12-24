@@ -184,7 +184,9 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
     d.position.copy(l.dir).normalize().multiplyScalar(200);
     group.add(d);
   }
-  const points = low ? (theme.points || []).slice(0, 1) : theme.points || [];
+  // Every city has the same number of lights: a different count would make the browser rebuild every material.
+  const points = (theme.points || []).slice(0, low ? 1 : 3);
+  while (points.length < (low ? 1 : 3)) points.push([0, 30, 0, 0xffffff, 0, 100]);
   for (const [x, y, z, color, intensity, distance] of points) {
     const p = new THREE.PointLight(color, intensity, distance, 0);
     p.position.set(x, y, z);

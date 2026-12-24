@@ -776,7 +776,7 @@ export function buildNorthPole(C) {
       sky: { moonSize: 0.05, aurora: 1, glowA: 0x3a2a20, glowB: 0x06303c, clouds: { cover: 0.33, lit: 0x90b4e0, dark: 0x0c1c38, under: 0x14404c } },
       fog: [0x20486c, 300, 1300],
       mist: { dir: new THREE.Vector3(0.5, 0.3, -0.76), color: 0x4a90b0, amount: 0.7, density: 0.003, falloff: 0.028, start: 100, max: 0.78 },
-      hemi: [0xa4bcf0, 0x4a5678, 0.68],
+      hemi: [0xa4bcf0, 0x7f8db0, 0.68],
       sun: { color: 0xe2ebff, intensity: 1.95, dir: new THREE.Vector3(-0.6, 0.6, 0.42) },
       rim: { color: 0x48ffb8, intensity: 0.95, dir: new THREE.Vector3(0.5, 0.4, -0.75) },
       fill: { color: 0xff9c50, intensity: 0.6, dir: new THREE.Vector3(-0.8, 0.24, 0.3) },
