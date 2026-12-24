@@ -4,25 +4,22 @@ import { fxMaterial, VERT_HEAD, VERT_TAIL, FRAG_HEAD, FRAG_TAIL } from './gpu.js
 
 const SHELL_VERT = /* glsl */`
 ${VERT_HEAD}
-uniform float uTime;
 uniform float uRadius;
 uniform float uHeight;
-uniform sampler2D uNoise;
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
+varying vec3 vP; // across -1..1, up 0..1, layer (0 behind the fighter, 1 in front)
 void main() {
-  float h = position.y;
-  float n = textureLod(uNoise, vec2(uv.x * 4.0, h * 0.7 - uTime * 0.85), 0.0).r;
-  float n2 = textureLod(uNoise, vec2(uv.x * 7.0 + 0.3, h * 1.3 - uTime * 1.6), 0.0).g;
-  float belly = 0.88 + 0.36 * sin(min(h * 1.1 + 0.1, 1.0) * 3.14159) - 0.5 * h * h;
-  float flare = belly * (0.8 + 0.5 * n);
-  vec3 p = vec3(position.x * uRadius * flare, h * uHeight * (1.0 + (n2 - 0.4) * 0.75 * h), position.z * uRadius * flare);
-  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  // upright cards that turn to the camera: a tall one behind the fighter, a low one before the feet
+  vec3 base = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 to = cameraPosition - base;
+  to.y = 0.0;
+  to /= max(length(to), 1e-3);
+  vec3 right = vec3(to.z, 0.0, -to.x);
+  float front = position.z;
+  vec3 wp = base + right * position.x * uRadius * 1.75 + vec3(0.0, position.y * uHeight * mix(1.32, 0.42, front) - 0.6, 0.0)
+    + to * uRadius * mix(-0.85, 1.0, front);
+  vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
-  vN = normalMatrix * normal;
-  vV = -mvPosition.xyz;
-  vUv = uv;
+  vP = position;
   ${VERT_TAIL}
 }`;
 
@@ -32,23 +29,27 @@ uniform sampler2D uNoise;
 uniform vec3 uColor;
 uniform float uTime;
 uniform float uAlpha;
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
+uniform float uSeed;
+varying vec3 vP;
 void main() {
-  float f1 = texture2D(uNoise, vec2(vUv.x * 9.0, vUv.y * 0.9 - uTime * 2.0)).g;
-  float f2 = texture2D(uNoise, vec2(vUv.x * 4.0 - uTime * 0.12, vUv.y * 0.55 - uTime * 1.15)).r;
-  float flame = smoothstep(0.46, 0.82, f1 * 0.55 + f2 * 0.55 + (1.0 - vUv.y) * 0.1);
-  float ndv = abs(dot(normalize(vN), normalize(vV)));
-  float rim = pow(1.0 - ndv, 1.3);
-  // strong at the silhouette, faint across the middle so the monster stays readable
-  float a = (rim * 0.9 + 0.035) * (0.12 + flame * 1.25) * smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y)) * uAlpha;
-  a *= smoothstep(0.02, 0.22, ndv); // no hard outline where the shell turns away
+  float y = vP.y, front = vP.z;
+  float n1 = texture2D(uNoise, vec2(vP.x * 0.6 + uSeed, y * 0.26 - uTime * 0.5)).r;
+  float n2 = texture2D(uNoise, vec2(vP.x * 1.4 - uSeed + (n1 - 0.5) * 0.1, y * 0.4 - uTime * 0.95)).g;
+  // teardrop outline, torn into tongues that sharpen toward the tip
+  float x = abs(vP.x + (n1 - 0.5) * 0.45 * y);
+  float w = 0.84 * smoothstep(-0.12, 0.2, y) * pow(max(1.0 - y, 0.0), 0.62);
+  float e = w - x + (n2 - 0.52) * (0.22 + 0.62 * y) + (n1 - 0.5) * 0.25;
+  float body = smoothstep(0.0, 0.07, e);
+  float edge = body * (1.0 - smoothstep(0.03, 0.24, e));
+  float lick = smoothstep(0.56, 0.86, n2 * 0.6 + n1 * 0.45) * body;
+  float a = mix(edge * 0.95 + lick * 0.42 + body * 0.07, (edge * 0.45 + lick * 0.4) * (1.0 - y) , front);
+  a *= smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.72, 1.0, y)) * (1.0 - smoothstep(0.86, 1.0, abs(vP.x))) * uAlpha;
   a = clamp(a, 0.0, 1.0);
   if (a < 0.004) discard;
   float peak = max(uColor.r, max(uColor.g, uColor.b));
-  vec3 col = mix(uColor, vec3(peak), flame * flame * 0.25);
-  float add = 0.45;
+  float hot = edge * (1.0 - y) * 0.45;
+  vec3 col = mix(uColor * (0.7 + 0.5 * edge), vec3(peak), hot);
+  float add = 0.5;
   ${FRAG_TAIL}
 }`;
 
@@ -73,10 +74,12 @@ void main() {
   float d = length(vUv);
   if (d >= 1.0) discard;
   float ang = atan(vUv.y, vUv.x) / 6.2831853;
-  float n = texture2D(uNoise, vec2(ang * 4.0 + uTime * 0.2, d * 0.8 - uTime * 0.9)).r;
-  float wave = fract(d * 2.2 - uTime * 1.5);
-  float rings = smoothstep(0.55, 0.95, wave) * (1.0 - smoothstep(0.95, 1.0, wave));
-  float a = ((1.0 - smoothstep(0.35, 1.0, d)) * (0.2 + n * n * 1.1) + rings * (1.0 - d) * 0.9) * uAlpha;
+  float n = texture2D(uNoise, vec2(ang * 4.0 + uTime * 0.2, d * 0.8 - uTime * 0.5)).r;
+  float aa = max(fwidth(d), 0.006);
+  float line = 1.0 - smoothstep(0.012, 0.012 + aa * 1.5, abs(d - 0.8 - (n - 0.5) * 0.05));
+  float wave = fract(d * 1.6 - uTime * 0.9);
+  float pulse = smoothstep(0.86, 0.97, wave) * (1.0 - smoothstep(0.97, 1.0, wave)) * (1.0 - d);
+  float a = ((1.0 - smoothstep(0.2, 0.95, d)) * (0.16 + n * n * 0.4) + line * (0.35 + n * 0.8) + pulse * 0.5) * uAlpha;
   a = clamp(a, 0.0, 1.0);
   if (a < 0.004) discard;
   vec3 col = uColor;
@@ -105,7 +108,7 @@ varying vec2 vU;
 void main() {
   float across = 1.0 - abs(vU.y);
   float n = texture2D(uNoise, vec2(vU.x * 2.0 - uTime * 3.0, vU.y * 0.5 + 0.5)).r;
-  float a = pow(max(0.0, 1.0 - vU.x), 1.3) * smoothstep(0.0, 0.75, across) * (0.65 + n * 0.7) * uAlpha;
+  float a = pow(max(0.0, 1.0 - vU.x), 1.3) * smoothstep(vU.x * 0.55 * n, 0.35 + vU.x * 0.6, across) * (0.45 + n * 0.8) * uAlpha;
   a = clamp(a, 0.0, 1.0);
   if (a < 0.004) discard;
   float peak = max(uColor.r, max(uColor.g, uColor.b));
@@ -117,8 +120,9 @@ void main() {
 const TRAIL_POINTS = 24;
 
 export function createAuras(parent, shared, textures, particles, groundAt, counts = { aura: 8, trail: 24 }) {
-  const shellGeo = new THREE.CylinderGeometry(1, 1, 1, 56, 28, true);
-  shellGeo.translate(0, 0.5, 0);
+  const shellGeo = new THREE.BufferGeometry();
+  shellGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1], 3));
+  shellGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
   const haloGeo = new THREE.PlaneGeometry(2, 2);
   haloGeo.rotateX(-Math.PI / 2);
 
@@ -127,7 +131,7 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
     const shell = new THREE.Mesh(shellGeo, fxMaterial({
       uniforms: {
         uTime: shared.time, uNoise: { value: textures.noise }, uColor: { value: new THREE.Color() },
-        uAlpha: { value: 0 }, uRadius: { value: 7 }, uHeight: { value: 25 },
+        uAlpha: { value: 0 }, uRadius: { value: 7 }, uHeight: { value: 25 }, uSeed: { value: i * 0.37 },
       },
       vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, side: THREE.DoubleSide,
     }));
@@ -141,7 +145,7 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
     }));
     const group = new THREE.Group();
     shell.frustumCulled = false;
-    shell.renderOrder = 28;
+    shell.renderOrder = 19;
     halo.renderOrder = 5;
     group.add(shell, halo);
     group.visible = false;
@@ -222,7 +226,7 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
     a.radius = radius;
     a.color.set(color ?? 0xff3048);
     const c = a.color;
-    const n = 1 / Math.max(c.r, c.g, c.b, 1e-3);
+    const n = 1 / Math.max(c.r, c.g, c.b, 1e-3) / (0.75 + 0.75 * Math.min(c.r, c.g, c.b)); // pale auras are dimmed, or they bloom white
     a.shell.material.uniforms.uColor.value.setRGB(c.r * n * 1.6, c.g * n * 1.6, c.b * n * 1.6);
     a.shell.material.uniforms.uRadius.value = radius * 1.18;
     a.shell.material.uniforms.uHeight.value = height * 1.22;
@@ -230,17 +234,28 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
     return makeHandle(a);
   }
 
-  function trail(object, { color, width = 2.2 } = {}) {
+  /** Without a width it is a whole running pet: three broad streaks at paw, chest and back height, throwing sparks. */
+  function trail(object, { color, width } = {}) {
     if (!object) return noHandle;
+    if (width === undefined) {
+      const parts = [ribbon(object, color, 3.2, 2), ribbon(object, color, 6.5, 9), ribbon(object, color, 2.6, 16)];
+      return { stop() { for (const t of parts) t.stop(); } };
+    }
+    return ribbon(object, color, width, 0);
+  }
+
+  function ribbon(object, color, width, lift) {
     const e = acquire(trails);
     e.target = object;
     e.hadParent = !!object.parent;
     e.fade = 1;
     e.width = width;
+    e.lift = lift;
+    e.acc = 0;
     e.primed = false;
     const c = e.mesh.material.uniforms.uColor.value.set(color ?? 0xffd070);
     const n = 1 / Math.max(c.r, c.g, c.b, 1e-3);
-    c.setRGB(c.r * n * 2.2, c.g * n * 2.2, c.b * n * 2.2);
+    c.setRGB(c.r * n * 1.5, c.g * n * 1.5, c.b * n * 1.5);
     return makeHandle(e);
   }
 
@@ -259,12 +274,12 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
     a.halo.position.set(p.x, Math.abs(p.y - floor) < 6 ? floor + 0.3 : p.y + 0.3, p.z);
     const flash = Math.max(0, 1 - a.age / 0.35);
     const f = Math.max(a.fade, 0);
-    a.shell.material.uniforms.uAlpha.value = f * (0.9 + 0.1 * Math.sin(a.age * 17) + flash * 0.8);
-    a.halo.material.uniforms.uAlpha.value = f * (0.8 + flash);
+    a.shell.material.uniforms.uAlpha.value = f * (0.86 + 0.08 * Math.sin(a.age * 17) + flash * 0.6);
+    a.halo.material.uniforms.uAlpha.value = f * (0.7 + flash);
     if (dt <= 0 || a.stopping) return;
     const c = a.color;
     const n = 1 / Math.max(c.r, c.g, c.b, 1e-3);
-    a.acc += dt * 46;
+    a.acc += dt * 34;
     while (a.acc >= 1) {
       a.acc -= 1;
       const ang = Math.random() * 6.2832, rr = a.radius * (0.75 + Math.random() * 0.55);
@@ -273,12 +288,12 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
       k.vx = Math.cos(ang) * 3; k.vy = 12 + Math.random() * 24; k.vz = Math.sin(ang) * 3;
       k.grav = -14; k.drag = 0.8; k.stretch = 0.055;
       k.r = c.r * n * 3 + 0.25; k.g = c.g * n * 3 + 0.25; k.b = c.b * n * 3 + 0.25;
-      k.width = 0.25 + Math.random() * 0.4; k.life = 0.45 + Math.random() * 0.6; k.floor = floor;
+      k.width = 0.2 + Math.random() * 0.3; k.life = 0.5 + Math.random() * 0.7; k.floor = floor;
       particles.emitSpark();
       if (Math.random() < 0.12) {
         const g = particles.sprite();
         g.x = p.x + Math.cos(ang) * rr * 0.8; g.y = p.y + Math.random() * 3; g.z = p.z + Math.sin(ang) * rr * 0.8;
-        g.vy = 14 + Math.random() * 12; g.drag = 0.6; g.life = 0.7; g.s0 = 4.5; g.s1 = 1; g.cell = 0;
+        g.vy = 14 + Math.random() * 12; g.drag = 0.6; g.life = 0.7; g.s0 = 2.6; g.s1 = 0.6; g.cell = 0;
         g.color(c.r * n * 1.8, c.g * n * 1.8, c.b * n * 1.8); g.add0 = g.add1 = 0.85; g.alpha = 0.55; g.fadeIn = 0.15;
         particles.glow();
       }
@@ -294,7 +309,7 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
       if (e.fade <= 0) { e.active = false; e.mesh.visible = false; e.target = null; return; }
     }
     const h = e.history;
-    if (!e.stopping) obj.getWorldPosition(p);
+    if (!e.stopping) { obj.getWorldPosition(p); p.y += e.lift; }
     else p.set(h[0], h[1], h[2]);
     const jumped = e.primed && (p.x - h[0]) ** 2 + (p.y - h[1]) ** 2 + (p.z - h[2]) ** 2 > 45 * 45;
     if (!e.primed || jumped) {
@@ -303,6 +318,19 @@ export function createAuras(parent, shared, textures, particles, groundAt, count
     } else if (dt > 0) {
       h.copyWithin(3, 0, (TRAIL_POINTS - 1) * 3);
       h[0] = p.x; h[1] = p.y; h[2] = p.z;
+    }
+    if (e.lift && !e.stopping && dt > 0) {
+      const dx = h[0] - h[6], dy = h[1] - h[7], dz = h[2] - h[8], c = e.mesh.material.uniforms.uColor.value;
+      e.acc += Math.min(3, Math.hypot(dx, dy, dz) * 0.35);
+      while (e.acc >= 1) {
+        e.acc -= 1;
+        const k = particles.spark();
+        k.x = p.x + (Math.random() - 0.5) * 7; k.y = p.y + (Math.random() - 0.5) * 7; k.z = p.z + (Math.random() - 0.5) * 7;
+        k.vx = -dx * 4 + (Math.random() - 0.5) * 16; k.vy = 4 + Math.random() * 14; k.vz = -dz * 4 + (Math.random() - 0.5) * 16;
+        k.r = c.r * 1.2 + 0.1; k.g = c.g * 1.2 + 0.1; k.b = c.b * 1.2 + 0.1; k.grav = 12; k.life = 0.4 + Math.random() * 0.6;
+        k.width = 0.2 + Math.random() * 0.35; k.stretch = 0.06; k.floor = groundAt(p.x, p.z);
+        particles.emitSpark();
+      }
     }
     camera.getWorldPosition(camPos);
     const out = e.pos.array;

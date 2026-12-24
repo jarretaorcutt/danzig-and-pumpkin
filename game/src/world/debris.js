@@ -1,6 +1,37 @@
 // Loose shards thrown off by every hit: a fixed pool in one instanced mesh, with bounce and fade-out.
 import * as THREE from 'three';
-import { chunkGeometry, rng } from './util.js';
+import { Geo, chunkGeometry, rng } from './util.js';
+
+/** Broken masonry: a painted outer skin over grey concrete with gravel in it. p: local position, s: chunk size in metres. */
+export const RUBBLE_GLSL = /* glsl */`
+float rbHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+vec3 rubbleColor(vec3 tint, vec3 p, float s) {
+  if (tint.g > tint.r * 1.25 && tint.g > tint.b * 1.25) return tint * (0.7 + 0.6 * rbHash(floor(p * 9.0)));  // plants
+  vec3 q = p * s * 5.0 + 40.0, id = floor(q), f = fract(q) - 0.5;
+  float fine = 1.0 - smoothstep(0.35, 0.9, length(fwidth(q)));
+  float h = rbHash(id);
+  float stone = step(length(f), 0.2 + 0.3 * h) * step(0.45, h) * fine;
+  vec3 conc = vec3(0.52, 0.48, 0.44) * (0.75 + 0.35 * rbHash(floor(p * 3.0 * s + 9.0)));
+  conc = mix(conc, mix(vec3(0.24, 0.21, 0.2), vec3(0.72, 0.66, 0.58), fract(h * 7.0)), stone);
+  conc *= 1.0 - 0.5 * smoothstep(0.03, 0.0, abs(p.y + 0.12)) ;             // a cold joint between two pours
+  float skin = smoothstep(0.30, 0.33, p.y + 0.05 * rbHash(floor(p * 7.0)));
+  float brick = smoothstep(0.17, 0.2, p.y) * (1.0 - skin);
+  conc = mix(conc, vec3(0.5, 0.19, 0.11) * (0.7 + 0.6 * h), brick);
+  return mix(conc, tint * 1.15, skin);
+}`;
+
+/** One chunk with bent reinforcing bars sticking out. Bars carry a rusty vertex colour. */
+export function rubbleGeometry(seed, bars = 3) {
+  const g = new Geo();
+  g.add(chunkGeometry(seed), 0xffffff);
+  const r = rng(seed * 7 + 1);
+  for (let i = 0; i < bars; i++) {
+    const y = -0.25 + i * 0.16, z = r.range(-0.3, 0.3), e = r.range(0.72, 0.95), sgn = i % 2 ? 1 : -1;
+    g.beam(0, y, z, sgn * e, y + r.range(-0.05, 0.1), z, 0.045, 0x5a2a16);
+    g.beam(sgn * e, y, z, sgn * (e + 0.12), y + r.range(0.12, 0.3), z + r.range(-0.15, 0.15), 0.045, 0x5a2a16);
+  }
+  return g.build();
+}
 
 const _m = new THREE.Matrix4();
 const _dq = new THREE.Quaternion();
@@ -11,8 +42,17 @@ export class Chunks {
     this.capacity = capacity;
     this.groundHeight = groundHeight;
     this.rand = rng(99);
-    const geo = chunkGeometry(11);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+    const geo = rubbleGeometry(11, capacity > 300 ? 3 : 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, flatShading: true, vertexColors: true });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLP;\nvarying float vBar;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = position;\nvBar = step(color.r, 0.9);');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vLP;\nvarying float vBar;\n${RUBBLE_GLSL}`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vBar > 0.5 ? vec3(0.13, 0.05, 0.025) : rubbleColor(diffuseColor.rgb, vLP, 1.3);');
+    };
+    mat.customProgramCacheKey = () => 'world-chunk-2';
     this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;

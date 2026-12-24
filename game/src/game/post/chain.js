@@ -118,7 +118,7 @@ export function createChain(renderer, { samples, rich }) {
       const k = e[5] * 0.5 / d;
       F.uShock.value[i].set(((e[0] * _q.x) / d - e[8]) * 0.5 + 0.5, ((e[5] * _q.y) / d - e[9]) * 0.5 + 0.5, s.radius * k, Math.max(0.02, (s.width || 6) * k));
       // the bend scales with the ring's width on screen, so far blasts do not warp the whole picture
-      F.uShockK.value[i] = Math.min(1, s.strength) * Math.min(0.045, (s.width || 6) * k * 0.42);
+      F.uShockK.value[i] = Math.min(1, s.strength) * Math.min(0.018, (s.width || 6) * k * 0.2);
     }
   }
 

@@ -173,7 +173,7 @@ function rimMaterial(params, rimColor, power = 2.2) {
   return m;
 }
 
-export function createProjectiles(shared, textures) {
+export function createProjectiles(shared, textures, particles, Q = 1) {
   const owned = [];
   const keep = (x) => { owned.push(x); return x; };
   const protos = new Map();
@@ -195,6 +195,39 @@ export function createProjectiles(shared, textures) {
       m.frustumCulled = false;
       return m;
     };
+  };
+
+  /** Leave something behind every `gap` metres of flight. `drop(x, y, z)` fills in one particle. */
+  function wake(group, gap, drop) {
+    const last = new THREE.Vector3(1e6, 0, 0);
+    let stamp = -1;
+    animate(group, shared.time, (o, t) => {
+      if (t === stamp) return;
+      stamp = t;
+      const m = o.matrixWorld.elements, x = m[12], y = m[13], z = m[14];
+      const d = Math.hypot(x - last.x, y - last.y, z - last.z);
+      if (y < -500 || d > 40) { last.set(x, y, z); return; }
+      if (d < gap / Q) return;
+      const n = Math.min(4, Math.floor((d * Q) / gap));
+      for (let i = 0; i < n; i++) { const k = (i + 1) / n; drop(last.x + (x - last.x) * k, last.y + (y - last.y) * k, last.z + (z - last.z) * k); }
+      last.set(x, y, z);
+    });
+    return group;
+  }
+  const jig = (a) => (Math.random() - 0.5) * a;
+  const cloud = (x, y, z, s0, s1, life, r, g, b, alpha, grav = -2) => {
+    const p = particles.sprite();
+    p.x = x + jig(s0); p.y = y + jig(s0); p.z = z + jig(s0); p.vx = jig(3); p.vy = jig(3); p.vz = jig(3);
+    p.s0 = s0; p.s1 = s1; p.life = life; p.color(r, g, b); p.alpha = alpha; p.grav = grav; p.cell = (Math.random() * 4) | 0;
+    p.erode = 0.7; p.fadeOut = 0.3; p.fadeIn = 0.05;
+    return p;
+  };
+  const mote = (x, y, z, cell, size, life, r, g, b, spread = 2, vy = 2, grav = 0) => {
+    const p = particles.sprite();
+    p.x = x + jig(spread); p.y = y + jig(spread); p.z = z + jig(spread); p.vx = jig(6); p.vy = vy + jig(4); p.vz = jig(6);
+    p.s0 = size; p.s1 = size * 0.45; p.life = life; p.color(r, g, b); p.cell = cell; p.add0 = p.add1 = 0.4; p.grav = grav; p.fadeOut = 0.5;
+    if (cell === 4) { p.rot = jig(0.7); p.spin = jig(1); }
+    particles.glow();
   };
 
   const solid = (geometry, material) => {
@@ -219,7 +252,7 @@ export function createProjectiles(shared, textures) {
         buddies.renderOrder = 29;
         animate(buddies, shared.time, (o, t) => o.rotation.set(0, 0, t * 2.4 + phase));
         g.add(halo(), main, buddies);
-        return g;
+        return wake(g, 2.2, (x, y, z) => mote(x, y, z, Math.random() < 0.25 ? 1 : 0, 0.7 + Math.random() * 0.9, 0.7, 0.5, 1.1, 1.6, 4, 1, 14));
       };
     },
 
@@ -245,7 +278,11 @@ export function createProjectiles(shared, textures) {
         const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
         animate(spin, shared.time, (o, t) => o.quaternion.setFromAxisAngle(axis, t * 6));
         g.add(spin);
-        return g;
+        return wake(g, 2.6, (x, y, z) => {
+          cloud(x, y, z, 2.6, 5.5, 0.9, 0.5, 0.58, 0.68, 0.6, 4);
+          particles.puff();
+          if (Math.random() < 0.6) mote(x, y, z, 6, 1.3 + Math.random(), 1.1, 0.8, 1, 1.3, 5, 1, 7);
+        });
       };
     },
 
@@ -269,7 +306,7 @@ export function createProjectiles(shared, textures) {
         animate(spin, shared.time, (o, t) => o.rotation.set(t * 3.1, t * 4.3, 0));
         animate(blink, shared.time, (o, t) => o.scale.setScalar(Math.sin(t * 16) > 0 ? 1 : 0.001));
         g.add(spin, blink);
-        return g;
+        return wake(g, 2.4, (x, y, z) => { cloud(x, y, z, 1.8, 4.6, 0.9, 0.3, 0.27, 0.29, 0.65); particles.puff(); });
       };
     },
 
@@ -286,7 +323,10 @@ export function createProjectiles(shared, textures) {
         const spin = solid(ball, hairMat);
         animate(spin, shared.time, (o, t) => o.rotation.set(t * 7.5, t * 2.2, 0));
         g.add(halo(), spin);
-        return g;
+        return wake(g, 2.2, (x, y, z) => {
+          cloud(x, y, z, 1.7, 3.6, 0.6, 0.1, 0.06, 0.16, 0.7); particles.puff();
+          mote(x, y, z, 0, 0.8, 0.5, 0.75, 0.35, 1.6, 3);
+        });
       };
     },
 
@@ -312,14 +352,16 @@ export function createProjectiles(shared, textures) {
         const spin = solid(geo, mat);
         animate(spin, shared.time, (o, t) => o.rotation.set(0.35, t * 16, 0));
         g.add(halo(), spin);
-        return g;
+        return wake(g, 2.6, (x, y, z) => mote(x, y, z, Math.random() < 0.3 ? 1 : 0, 1.3, 0.5, 1.5, 0.35, 0.3, 4));
       };
     },
 
     heart() {
+      const halo = glowSprite(0xff4fa0, 0.7, 11, 0.3);
       const c = document.createElement('canvas');
-      c.width = c.height = 128;
+      c.width = c.height = 256;
       const x = c.getContext('2d');
+      x.scale(2, 2);
       const path = (s) => {
         x.beginPath();
         x.moveTo(64, 64 + 46 * s);
@@ -327,17 +369,25 @@ export function createProjectiles(shared, textures) {
         x.bezierCurveTo(64 + 44 * s, 64 - 62 * s, 64 + 78 * s, 64 - 4 * s, 64, 64 + 46 * s);
       };
       path(1); x.fillStyle = '#ffffff'; x.fill();
-      path(0.84); x.fillStyle = '#ff4fa0'; x.fill();
+      path(0.84); {
+        const gr = x.createRadialGradient(48, 42, 4, 64, 62, 60);
+        gr.addColorStop(0, '#ff9ccb'); gr.addColorStop(0.45, '#ff4fa0'); gr.addColorStop(1, '#c81468');
+        x.fillStyle = gr; x.fill();
+      }
       x.beginPath(); x.ellipse(44, 44, 9, 6, -0.7, 0, 7); x.fillStyle = '#ffd0e6'; x.fill();
       const tex = keep(new THREE.CanvasTexture(c));
       tex.colorSpace = THREE.SRGBColorSpace;
       const mat = keep(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
       return () => {
         const s = new THREE.Sprite(mat);
-        s.scale.setScalar(6);
+        const phase = Math.random() * 6.3;
+        animate(s, shared.time, (o, t) => { const k = 5.6 + Math.abs(Math.sin(t * 7 + phase)) * 1.1; o.scale.set(k, k, 1); });
         const g = new THREE.Group();
-        g.add(s);
-        return g;
+        g.add(halo(), s);
+        return wake(g, 2.8, (x, y, z) => {
+          if (Math.random() < 0.55) mote(x, y, z, 4, 1.4 + Math.random() * 1.2, 0.9, 1.25, 0.25, 0.62, 4, 3, -4);
+          else mote(x, y, z, 1, 1.6, 0.5, 1.6, 0.9, 1.3, 5, 1);
+        });
       };
     },
 
@@ -425,7 +475,11 @@ export function createProjectiles(shared, textures) {
         inner.scale.setScalar(1.4);
         inner.add(spin, flame, h);
         g.add(inner);
-        return g;
+        return wake(g, 1.7, (x, y, z) => {
+          const p = cloud(x, y, z, 0.9, 3, 1, 0.3, 0.29, 0.3, 0.7);
+          p.heat = 0.95; p.cool = 0.18;
+          particles.puff();
+        });
       };
     },
   };

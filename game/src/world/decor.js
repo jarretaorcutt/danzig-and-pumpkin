@@ -113,6 +113,59 @@ export class SignAtlas {
       group.add(mesh);
       this.meshes.push(mesh);
     }
+    if (!this.low && this.quads.solid.length) this._halos(group, U, tex);
+  }
+
+  /** Light spilling from every sign onto the wall around it, in the sign's own colours (a very blurred copy of it). */
+  _halos(group, U, tex) {
+    const list = this.quads.solid, n = list.length;
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const a = new Float32Array(n * 4), b = new Float32Array(n * 4), c = new Float32Array(n * 4);
+    list.forEach((s, i) => {
+      a.set([s.x, s.y, s.z, s.yaw], i * 4);
+      b.set([s.w / 2, s.h / 2, s.part, 0], i * 4);
+      c.set([s.rect.u0, s.rect.v0, s.rect.u1, s.rect.v1], i * 4);
+    });
+    geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(a, 4));
+    geo.setAttribute('aDim', new THREE.InstancedBufferAttribute(b, 4));
+    geo.setAttribute('aRect', new THREE.InstancedBufferAttribute(c, 4));
+    geo.instanceCount = n;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uParts: U.uParts, uMap: { value: tex } },
+      vertexShader: /* glsl */`
+        attribute vec4 aPos, aDim, aRect; uniform sampler2D uParts;
+        varying vec2 vQ; varying vec2 vHalf; varying vec4 vRect; varying float vOn;
+        void main() {
+          vec4 part = texelFetch(uParts, ivec2(int(aDim.z + 0.5), 0), 0);
+          float r = clamp(aDim.y * 0.9, 1.5, 4.5);
+          vHalf = aDim.xy; vRect = aRect;
+          vQ = position.xy * (aDim.xy + r);
+          vec3 t = vec3(cos(aPos.w), 0.0, -sin(aPos.w)), nn = vec3(sin(aPos.w), 0.0, cos(aPos.w));
+          vec3 p = aPos.xyz + t * vQ.x + vec3(0.0, vQ.y - part.g, 0.0) + nn * 0.12;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vOn = part.b > 0.5 ? 0.0 : (1.0 - part.r) * exp(mv.z * 0.003);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uMap; varying vec2 vQ; varying vec2 vHalf; varying vec4 vRect; varying float vOn;
+        void main() {
+          float r = clamp(vHalf.y * 0.9, 1.5, 4.5);
+          vec2 d = max(abs(vQ) - vHalf, 0.0);
+          float f = clamp(1.0 - length(d) / r, 0.0, 1.0);
+          vec2 uv = mix(vRect.xy, vRect.zw, clamp(vQ / vHalf * 0.5 + 0.5, 0.12, 0.88));
+          vec3 c = textureLod(uMap, uv, 5.0).rgb;
+          gl_FragColor = vec4(c * f * f * 0.5 * vOn, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.name = 'world-signs-halo';
+    group.add(mesh);
+    this.meshes.push(mesh);
   }
 
   dispose() {
@@ -122,6 +175,90 @@ export class SignAtlas {
       m.material.dispose();
     }
   }
+}
+
+/** Shade a stretched box as a round glass tube: a white-hot core, saturated colour towards the rim. */
+function tubeShading(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => {
+    base(sh);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTw; varying vec4 vTc; varying vec3 vTl;')
+      .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+        {
+          mat4 im = modelMatrix * instanceMatrix;
+          vec3 s = vec3(length(im[0].xyz), length(im[1].xyz), length(im[2].xyz));
+          vec3 ax = s.x >= s.y && s.x >= s.z ? im[0].xyz : (s.y >= s.z ? im[1].xyz : im[2].xyz);
+          float mx = max(s.x, max(s.y, s.z)), mn = min(s.x, min(s.y, s.z));
+          vTl = ax / max(mx, 1e-4);
+          vTc = vec4(im[3].xyz, max(s.x + s.y + s.z - mx - mn, 1e-3) * 0.5);
+          vTw = (im * vec4(transformed, 1.0)).xyz;
+          vTc.y -= vPart.g;
+        }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTw; varying vec4 vTc; varying vec3 vTl;')
+      .replace('#include <opaque_fragment>', /* glsl */`
+        {
+          vec3 k = cross(vTw - cameraPosition, vTl);
+          float d = abs(dot(vTc.xyz - cameraPosition, k)) / max(length(k), 1e-3) / vTc.w;
+          float core = smoothstep(0.62, 0.0, d);
+          float big = smoothstep(1.0, 0.5, vTc.w);   // wide panels stay flat
+          float m = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+          outgoingLight = mix(outgoingLight, outgoingLight * (0.66 + 0.44 * core) + vec3(m) * core * 0.55, big);
+        }
+        #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'world-neon-2';
+  return mat;
+}
+
+/** Soft coloured glow round every tube: a strip that always turns to the camera. */
+function haloMaterial(U) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uParts: U.uParts, uTime: U.uTime },
+    vertexShader: /* glsl */`
+      attribute float aPart; attribute vec3 aAnim;
+      uniform sampler2D uParts; uniform float uTime;
+      varying vec3 vC; varying vec3 vS;
+      void main() {
+        vec4 part = texelFetch(uParts, ivec2(int(aPart + 0.5), 0), 0);
+        mat4 im = modelMatrix * instanceMatrix;
+        vec3 s = vec3(length(im[0].xyz), length(im[1].xyz), length(im[2].xyz));
+        vec3 ax = s.x >= s.y && s.x >= s.z ? im[0].xyz : (s.y >= s.z ? im[1].xyz : im[2].xyz);
+        float len = max(s.x, max(s.y, s.z));
+        if (len < 0.01 || part.b > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vS = vec3(0.0); return; }
+        float mn = min(s.x, min(s.y, s.z)), thick = s.x + s.y + s.z - len - mn;
+        float R = 1.0 + thick * 2.6, e = min(R, len * 0.5);
+        vec3 L = ax / len;
+        float along = position.x * 2.0 * (len * 0.5 + e);
+        vec3 P = im[3].xyz + L * along - vec3(0.0, part.g, 0.0);
+        vec3 toCam = cameraPosition - P;
+        vec3 side = cross(L, toCam);
+        side /= max(length(side), 1e-3);
+        P += side * position.y * 2.0 * R + toCam / max(length(toCam), 1e-3) * R * 0.75;
+        // neighbouring strips overlap and cross-fade, so a long run has no seams
+        vS = vec3(position.y * 2.0, (len * 0.5 + e - abs(along)) / (2.0 * e), (len * 0.5 + e) / (2.0 * e));
+        vS.y = position.x;
+        float m = aAnim.x, ph = aAnim.y, sp = aAnim.z, k = 1.0;
+        if (m > 3.5 && m < 4.5) { float h = fract(sin(floor(uTime * 14.0) * 12.9898 + ph * 78.233) * 43758.5453); k = h < 0.05 ? 0.18 : 1.0; }
+        else if (m > 2.5 && m < 3.5) k = 0.68 + 0.32 * sin((uTime * sp + ph) * 6.2831);
+        else if (m > 1.5 && m < 2.5) k = fract(uTime * sp + ph) < 0.5 ? 1.0 : 0.12;
+        else if (m > 0.5 && m < 1.5) k = fract(ph - uTime * sp) < 0.42 ? 1.0 : 0.16;
+        if (part.a > 0.0 && fract(sin(floor(uTime * 18.0) * 91.7 + ph * 17.3) * 9631.7) < part.a) k *= 0.08;
+        vec4 mv = viewMatrix * vec4(P, 1.0);
+        vC = k * (1.0 - part.r) * exp(mv.z * 0.003) * instanceColor;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vC; varying vec3 vS;
+      void main() {
+        float f = clamp(1.0 - abs(vS.x), 0.0, 1.0);
+        float end = clamp((1.0 - abs(vS.y) * 2.0) * vS.z, 0.0, 1.0);
+        gl_FragColor = vec4(vC * f * f * f * end * 0.25, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
 }
 
 /** Instanced decoration kinds shared by both cities. */
@@ -156,8 +293,23 @@ export function registerTrimTypes(sys, U) {
 
   const nbox = new THREE.BoxGeometry(1, 1, 1);
   nbox.deleteAttribute('uv');
-  sys.trimType('neon', nbox, glow(), { anim: true });
-  const bulb = new THREE.OctahedronGeometry(0.5, 0);
+  sys.trimType('neon', nbox, tubeShading(glow()), { anim: true });
+  if (sys.shadows) {
+    // every slim tube also gets a halo that lives and dies with it
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.deleteAttribute('uv');
+    quad.deleteAttribute('normal');
+    sys.trimType('halo', quad, haloMaterial(U), { anim: true });
+    const trim = sys.trim;
+    sys.trim = (name, o) => {
+      if (name === 'neon') {
+        const a = o.sx ?? 1, b = o.sy ?? 1, c = o.sz ?? 1;
+        if (a + b + c - Math.max(a, b, c) - Math.min(a, b, c) < 0.95) trim.call(sys, 'halo', o);
+      }
+      return trim.call(sys, name, o);
+    };
+  }
+  const bulb = sys.shadows ? new THREE.IcosahedronGeometry(0.5, 1) : new THREE.OctahedronGeometry(0.5, 0);
   bulb.deleteAttribute('uv');
   sys.trimType('bulb', bulb, glow(), { anim: true });
 }

@@ -1,6 +1,6 @@
 // Layered energy beams: white-hot core, flowing glow, soft halo, twin spiral ribbons and end flares.
 import * as THREE from 'three';
-import { fxMaterial, VERT_HEAD, VERT_TAIL, FRAG_HEAD, FRAG_TAIL } from './gpu.js';
+import { fxMaterial, VERT_HEAD, VERT_TAIL, FRAG_HEAD, FRAG_TAIL, GLOW_CELL } from './gpu.js';
 
 const TUBE_VERT = /* glsl */`
 ${VERT_HEAD}
@@ -41,14 +41,17 @@ varying vec3 vV;
 varying vec2 vUv;
 void main() {
   float ndv = abs(dot(normalize(vN), normalize(vV)));
-  float body = pow(ndv, uPower);
-  float n1 = texture2D(uNoise, vec2(vUv.x * 2.0, vUv.y * uRepeat - uTime * uFlow)).r;
-  float n2 = texture2D(uNoise, vec2(vUv.x * 3.0 + uTime * 0.5, vUv.y * uRepeat * 0.6 - uTime * uFlow * 0.65)).g;
-  float bands = smoothstep(0.55, 1.0, sin((vUv.y * uRepeat * 2.0 - uTime * uFlow * 2.6) * 6.2831853) * 0.5 + 0.5);
-  float a = body * (1.0 - uStreak + uStreak * (n1 * n2 * 3.0 + bands * 0.35)) * uAlpha;
+  float body = pow(max(ndv, 1e-3), uPower);
+  float n1 = texture2D(uNoise, vec2(vUv.x * 2.0 + vUv.y * uRepeat * 0.5, vUv.y * uRepeat - uTime * uFlow)).r;
+  float n2 = texture2D(uNoise, vec2(vUv.x * 3.0 + uTime * 0.5, vUv.y * uRepeat * 0.6 - uTime * uFlow * 0.65)).b;
+  // torn sheath: filaments of ridged noise stream along the shaft and fray at its rim
+  float fil = smoothstep(0.35, 0.95, n2) * (0.5 + n1);
+  float torn = smoothstep(0.0, 0.35, ndv - (1.0 - n1) * 0.45);
+  float a = mix(body, body * torn * (0.3 + n1 * 0.7) + fil * torn * 0.75, uStreak) * uAlpha;
   a = clamp(a * smoothstep(0.0, 0.02, vUv.y), 0.0, 1.0);
   if (a < 0.003) discard;
-  vec3 col = uColor;
+  float pk = max(uColor.r, max(uColor.g, uColor.b));
+  vec3 col = mix(uColor * (0.7 + 0.6 * n1), vec3(pk), fil * torn * uStreak * 0.35);
   float add = uAdd;
   ${FRAG_TAIL}
 }`;
@@ -58,13 +61,26 @@ ${VERT_HEAD}
 uniform float uTime;
 uniform float uLen;
 uniform float uRad;
+uniform float uThin;
+uniform sampler2D uNoise;
 varying vec2 vUv;
+varying float vArc;
 void main() {
   float s = position.x, side = position.y, strand = position.z;
+  float arc = step(1.5, strand);
+  float beat = floor(uTime * 22.0 + strand * 0.37);
   float turns = uLen / (uRad * 8.0);
   float ang = s * turns * 6.2831853 - uTime * 17.0 + strand * 3.14159265;
   float rr = uRad * (1.75 + 0.2 * sin(s * 40.0 - uTime * 23.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.1, s));
-  float y = s * uLen + side * uRad * 0.75;
+  float y = s * uLen + side * uRad * 0.42 * uThin;
+  if (arc > 0.5) { // lightning that jumps to a new path many times a second
+    float cell = s * uLen / (uRad * 9.0);
+    vec2 j = textureLod(uNoise, vec2(cell * 0.31 + beat * 0.173, strand * 0.23 + beat * 0.41), 0.0).rg - 0.5;
+    ang = strand * 2.1 + beat * 1.7 + cell * 1.3 + j.x * 7.0;
+    rr = uRad * (1.5 + j.y * 3.4) * smoothstep(0.0, 0.06, s) * (0.5 + 0.5 * smoothstep(1.0, 0.9, s));
+    y = s * uLen + side * uRad * 0.26 * uThin;
+  }
+  vArc = arc * step(0.4, fract(sin(beat * 12.99 + strand * 78.2) * 43758.5)) - (1.0 - arc);
   vec3 p = vec3(cos(ang) * rr, y, sin(ang) * rr);
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -78,7 +94,9 @@ uniform vec3 uColor;
 uniform float uAlpha;
 uniform float uTime;
 varying vec2 vUv;
+varying float vArc;
 void main() {
+  if (vArc > -0.5 && vArc < 0.5) discard;
   float across = max(0.0, 1.0 - abs(vUv.y) * 2.0);
   float pulse = 0.65 + 0.35 * sin(vUv.x * 55.0 - uTime * 30.0);
   float a = across * pulse * uAlpha * smoothstep(0.0, 0.05, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x));
@@ -103,7 +121,8 @@ void main() {
   mvPosition.xyz += normalize(-mvPosition.xyz) * uPull;
   mvPosition.xy += vec2(c * q.x - s * q.y, s * q.x + c * q.y);
   gl_Position = projectionMatrix * mvPosition;
-  vUv = (uv + vec2(mod(uCell, 2.0), floor(uCell * 0.5 + 0.01))) * 0.5;
+  float cell = uCell;
+  vUv = ${GLOW_CELL};
   ${VERT_TAIL}
 }`;
 
@@ -123,9 +142,44 @@ void main() {
   ${FRAG_TAIL}
 }`;
 
-function spiralGeometry(segments) {
+// light the beam throws on the street under it: a long soft quad laid flat
+const SPILL_VERT = /* glsl */`
+${VERT_HEAD}
+uniform vec4 uA; // start xyz (y = ground), half width
+uniform vec4 uB; // end xyz, unused
+varying vec2 vUv;
+void main() {
+  vec2 d = uB.xz - uA.xz;
+  float l = max(length(d), 0.01);
+  d /= l;
+  float s = position.x + 0.5;
+  vec3 wp = mix(uA.xyz, uB.xyz, s);
+  wp.xz += d * (s - 0.5) * uA.w + vec2(-d.y, d.x) * position.y * 2.0 * uA.w;
+  wp.y += 0.35;
+  vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  vUv = vec2(s, position.y * 2.0);
+  ${VERT_TAIL}
+}`;
+const SPILL_FRAG = /* glsl */`
+${FRAG_HEAD}
+uniform vec3 uColor;
+uniform float uAlpha;
+uniform float uTime;
+varying vec2 vUv;
+void main() {
+  float across = max(0.0, 1.0 - vUv.y * vUv.y);
+  float a = across * across * across * uAlpha * smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.9, 1.0, vUv.x));
+  a *= 0.85 + 0.15 * sin(vUv.x * 40.0 - uTime * 30.0);
+  if (a < 0.004) discard;
+  vec3 col = uColor;
+  float add = 1.0;
+  ${FRAG_TAIL}
+}`;
+
+function spiralGeometry(segments, strands) {
   const pos = [], idx = [];
-  for (let strand = 0; strand < 2; strand++) {
+  for (let strand = 0; strand < strands; strand++) {
     const start = pos.length / 3;
     for (let i = 0; i <= segments; i++) pos.push(i / segments, -0.5, strand, i / segments, 0.5, strand);
     for (let i = 0; i < segments; i++) {
@@ -141,10 +195,10 @@ function spiralGeometry(segments) {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createBeams(parent, shared, textures, particles, rings, lights, groundAt, count = 7) {
+export function createBeams(parent, shared, textures, particles, rings, lights, groundAt, count = 7, quality = 'high') {
   const tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 48, true);
   tubeGeo.translate(0, 0.5, 0);
-  const spiralGeo = spiralGeometry(260);
+  const spiralGeo = spiralGeometry(220, quality === 'low' ? 2 : 5);
   const quad = new THREE.PlaneGeometry(1, 1);
 
   const tube = (power, streak, flow, wobble, add, order) => {
@@ -182,23 +236,33 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
     const core = tube(0.6, 0.2, 4.0, 0.16, 0.15, 32);
     const spiral = new THREE.Mesh(spiralGeo, fxMaterial({
       uniforms: {
-        uTime: shared.time, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 },
-        uLen: { value: 1 }, uRad: { value: 1 },
+        uTime: shared.time, uNoise: { value: textures.noise }, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 },
+        uLen: { value: 1 }, uRad: { value: 1 }, uThin: { value: 1 },
       },
       vertexShader: SPIRAL_VERT, fragmentShader: SPIRAL_FRAG, side: THREE.DoubleSide,
     }));
     spiral.frustumCulled = false;
     spiral.renderOrder = 33;
     shaft.add(halo, glow, core, spiral);
+    const spill = new THREE.Mesh(quad, fxMaterial({
+      uniforms: {
+        uTime: shared.time, uColor: { value: new THREE.Color() }, uAlpha: { value: 0 },
+        uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() },
+      },
+      vertexShader: SPILL_VERT, fragmentShader: SPILL_FRAG, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    }));
+    spill.frustumCulled = false;
+    spill.renderOrder = 5;
     const muzzleGlow = flare(0, 34), muzzleStar = flare(1, 35);
     const endGlow = flare(0, 34), endStar = flare(1, 35);
     const end = new THREE.Group();
     end.add(endGlow, endStar);
-    group.add(shaft, muzzleGlow, muzzleStar, end);
+    group.add(shaft, spill, muzzleGlow, muzzleStar, end);
     group.visible = false;
     parent.add(group);
     pool.push({
-      group, shaft, halo, glow, core, spiral, muzzleGlow, muzzleStar, end, endGlow, endStar,
+      group, shaft, halo, glow, core, spiral, spill, muzzleGlow, muzzleStar, end, endGlow, endStar,
       active: false, placed: false, stopping: false, age: 0, fade: 0, radius: 1.6, gen: 0, started: 0,
       from: new THREE.Vector3(), to: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), len: 1,
       color: new THREE.Color(), acc: 0, accRing: 0, light: null, burst: false,
@@ -230,19 +294,22 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
     b.started = ++serial;
     b.radius = radius;
     b.color.copy(color);
+    const calm = 1 / (1 + Math.max(0, radius - 1.6) * 0.2); // fat beams cover more screen, so each metre shines less
     const c = b.color;
     const peak = Math.max(c.r, c.g, c.b, 1e-3);
     const n = 1 / peak;
     const hue = (mesh, mult, lift = 0) => mesh.material.uniforms.uColor.value.setRGB(c.r * n * mult + lift, c.g * n * mult + lift, c.b * n * mult + lift);
     // only the thin core goes far above 1 (so only it blooms white); the body stays in saturated colour
-    hue(b.core, 0.75, 0.52);
-    hue(b.glow, 0.8);
-    hue(b.halo, 0.66);
-    hue(b.spiral, 1.25, 0.12);
-    hue(b.muzzleGlow, 0.9);
-    hue(b.muzzleStar, 0.95, 0.3);
-    hue(b.endGlow, 1.0);
-    hue(b.endStar, 0.95, 0.38);
+    hue(b.core, 0.65 * calm + 0.05, 0.7 * calm);
+    hue(b.glow, 0.95 * calm);
+    hue(b.halo, 0.6 * calm);
+    hue(b.spiral, 1.2 * calm, 0.12 * calm);
+    b.spiral.material.uniforms.uThin.value = calm;
+    hue(b.spill, 0.3 * calm);
+    hue(b.muzzleGlow, 0.7 * calm);
+    hue(b.muzzleStar, 0.8 * calm, 0.25 * calm);
+    hue(b.endGlow, 0.75 * calm);
+    hue(b.endStar, 0.8 * calm, 0.3 * calm);
     b.light = lights.hold(c, 1);
     return b;
   }
@@ -256,7 +323,7 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
   function burstAt(b) {
     const c = b.color, r = b.radius, p = particles.sprite();
     const x = b.to.x, y = b.to.y, z = b.to.z;
-    p.x = x; p.y = y; p.z = z; p.life = 0.28; p.s0 = r * 5; p.s1 = r * 14; p.cell = 3;
+    p.x = x; p.y = y; p.z = z; p.life = 0.28; p.s0 = r * 4; p.s1 = r * 9; p.cell = 3;
     p.color(c.r * 1.2, c.g * 1.2, c.b * 1.2); p.alpha = 0.95; p.add0 = p.add1 = 0.25; p.fadeOut = 0.2; p.spin = 0;
     particles.glow();
     p.cell = 2; p.s0 = r * 3; p.s1 = r * 18; p.life = 0.38; p.add0 = p.add1 = 0.45; p.floor = groundAt(x, z); p.soft = r * 4;
@@ -308,11 +375,20 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
       p.c0[0] = c.r * 1.6 + 0.2; p.c0[1] = c.g * 1.6 + 0.2; p.c0[2] = c.b * 1.6 + 0.2;
       p.c1[0] = c.r; p.c1[1] = c.g; p.c1[2] = c.b;
       p.c2[0] = p.c2[1] = p.c2[2] = 0.05;
-      p.add0 = 1; p.add1 = 0.3; p.alpha = 0.55 * k; p.fadeOut = 0.4; p.mid = 0.3;
+      p.add0 = 0.9; p.add1 = 0.15; p.alpha = 0.6 * k; p.fadeOut = 0.4; p.mid = 0.3; p.erode = 0.55;
+      particles.puff();
+      p = particles.sprite();
+      p.x = b.to.x + v.x * r; p.y = b.to.y + v.y * r; p.z = b.to.z + v.z * r;
+      p.vx = v.x * 7 - b.dir.x * 9; p.vy = 7 + v.y * 5; p.vz = v.z * 7 - b.dir.z * 9;
+      p.drag = 1.6; p.grav = -7; p.life = 1.1 + Math.random() * 0.6; p.s0 = r * 1.6; p.s1 = r * 6; p.cell = (Math.random() * 4) | 0;
+      if (c.r > c.g * 1.15 && c.r > c.b * 1.5) { p.color(0.1, 0.09, 0.09); p.heat = 0.95; p.cool = 0.45; } // hot beams burn, cold ones throw spray
+      else p.color(0.3 + c.r * 0.3, 0.3 + c.g * 0.3, 0.3 + c.b * 0.3);
+       p.erode = 0.5; p.alpha = 0.85 * k; p.fadeOut = 0.45; p.fadeIn = 0.05;
+      p.floor = floor; p.soft = r;
       particles.puff();
       if (b.to.y - floor < r * 4) {
         rings.decal(3, b.to.x, floor + 0.25, b.to.z, r * 7, r * 8, 0.35, c, 0.9, 0.7 * k, 1);
-        if (Math.random() < 0.3) rings.decal(4, b.to.x, floor + 0.15, b.to.z, r * 2.6, r * 2.6, 3.5, shared.scorch, 1, 0.75, 0);
+        if (Math.random() < 0.5) rings.decal(4, b.to.x, floor + 0.15, b.to.z, r * 2.4, r * 2.8, 4, shared.scorch, 1, 0.8, 0, 0, Math.random(), 1);
       }
     }
   }
@@ -357,16 +433,22 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
         b.shaft.position.copy(b.from);
         b.shaft.quaternion.setFromUnitVectors(UP, b.dir);
         const repeat = b.len / (b.radius * 18);
-        b.core.scale.set(r * 0.58, b.len, r * 0.58);
+        b.core.scale.set(r * 0.36, b.len, r * 0.36);
         b.glow.scale.set(r * 1.45, b.len, r * 1.45);
         b.halo.scale.set(r * 2.9, b.len, r * 2.9);
         for (const m of [b.core, b.glow, b.halo]) m.material.uniforms.uRepeat.value = repeat;
         b.core.material.uniforms.uAlpha.value = k;
-        b.glow.material.uniforms.uAlpha.value = k * 0.7;
-        b.halo.material.uniforms.uAlpha.value = k * 0.2;
+        b.glow.material.uniforms.uAlpha.value = k * 0.8;
+        b.halo.material.uniforms.uAlpha.value = k * 0.3;
         b.spiral.material.uniforms.uAlpha.value = k;
         b.spiral.material.uniforms.uLen.value = b.len;
         b.spiral.material.uniforms.uRad.value = r;
+
+        const g0 = groundAt(b.from.x, b.from.z), g1 = groundAt(b.to.x, b.to.z);
+        const high = Math.max(0, (b.from.y - g0 + b.to.y - g1) * 0.5);
+        b.spill.material.uniforms.uA.value.set(b.from.x, g0, b.from.z, 7 + high * 0.6 + r * 3);
+        b.spill.material.uniforms.uB.value.set(b.to.x, g1, b.to.z, 0);
+        b.spill.material.uniforms.uAlpha.value = (k * 0.75) / (1 + high * 0.045);
 
         b.muzzleGlow.position.copy(b.from);
         b.muzzleStar.position.copy(b.from);
@@ -380,8 +462,8 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
         };
         set(b.muzzleGlow, r * 5 * pulse, k * 0.3, 0, r * 2.2);
         set(b.muzzleStar, r * 6 * pulse, k * 0.75, spinA, r * 2.4);
-        set(b.endGlow, r * 7 * pulse, k * 0.38, 0, r * 4);
-        set(b.endStar, r * 9.5 * (2 - pulse), k * 0.8, -spinA * 1.7, r * 4.2);
+        set(b.endGlow, r * 5 * pulse, k * 0.3, 0, r * 4);
+        set(b.endStar, r * 7.5 * (2 - pulse), k * 0.75, -spinA * 1.7, r * 4.2);
 
         // orthonormal frame across the beam, for particle directions
         side.copy(b.dir).cross(UP);
@@ -392,7 +474,7 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
         if (!b.stopping && dt > 0) emitWhileOn(b, dt, k);
         if (b.light) {
           tmp.copy(b.to).addScaledVector(b.dir, -b.radius * 4);
-          lights.move(b.light, tmp, 34 * k * flicker);
+          lights.move(b.light, tmp, 36 * k * flicker);
         }
       }
     },
@@ -400,7 +482,7 @@ export function createBeams(parent, shared, textures, particles, rings, lights, 
     clear() { for (const b of pool) free(b); },
     dispose() {
       for (const b of pool) {
-        for (const m of [b.halo, b.glow, b.core, b.spiral, b.muzzleGlow, b.muzzleStar, b.endGlow, b.endStar]) m.material.dispose();
+        for (const m of [b.halo, b.glow, b.core, b.spiral, b.spill, b.muzzleGlow, b.muzzleStar, b.endGlow, b.endStar]) m.material.dispose();
         b.group.removeFromParent();
       }
       tubeGeo.dispose();

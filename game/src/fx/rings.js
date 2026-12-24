@@ -1,8 +1,8 @@
 // Instanced ground decals (shock rings, ripples, scorch, cracks), rising blast walls and sonic wave arcs.
 import * as THREE from 'three';
-import { InstancePool, fxMaterial, VERT_HEAD, VERT_TAIL, FRAG_HEAD, FRAG_TAIL } from './gpu.js';
+import { InstancePool, fxMaterial, VERT_HEAD, VERT_TAIL, FRAG_HEAD, FRAG_TAIL, FIRE_RAMP } from './gpu.js';
 
-export const DECAL = { energy: 0, dust: 1, ripple: 2, glow: 3, scorch: 4, crack: 5, sector: 6 };
+export const DECAL = { energy: 0, dust: 1, ripple: 2, glow: 3, scorch: 4, crack: 5, sector: 6, paw: 7 };
 
 const DECAL_VERT = /* glsl */`
 ${VERT_HEAD}
@@ -10,11 +10,12 @@ uniform float uTime;
 attribute vec4 iPos;    // centre, birth
 attribute vec4 iRad;    // r0, r1, life, type
 attribute vec4 iColor;  // rgb, alpha
-attribute vec4 iExtra;  // seed, additive, fade-in seconds, unused
+attribute vec4 iExtra;  // seed, additive, fade-in seconds, heat (glowing cracks and embers)
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec4 vInfo;
 varying float vRadius;
+varying float vHeat;
 void main() {
   float age = uTime - iPos.w;
   float life = iRad.z;
@@ -30,6 +31,7 @@ void main() {
   if (iExtra.z > 0.0) alpha *= clamp(age / iExtra.z, 0.0, 1.0);
   vColor = vec4(iColor.rgb, alpha);
   vInfo = vec4(t, iRad.w, iExtra.x, iExtra.y);
+  vHeat = iExtra.w;
   ${VERT_TAIL}
 }`;
 
@@ -40,6 +42,8 @@ varying vec2 vUv;
 varying vec4 vColor;
 varying vec4 vInfo;
 varying float vRadius;
+varying float vHeat;
+${FIRE_RAMP}
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
   float d = length(q);
@@ -51,11 +55,15 @@ void main() {
   vec3 col = vColor.rgb;
   float a = 0.0;
   if (type < 0.5) {
-    float edge = smoothstep(0.74, 0.95, d) * (1.0 - smoothstep(0.95, 1.0, d));
-    float trail = smoothstep(0.3, 0.96, d) * 0.3 * (1.0 - smoothstep(0.96, 1.0, d));
-    a = edge * (0.6 + 0.9 * n) + trail * n;
+    // thin front of constant thickness in metres, pushed in and out by noise, with a fainter echo behind it
+    float w = max(clamp(0.5 / max(vRadius, 1.0), 0.008, 0.07), fwidth(d) * 1.1);
+    float bend = (texture2D(uNoise, q * 0.35 + seed).r - 0.5) * 0.09;
+    float x = (d - 0.92 - bend) / w, x2 = (d - 0.92 - bend * 1.6 + w * 6.0) / (w * 0.8);
+    float line = exp(-x * x), echo = exp(-x2 * x2);
+    float trail = smoothstep(0.45, 0.92, d) * (1.0 - smoothstep(0.92, 0.97, d + abs(bend)));
+    a = line * (0.55 + 0.8 * n) + echo * 0.4 * n + trail * n * n * 0.3;
     float peak = max(col.r, max(col.g, col.b));
-    col = mix(col, vec3(peak), edge * edge * 0.55);
+    col = mix(col, vec3(peak), line * 0.5);
     a *= pow(1.0 - t, 1.2);
   } else if (type < 1.5) {
     float band = smoothstep(0.35, 0.82, d) * (1.0 - smoothstep(0.82, 1.0, d));
@@ -73,6 +81,10 @@ void main() {
     float n3 = texture2D(uNoise, q * 1.1 - seed).r;
     a = smoothstep(1.0, 0.15, d + (n - 0.5) * 0.45 + (n2 - 0.5) * 0.55) * (1.0 - smoothstep(0.6, 1.0, t));
     col *= 0.55 + n3 * 0.8;
+    if (vHeat > 0.0) { // embers glow in the char, then cool
+      float left = vHeat * (1.0 - smoothstep(0.0, 0.45, t));
+      col += fireRamp(left * smoothstep(0.5, 0.95, n3 * 0.65 + n2 * 0.35 + left * 0.3 - d * 0.35)) * 0.9;
+    }
   } else if (type > 5.5) {
     // a travelling arc pointing along the angle carried in 'seed' (sound waves seen from above)
     float off = abs(mod(atan(q.y, q.x) - seed + 3.14159265, 6.2831853) - 3.14159265);
@@ -81,6 +93,15 @@ void main() {
     float x = (d - (0.98 - w * 3.6)) / (w * 0.45);
     float echo = exp(-x * x) * 0.4;
     a = (edge + echo) * (1.0 - smoothstep(0.3, 0.46, off)) * pow(1.0 - t, 0.9);
+  } else if (type > 6.5) {
+    // a paw print pressed into the street, turned by 'seed'
+    float cs = cos(seed), sn = sin(seed);
+    vec2 g = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) * 1.15;
+    g.x = abs(g.x);
+    float pad = length((g - vec2(0.0, -0.3 + g.x * g.x * 0.7)) / vec2(0.52, 0.4)) - 1.0;
+    float toe = min(length((g - vec2(0.2, 0.52)) / vec2(0.17, 0.25)), length((g - vec2(0.56, 0.2)) / vec2(0.16, 0.23))) - 1.0;
+    float m = min(pad * 0.4, toe * 0.18) + (n - 0.5) * 0.02, aa = max(fwidth(m), 0.02);
+    a = (1.0 - smoothstep(-aa, aa, m)) * (0.75 + 0.25 * n) * (1.0 - smoothstep(0.55, 1.0, t));
   } else {
     float jag = texture2D(uNoise, vec2(d * 0.9 + seed, ang * 2.0)).r - 0.5;
     float jag2 = texture2D(uNoise, vec2(d * 2.6 - seed, ang * 5.0)).g - 0.5;
@@ -92,7 +113,13 @@ void main() {
     float rd = d + jag * 0.16 + jag2 * 0.05;
     float ring = (1.0 - smoothstep(0.008, 0.022, abs(rd - 0.36))) * step(0.42, texture2D(uNoise, vec2(ang * 3.0, seed)).r);
     a = max(line, ring) * smoothstep(0.01, 0.1, d) * (1.0 - smoothstep(0.65, 1.0, t));
+    float lava = vHeat * (1.0 - smoothstep(0.0, 0.42, t)) * (1.0 - d * 0.9);
     a = max(a, smoothstep(0.34, 0.0, d + jag2 * 0.3) * 0.55 * (1.0 - smoothstep(0.65, 1.0, t)));
+    if (lava > 0.0) { // hot rock shows through the cracks at first, with a little spill beside them
+      float spill = (1.0 - smoothstep(wid, wid * 4.0, spoke)) * (1.0 - smoothstep(reach - 0.2, reach, d));
+      col += fireRamp(lava * (0.55 + 0.6 * n)) * line + vec3(0.9, 0.16, 0.02) * spill * lava * 0.7;
+      a = max(a, spill * lava * 0.6);
+    }
   }
   a = clamp(a * vColor.a, 0.0, 1.0);
   if (a < 0.004) discard;
@@ -129,9 +156,9 @@ uniform float uTime;
 varying vec2 vUv;
 varying vec4 vColor;
 void main() {
-  float n = texture2D(uNoise, vec2(vUv.x * 7.0, vUv.y * 0.6 - uTime * 0.8)).r;
+  float n = texture2D(uNoise, vec2(vUv.x * 14.0, vUv.y * 0.3 - uTime * 0.5)).r;
   float up = clamp(1.0 - vUv.y, 0.0, 1.0);
-  float a = up * up * (0.25 + n * n * 1.7) * vColor.a * smoothstep(0.0, 0.06, vUv.y);
+  float a = up * up * up * (0.06 + smoothstep(0.42, 0.9, n) * 1.1) * vColor.a * smoothstep(0.0, 0.06, vUv.y);
   if (a < 0.004) discard;
   vec3 col = vColor.rgb;
   float add = 0.85;
@@ -179,10 +206,11 @@ void main() {
   vec2 q = vUv * 2.0 - 1.0;
   float d = length(q);
   if (d >= 1.0) discard;
-  float x1 = (d - 0.86) / 0.085, x2 = (d - 0.62) / 0.05;
-  float main1 = exp(-x1 * x1);
-  float band = main1 + exp(-x2 * x2) * 0.45 + smoothstep(0.3, 0.86, d) * (1.0 - smoothstep(0.86, 1.0, d)) * 0.14;
   float ang = atan(q.y, q.x);
+  float aa = fwidth(d);
+  float x1 = (d - 0.9) / max(0.034, aa), x2 = (d - 0.76) / max(0.02, aa);
+  float main1 = exp(-x1 * x1);
+  float band = main1 + exp(-x2 * x2) * 0.35 + smoothstep(0.5, 0.88, d) * (1.0 - smoothstep(0.88, 0.95, d)) * 0.13;
   float arcs = smoothstep(-0.93, -0.6, sin(ang * 3.0 + vInfo.x + vInfo.y * 2.0));
   float a = clamp(band * arcs * vColor.a, 0.0, 1.0);
   if (a < 0.004) discard;
@@ -197,7 +225,7 @@ export function createRings(shared, textures, scale) {
   flat.rotateX(-Math.PI / 2);
   const wallGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true);
   wallGeo.translate(0, 0.5, 0);
-  const sonicGeo = new THREE.PlaneGeometry(2, 2, 14, 14);
+  const sonicGeo = new THREE.PlaneGeometry(2, 2, 24, 24);
 
   const decals = new InstancePool({
     base: flat, capacity: Math.round(160 * scale), layout: { iPos: 4, iRad: 4, iColor: 4, iExtra: 4 }, renderOrder: 4,
@@ -224,14 +252,14 @@ export function createRings(shared, textures, scale) {
 
   return {
     pools: [decals, walls, sonics],
-    decal(type, x, y, z, r0, r1, life, color, mult, alpha, additive, delay = 0, fadeIn = 0, seed = Math.random()) {
+    decal(type, x, y, z, r0, r1, life, color, mult, alpha, additive, delay = 0, fadeIn = 0, seed = Math.random(), heat = 0) {
       const birth = shared.time.value + delay;
       const o = decals.alloc(birth + life);
       const d = decals.data;
       d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = birth;
       d[o + 4] = r0; d[o + 5] = r1; d[o + 6] = life; d[o + 7] = type;
       d[o + 8] = color.r * mult; d[o + 9] = color.g * mult; d[o + 10] = color.b * mult; d[o + 11] = alpha;
-      d[o + 12] = seed; d[o + 13] = additive; d[o + 14] = fadeIn; d[o + 15] = 0;
+      d[o + 12] = seed; d[o + 13] = additive; d[o + 14] = fadeIn; d[o + 15] = heat;
     },
     wall(x, y, z, r0, r1, life, height, color, mult, alpha, delay = 0) {
       const birth = shared.time.value + delay;
