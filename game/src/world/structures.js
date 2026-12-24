@@ -28,6 +28,41 @@ const RUBBLE_HALF = 300;
 const RUBBLE_N = Math.ceil((RUBBLE_HALF * 2) / RUBBLE_CELL);
 const MAX_BODIES = 1400;
 
+/**
+ * Setback rule for Structure.grid. steps: [[fromLevel, { x, z, cut }], ...] from the bottom up; each step takes
+ * `x` / `z` blocks off both sides (or [low side, high side]) and `cut` takes that many blocks off each corner.
+ * Make every ledge at least two blocks (about 12 units) deep: a monster that climbs a wall lands up to 10 units in,
+ * and on a shallower ledge the storeys above would push it off again.
+ */
+export function massing(nx, nz, steps) {
+  const side = (v) => (Array.isArray(v) ? v : [v ?? 0, v ?? 0]);
+  return (i, j, k) => {
+    let rule = null;
+    for (const [from, r] of steps) if (j >= from) rule = r;
+    if (!rule) return true;
+    const [x0, x1] = side(rule.x), [z0, z1] = side(rule.z);
+    if (i < x0 || i >= nx - x1 || k < z0 || k >= nz - z1) return false;
+    const c = rule.cut || 0;
+    return !((i < x0 + c || i >= nx - x1 - c) && (k < z0 + c || k >= nz - z1 - c));
+  };
+}
+
+/**
+ * The part of a stepped grid that lies `x` / `z` blocks in, up to `levels`: works anywhere a whole grid does.
+ * With `open`, only the blocks whose roof is free (terraces).
+ */
+export function tier(g, { x = 0, z = 0, levels = g.levels, open = false } = {}) {
+  const [x0, x1] = Array.isArray(x) ? x : [x, x], [z0, z1] = Array.isArray(z) ? z : [z, z];
+  const nx = g.nx - x0 - x1, nz = g.nz - z0 - z1;
+  return {
+    ...g, nx, nz, levels, w: nx * g.sx, d: nz * g.sz, x: g.x + ((x0 - x1) * g.sx) / 2, z: g.z + ((z0 - z1) * g.sz) / 2,
+    height: levels * g.levelH, at: (i, j, k) => {
+      const c = i < 0 || k < 0 || i >= nx || k >= nz || j >= levels ? undefined : g.at(i + x0, j, k + z0);
+      return c && open && !(c.faces & 4) ? undefined : c;
+    },
+  };
+}
+
 export class Structure {
   constructor(system, id, name, o) {
     this.sys = system;
@@ -136,6 +171,18 @@ export class Structure {
       if (setback) return setback(i, j, k);
       return true;
     };
+    // Slim upper tiers count as part of the storey they stand on: losing a penthouse must not bring the tower down.
+    const storey = [];
+    if (setback) {
+      let full = 0, main = 0;
+      for (let j = 0; j < levels; j++) {
+        let n = 0;
+        for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) if (inside(i, j, k)) n++;
+        full = Math.max(full, n);
+        if (n >= full * 0.45) main = j;
+        storey[j] = main;
+      }
+    }
     const baseColor = new THREE.Color(color);
     const slope = taper ? taper / H : 0; // fraction of width lost per metre
     for (let j = 0; j < levels; j++) {
@@ -153,7 +200,7 @@ export class Structure {
           if (!inside(i, j, k - 1)) faces |= 32;
           const col = colorFn ? _col.set(colorFn(i, j, k)).clone() : baseColor;
           const c = this.cell(x + offX * fm, this.base + (j + 0.5) * levelH, z + offZ * fm, sx, levelH, sz, {
-            level: j, col: `${i}_${k}`, hp, color: col, faces,
+            level: storey[j] ?? j, grounded: j === 0, col: `${i}_${k}`, hp, color: col, faces,
             style: styleFn ? styleFn(i, j, k) : style,
             u: offX + w / 2, w: offZ + d / 2,
             taper: taper ? [offX / sx, offZ / sz, slope * levelH, fm] : null,
@@ -226,6 +273,40 @@ export class Structure {
       if (j > 0) core[j].down.push(core[j - 1].i);
     }
     return { seg, core, levels, levelH, radius, segments, x, z, base: this.base, height: levels * levelH };
+  }
+
+  /** A dome of tilted panels, each resting on the nearest one below; the lowest row stands on `prev` or on the ground. */
+  dome(o) {
+    const { x, z, radius: R, y = 0, bands, size, thick = 2.2, prev: first = null, level = 0, style, hp = 22, color, colorFn, open = 0.12, lap = 1.08, key = 'd' } = o;
+    const base = new THREE.Color(color), rows = [];
+    const dLat = (Math.PI / 2 - open) / bands;
+    let prev = first;
+    for (let b = 0; b < bands; b++) {
+      const lat = (b + 0.5) * dLat;
+      const n = Math.max(6, Math.round((2 * Math.PI * R * Math.cos(lat)) / size));
+      const row = [], rr = R - 1;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const w = ((2 * Math.PI * rr * Math.cos(lat)) / n) * lap;
+        const c = this.cell(x + Math.sin(a) * Math.cos(lat) * rr, y + Math.sin(lat) * rr, z + Math.cos(a) * Math.cos(lat) * rr, w, rr * dLat * lap, thick, {
+          q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-lat, a, 0, 'YXZ')), level: level + b, col: `${key}${b}_${i}`,
+          color: colorFn ? new THREE.Color(colorFn(i, b)) : base, style, faces: 63, hp, grounded: !prev, u: i * w, w: 0,
+        });
+        if (prev) {
+          let best = prev[0], bd = 1e9;
+          for (const p of prev) {
+            const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2;
+            if (d < bd) { bd = d; best = p; }
+          }
+          c.down.push(best.i);
+        }
+        row.push(c);
+      }
+      row.forEach((c, i) => c.lat.push(row[(i + 1) % n].i, row[(i + n - 1) % n].i));
+      rows.push(row);
+      prev = row;
+    }
+    return rows;
   }
 
   _finish() {
