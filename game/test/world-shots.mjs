@@ -1,0 +1,48 @@
+// Build the world test bench and take screenshots.
+//   node test/world-shots.mjs reno [view names...]
+import { execFileSync } from 'node:child_process';
+import { open } from './harness.mjs';
+
+const city = process.argv[2] || 'reno';
+const only = process.argv.slice(3);
+
+execFileSync('node', ['build.mjs', '--entry', 'test/world-view.entry.js', '--out', 'test/out/world-view.html', '--stubs', 'fx,monsters,audio,ui'], { stdio: 'inherit' });
+
+const VIEWS = {
+  reno: {
+    main: [0, 62, 138, 0, 30, -40],
+    arch: [-18, 16, 40, 2, 34, -55, 62],
+    eye: [-70, 26, 22, 30, 20, -30, 55],
+    high: [130, 170, 210, -10, 0, -30],
+    dome: [-10, 60, -80, -70, 18, -190],
+    river: [-95, 38, 130, 10, 8, 55],
+    clown: [20, 40, 20, 58, 34, -58],
+    north: [0, 120, 60, 0, 40, -200, 55],
+  },
+  sanfrancisco: {
+    main: [10, 62, 140, 0, 34, -60],
+    bridge: [60, 70, 40, -60, 50, -420],
+    eye: [-70, 26, 22, 30, 24, -40, 55],
+    high: [150, 190, 240, -10, 0, -50],
+    painted: [-180, 34, 62, -178, 14, -24],
+    coit: [90, 45, -20, 172, 30, -104],
+    ferry: [-20, 38, -116, 12, 26, -200],
+    west: [120, 80, 60, -200, 40, -60],
+  },
+};
+
+const t = await open('test/out/world-view.html', { width: 1280, height: 720, query: `?city=${city}` });
+await t.page.waitForFunction(() => window.__ready, { timeout: 60000 });
+const names = only.length ? only : Object.keys(VIEWS[city]);
+for (const name of names) {
+  if (name.startsWith('preview')) {
+    await t.page.evaluate((s) => window.__w.preview(s), Number(name.slice(7) || 0));
+  } else {
+    await t.page.evaluate((v) => window.__w.view(...v), VIEWS[city][name]);
+  }
+  await t.shot(`test/out/world-${city}-${name}.png`);
+}
+console.log(await t.page.evaluate(() => ({ build: window.__w.buildMs, ...window.__w.info(), frameMs: window.__w.frameMs(30) })));
+console.log('errors:', t.errors.slice(0, 6));
+console.log(t.logs.filter((l) => !l.startsWith('[error]')).slice(0, 10).join('\n'));
+await t.close();

@@ -1,0 +1,34 @@
+{
+  "musicGain": 2.0, "sfxGain": 0.75,
+  "sounds": [["roar_danzig", 0.9, 1], ["roar_pumpkin", 2.9, 1]],
+  "clips": [
+    ["hero1", 0.0, 2], ["hero2", 0.0, 2], ["power3", 2.45, 2],
+    ["city1", 0.3, 2], ["reno", 1.0, 2], ["city2", 0.6, 2], ["sf2", 13.0, 2],
+    ["power1", 0.55, 2], ["power2", 0.55, 2], ["reno", 5.55, 2],
+    ["reno2", 4.75, 3], ["power4", 0.7, 3],
+    ["rival1", 0, 1], ["rival2", 0, 1], ["rival3", 0, 1], ["rival4", 0, 1],
+    ["ffa", 0.6, 2], ["rampage2", 15.9, 2], ["reno2", 11.0, 2],
+    ["city1", 0, 1.5], ["city2", 0, 1.5], ["winner", 1.15, 1],
+    ["city1", 3.0, 4]
+  ],
+  "titles": [
+    { "kind": "big", "bar": 0.25, "bars": 1.75, "text": "RENO HAS A CAT PROBLEM", "size": 158, "top": 825, "color": "#7b2ff7" },
+    { "kind": "big", "bar": 2.25, "bars": 1.75, "text": "AND A DOG PROBLEM", "size": 158, "top": 825, "color": "#ff7a1a" },
+    { "kind": "logo", "bar": 4, "bars": 2 },
+    { "kind": "big", "bar": 6.25, "bars": 1.75, "text": "SMASH RENO", "color": "#ff2d78", "top": 700 },
+    { "kind": "big", "bar": 10.25, "bars": 1.75, "text": "SMASH SAN FRANCISCO", "size": 170, "color": "#ff7a1a", "top": 700 },
+    { "kind": "plate", "bar": 14, "bars": 2, "text": "DANZIG", "sub": "THE MIDNIGHT MENACE", "color": "#a86bff" },
+    { "kind": "plate", "bar": 16, "bars": 2, "text": "PUMPKIN", "sub": "THE WIGGLY WRECKING BALL", "color": "#ff7a1a" },
+    { "kind": "big", "bar": 18.1, "bars": 1.9, "text": "VERSUS", "sub": "1 OR 2 PLAYERS", "color": "#ff2d78", "top": 660 },
+    { "kind": "plate", "bar": 26, "bars": 1, "text": "SUCK-O-TRON 9000", "sub": "EVERY PET’S NIGHTMARE", "color": "#ff2040" },
+    { "kind": "plate", "bar": 27, "bars": 1, "text": "CLAWDIUS", "sub": "EMPEROR OF THE WHARF", "color": "#ff5a30" },
+    { "kind": "plate", "bar": 28, "bars": 1, "text": "TAHOE TESSIE", "sub": "LEGEND OF THE LAKE", "color": "#2fd6b0" },
+    { "kind": "plate", "bar": 29, "bars": 1, "text": "MOUNT ROSE YETI", "sub": "THE COLD SNAP", "color": "#9fdcff" },
+    { "kind": "big", "bar": 30.1, "bars": 1.9, "text": "FREE FOR ALL", "sub": "4 MONSTERS, 1 CITY", "color": "#ff7a1a", "top": 660 },
+    { "kind": "big", "bar": 32.1, "bars": 1.9, "text": "RAMPAGE", "sub": "FLATTEN EVERYTHING", "color": "#7b2ff7", "top": 660 },
+    { "kind": "big", "bar": 34.1, "bars": 1.9, "text": "STORY MODE", "sub": "5 STAGES, 1 EVIL VACUUM", "color": "#ff2040", "top": 660 },
+    { "kind": "pet", "bar": 36, "bars": 1.5, "hold": true, "pet": "danzig", "kicker": "STARRING THE REAL", "text": "DANZIG", "sub": "Black cat. No apologies.", "color": "#7b2ff7" },
+    { "kind": "pet", "bar": 37.5, "bars": 1.5, "hold": true, "side": "r", "pet": "pumpkin", "kicker": "AND THE REAL", "text": "PUMPKIN", "sub": "All love, all demolition.", "color": "#ff7a1a" },
+    { "kind": "end", "bar": 40, "bars": 4, "hold": true, "text": "PLAY IT NOW", "sub": "OPENS IN YOUR BROWSER. NOTHING TO INSTALL.", "color": "#ff2d78" }
+  ]
+}

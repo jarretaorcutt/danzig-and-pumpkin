@@ -1,0 +1,17 @@
+node_modules/
+game/test/out/
+game/dist/
+
+# source photos and working files stay private
+refs/
+game/REVIEW_NOTES.md
+.claude/
+
+# one-off debugging scripts
+game/test/engine-real*.mjs
+game/test/engine-probe.mjs
+game/test/engine-repro.mjs
+
+# exported copies; the game is built to docs/play, the videos go on the Releases page
+/*.html
+/*.mp4

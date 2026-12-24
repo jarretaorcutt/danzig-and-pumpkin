@@ -1,0 +1,21 @@
+{
+  "name": "danzig-and-pumpkin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "description": "Danzig & Pumpkin: Biggest Little Monsters, a free giant-monster brawler for the browser",
+  "license": "MIT",
+  "author": "Jarret Orcutt",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

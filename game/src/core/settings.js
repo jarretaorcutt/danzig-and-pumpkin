@@ -1,0 +1,51 @@
+// Settings and high scores, persisted in localStorage (which can be unavailable for file:// pages).
+import { DIFFICULTIES } from './constants.js';
+
+const SETTINGS_KEY = 'dp_settings_v1';
+const SCORE_KEY = 'dp_hiscores_v1';
+const QUALITIES = ['high', 'medium', 'low'];
+
+export const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.85, voice: 0.85, quality: 'high', difficulty: 'normal', shake: true };
+
+function read(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
+}
+function write(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode or blocked storage */ }
+}
+
+function sanitize(s) {
+  for (const k of ['music', 'sfx', 'voice']) {
+    const v = Number(s[k]);
+    s[k] = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_SETTINGS[k];
+  }
+  if (!QUALITIES.includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
+  if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = DEFAULT_SETTINGS.difficulty;
+  s.shake = s.shake !== false;
+  return s;
+}
+
+export function loadSettings() {
+  return sanitize({ ...DEFAULT_SETTINGS, ...(read(SETTINGS_KEY) || {}) });
+}
+
+/** Merges `partial` into the live settings object and persists it. */
+export function storeSettings(settings, partial) {
+  Object.assign(settings, partial);
+  sanitize(settings);
+  write(SETTINGS_KEY, settings);
+  return settings;
+}
+
+let scores = null;
+export function getHiScore(cityId) {
+  scores ||= read(SCORE_KEY) || {};
+  return Number(scores[cityId]) || 0;
+}
+/** Returns true when `score` is a new record for the city. */
+export function submitScore(cityId, score) {
+  if (!(score > getHiScore(cityId))) return false;
+  scores[cityId] = score;
+  write(SCORE_KEY, scores);
+  return true;
+}

@@ -1,0 +1,284 @@
+// The runtime MonsterModel: skeleton instance, per-instance materials, animation state and sockets.
+import * as THREE from 'three';
+import { createClips } from './anim/clips.js';
+import { makePose, lerpPose, P } from './anim/pose.js';
+import { Rig } from './anim/rig.js';
+import { createBodyMaterial, createEyeMaterial } from './lib/materials.js';
+import { RELEASE_T } from '../core/constants.js';
+
+const TAU = Math.PI * 2;
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _white = new THREE.Color(0xffffff);
+
+const libs = new Map();
+function libFor(species) {
+  let lib = libs.get(species.id);
+  if (!lib) {
+    lib = createClips(species);
+    libs.set(species.id, lib);
+  }
+  return lib;
+}
+
+let instanceCounter = 0;
+
+export class Monster {
+  constructor(species, geo, def, variant = 0) {
+    this.species = species;
+    this.id = species.id;
+    this.def = def;
+    this.height = def?.height ?? species.height;
+    this.radius = def?.radius ?? species.radius;
+    this.lib = libFor(species);
+
+    this.root = new THREE.Group();
+    this.root.name = `monster:${species.id}`;
+    this.inner = new THREE.Group();
+    this.root.add(this.inner);
+
+    const bones = {};
+    const bind = {};
+    const list = [];
+    for (const [name, parent, pos] of species.skeleton) {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bind[name] = new THREE.Vector3(...pos);
+      bone.position.copy(bind[name]);
+      if (parent) { bone.position.sub(bind[parent]); bones[parent].add(bone); } else this.inner.add(bone);
+      bones[name] = bone;
+      list.push(bone);
+    }
+    this.bones = bones;
+    this.bind = bind;
+    this.root.updateMatrixWorld(true);
+    this.skeleton = new THREE.Skeleton(list);
+
+    const mo = { ...species.material };
+    if (variant > 0) {
+      const c = new THREE.Color(mo.rim);
+      const hsl = {};
+      c.getHSL(hsl);
+      mo.rim = c.setHSL((hsl.h + 0.42) % 1, Math.max(0.6, hsl.s), hsl.l).getHex();
+      mo.rimStrength = (mo.rimStrength ?? 0.3) * 1.25;
+    }
+    this.bodyMat = createBodyMaterial(mo);
+    this.materials = [this.bodyMat];
+    this.meshes = [];
+    const bound = new THREE.Sphere(new THREE.Vector3(0, this.height * 0.5, 0), this.height * 1.25);
+    const addMesh = (geometry, material, shadow = true) => {
+      if (!geometry) return null;
+      const mesh = new THREE.SkinnedMesh(geometry, material);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = false;
+      this.inner.add(mesh);
+      mesh.updateMatrixWorld(true);
+      mesh.bind(this.skeleton, mesh.matrixWorld);
+      mesh.boundingSphere = bound;
+      this.meshes.push(mesh);
+      return mesh;
+    };
+    addMesh(geo.body, this.bodyMat);
+    if (geo.eyes) {
+      const eo = { ...species.eyes };
+      if (variant > 0 && eo.variantInner !== undefined) { eo.irisInner = eo.variantInner; eo.irisOuter = eo.variantOuter; }
+      this.eyeMat = createEyeMaterial(eo);
+      this.materials.push(this.eyeMat);
+      addMesh(geo.eyes, this.eyeMat, false);
+    }
+    if (geo.glass) {
+      this.glassMat = createBodyMaterial({ ...species.glass, transparent: true });
+      this.materials.push(this.glassMat);
+      const g = addMesh(geo.glass, this.glassMat, false);
+      g.renderOrder = 2;
+    }
+
+    this.rig = new Rig(bones, bind, species);
+    // bodies are sculpted at species.height; the roster decides how big they stand in the city
+    this.inner.scale.setScalar(this.height / species.height);
+
+    this.pose = makePose(null, this.lib.stance);
+    this.from = makePose(null, this.lib.stance);
+    this.target = makePose(null, this.lib.stance);
+    this._anim = 'idle';
+    this.clip = this.lib.clips.idle;
+    this.animTime = 0;
+    this.dur = 1;
+    this.fade = 0;
+    this.fadeT = 0;
+
+    const seed = (++instanceCounter * 1.618) % 6.28;
+    this.state = { phase: 0, climbPhase: 0, speed: 0, vy: 0, grounded: true, seed };
+    this.ctx = { time: seed, dt: 0, blink: 0, speed: 0, vy: 0, yawRate: 0, tailPhase: seed, twitch: 0, twitchSide: 1, anim: 'idle', t: 0, state: this.state, model: this };
+    this.blinkIn = 1 + seed * 0.5;
+    this.blinkT = -1;
+    this.twitchIn = 2 + seed * 0.4;
+    this.lastYaw = 0;
+    this.flashLeft = 0;
+    this.flashDur = 0.001;
+    this.rage = false;
+    this.rageAmt = 0;
+
+    this.update(1 / 60, {});
+    this.lastYaw = this.root.rotation.y;
+  }
+
+  get anim() { return this._anim; }
+
+  play(anim, { duration, fade = 0.12 } = {}) {
+    let clip = this.lib.clips[anim];
+    if (!clip) { anim = 'idle'; clip = this.lib.clips.idle; }
+    if (clip.loop && anim === this._anim) return;
+    this.from.set(this.pose);
+    // unwind full turns so the blend takes the short way round
+    this.from[P.bry] -= Math.round(this.from[P.bry] / TAU) * TAU;
+    this.from[P.brx] -= Math.round(this.from[P.brx] / TAU) * TAU;
+    this._anim = anim;
+    this.clip = clip;
+    this.animTime = 0;
+    this.dur = Math.max(0.02, duration ?? clip.dur);
+    this.fade = Math.max(0, fade);
+    this.fadeT = 0;
+  }
+
+  update(dt, { speed = 0, vy = 0, grounded = true } = {}) {
+    dt = Math.min(dt, 0.1);
+    const st = this.state, ctx = this.ctx;
+    st.speed += (speed - st.speed) * Math.min(1, dt * 12);
+    st.vy = vy;
+    st.grounded = grounded;
+    this.animTime += dt;
+    ctx.time += dt;
+
+    const a = this._anim;
+    if (a === 'walk' || a === 'carryWalk' || a === 'run') {
+      const run = a === 'run';
+      const stride = this.height * (run ? 0.85 : 0.45);
+      const hz = Math.min(run ? 2.7 : 2.4, Math.max(run ? 1.5 : 0.75, st.speed / stride));
+      st.phase = (st.phase + dt * hz * TAU) % (TAU * 64);
+    }
+    if (a === 'climb') st.climbPhase += dt * (6 + Math.min(5, Math.abs(vy) * 0.12));
+
+    const clip = this.clip;
+    const t = clip.loop ? 0 : Math.min(1, this.animTime / this.dur);
+    clip.fn(this.target, t, this.animTime, st);
+
+    if (this.fadeT < this.fade) {
+      this.fadeT += dt;
+      let w = Math.min(1, this.fadeT / this.fade);
+      w = w * w * (3 - 2 * w);
+      lerpPose(this.from, this.target, w, this.pose);
+    } else {
+      this.pose.set(this.target);
+    }
+
+    // blinking and ear twitches
+    this.blinkIn -= dt;
+    if (this.blinkIn <= 0) { this.blinkT = 0; this.blinkIn = 2.2 + ((ctx.time * 7.31) % 3.1); }
+    let blink = 0;
+    if (this.blinkT >= 0) {
+      this.blinkT += dt;
+      blink = this.blinkT < 0.18 ? Math.sin((this.blinkT / 0.18) * Math.PI) : 0;
+      if (this.blinkT >= 0.18) this.blinkT = -1;
+    }
+    this.twitchIn -= dt;
+    if (this.twitchIn <= 0) {
+      this.twitchIn = 2 + ((ctx.time * 3.77) % 4);
+      ctx.twitchSide = (ctx.time * 11) % 2 < 1 ? 1 : -1;
+      ctx.twitch = 1;
+    }
+    ctx.twitch = Math.max(0, ctx.twitch - dt * 5);
+
+    let dyaw = this.root.rotation.y - this.lastYaw;
+    dyaw -= Math.round(dyaw / TAU) * TAU;
+    this.lastYaw = this.root.rotation.y;
+    ctx.yawRate = dt > 0 ? Math.max(-14, Math.min(14, dyaw / dt)) : 0;
+    ctx.dt = dt;
+    ctx.blink = blink;
+    ctx.speed = st.speed;
+    ctx.vy = vy;
+    ctx.anim = a;
+    ctx.t = t;
+    this.rig.apply(this.pose, ctx);
+
+    // materials: flash, rage and glow
+    this.flashLeft = Math.max(0, this.flashLeft - dt);
+    const flash = this.flashLeft > 0 ? Math.min(1, (this.flashLeft / this.flashDur) * 1.4) : 0;
+    this.rageAmt += ((this.rage ? 1 : 0) - this.rageAmt) * Math.min(1, dt * 6);
+    const pulse = this.rageAmt * (0.68 + 0.32 * Math.sin(ctx.time * 9));
+    const glow = this.pose[P.glow];
+    const u = this.bodyMat.userData.uniforms;
+    u.uFlash.value = flash;
+    u.uRage.value = pulse;
+    u.uGlow.value = 1 + glow * 1.6 + pulse * 1.2;
+    if (this.glassMat) {
+      const g = this.glassMat.userData.uniforms;
+      g.uFlash.value = flash;
+      g.uRage.value = pulse * 0.5;
+      g.uGlow.value = 1 + glow + pulse;
+    }
+    if (this.eyeMat) {
+      const e = this.eyeMat.userData.uniforms;
+      const base = this.species.eyes.glow ?? 0.5;
+      e.uGlow.value = base * (1 + glow * 2.6) + pulse * 1.5;
+      e.uFlash.value = flash;
+    }
+  }
+
+  getSocket(name, out = new THREE.Vector3()) {
+    const s = this.species.sockets;
+    if (name === 'carry') {
+      const carrying = this._anim === 'carryIdle' || this._anim === 'carryWalk'
+        || (this._anim === 'carryThrow' && this.animTime / this.dur <= RELEASE_T + 0.02);
+      if (carrying) {
+        this._socket(s.handL, out);
+        this._socket(s.handR, _w);
+        out.add(_w).multiplyScalar(0.5);
+        // rest the load just clear of the head, even for short-armed monsters
+        this.root.updateWorldMatrix(true, false);
+        out.y = Math.max(out.y + this.height * 0.1, this.root.matrixWorld.elements[13] + this.height * 1.1);
+        return out;
+      }
+      this.root.updateWorldMatrix(true, false);
+      return out.set(0, this.height * 1.14, 0).applyMatrix4(this.root.matrixWorld);
+    }
+    if (name === 'grab') {
+      this._socket(s.handL, out);
+      this._socket(s.handR, _w);
+      out.add(_w).multiplyScalar(0.5);
+      this.root.getWorldQuaternion(_q);
+      _v.set(0, 0, 1).applyQuaternion(_q);
+      return out.addScaledVector(_v, this.radius * 0.45);
+    }
+    return this._socket(s[name] || s.chest, out);
+  }
+
+  _socket(def, out) {
+    const [boneName, point] = def;
+    const bone = this.bones[boneName] || this.bones.chest;
+    bone.updateWorldMatrix(true, false);
+    const b = this.bind[bone.name];
+    return out.set(point[0] - b.x, point[1] - b.y, point[2] - b.z).applyMatrix4(bone.matrixWorld);
+  }
+
+  flash(colorHex = 0xffffff, seconds = 0.15) {
+    const c = this.bodyMat.userData.uniforms.uFlashColor.value;
+    c.set(colorHex ?? _white);
+    if (this.eyeMat) this.eyeMat.userData.uniforms.uFlashColor.value.copy(c);
+    if (this.glassMat) this.glassMat.userData.uniforms.uFlashColor.value.copy(c);
+    this.flashDur = Math.max(0.02, seconds);
+    this.flashLeft = this.flashDur;
+  }
+
+  setRage(on) { this.rage = !!on; }
+
+  setBlink(hidden) { this.inner.visible = !hidden; }
+
+  dispose() {
+    this.root.removeFromParent();
+    for (const m of this.materials) m.dispose();
+    this.skeleton.dispose();
+    // geometry is cached and shared between instances
+  }
+}

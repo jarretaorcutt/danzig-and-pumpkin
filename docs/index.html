@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Danzig &amp; Pumpkin: Biggest Little Monsters</title>
+<meta name="description" content="A free giant-monster brawler for your browser. A black cat, a pit bull puppy, and two cities that had it coming.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Danzig &amp; Pumpkin: Biggest Little Monsters">
+<meta property="og:description" content="A free giant-monster brawler for your browser. A black cat, a pit bull puppy, and two cities that had it coming.">
+<meta property="og:url" content="https://jarretaorcutt.github.io/danzig-and-pumpkin/">
+<meta property="og:image" content="https://jarretaorcutt.github.io/danzig-and-pumpkin/media/share.jpg">
+<meta property="og:image:alt" content="The game logo between a black cat and a grey and white pit bull puppy">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d0714'/%3E%3Cpath d='M12 50V12l12 10h16l12-10v38z' fill='%237b2ff7'/%3E%3Cellipse cx='24' cy='35' rx='5' ry='6' fill='%23ffd60a'/%3E%3Cellipse cx='40' cy='35' rx='5' ry='6' fill='%23ffd60a'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#0d0714;--paper:#f7eedb;--pink:#ff2d78;--acid:#ffd60a;--violet:#7b2ff7;--orange:#ff7a1a;--disp:Impact,Haettenschweiler,'Arial Narrow Bold','Arial Narrow',sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ink);color:var(--paper);font:18px/1.55 Bahnschrift,'Segoe UI',system-ui,sans-serif}
+a{color:var(--acid)}
+a:focus-visible,video:focus-visible{outline:4px solid var(--acid);outline-offset:4px}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+.hero{position:relative;min-height:min(100vh,860px);display:grid;place-items:center;text-align:center;padding:40px 0 60px;overflow:hidden;background:linear-gradient(#0d071466,#0d0714 96%),url(media/sanfrancisco.jpg) center/cover}
+.hero .logo{width:min(720px,86vw);height:auto;display:block;margin:0 auto}
+.hero p{font-size:clamp(19px,2.4vw,25px);max-width:32em;margin:18px auto 30px;text-shadow:0 2px 10px #000}
+.play{display:inline-block;font:clamp(28px,4vw,44px)/1 var(--disp);letter-spacing:.05em;color:#fff;background:#d9125a;border:4px solid var(--paper);padding:18px 46px 20px;text-decoration:none;transform:skewX(-10deg);box-shadow:9px 9px 0 var(--ink);transition:transform .15s}
+.play:hover{transform:skewX(-10deg) translate(-3px,-3px)}
+.hero small{display:block;margin-top:22px;font-size:16px;text-shadow:0 2px 8px #000}
+section{padding:64px 0}
+h2{font:400 clamp(34px,5vw,56px)/1.05 var(--disp);letter-spacing:.03em;margin-bottom:22px;transform:skewX(-6deg);transform-origin:left}
+video{width:100%;aspect-ratio:16/9;display:block;border:5px solid var(--paper);background:#000}
+.stars{display:grid;grid-template-columns:1fr 1fr;padding:0}
+.star{position:relative;min-height:380px;padding:44px max(24px,calc((100vw - 1120px)/2)) 40px;overflow:hidden;background:#4a16a8}
+.star+.star{background:#a8440a}
+.star img{position:absolute;bottom:0;right:4%;height:88%;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff)}
+.star+.star{padding-left:44px}
+.star div{position:relative;max-width:230px;text-shadow:0 2px 6px #0009}
+.star h2{margin-bottom:8px;font-size:clamp(44px,5vw,68px)}
+.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
+.shots img{width:100%;height:auto;display:block;border:3px solid #f7eedb55}
+.shots figcaption{margin-top:9px}
+.shots b,td:first-child{color:var(--acid);font-weight:600}
+figure{margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid #f7eedb2e}
+footer{padding:36px 0 60px;border-top:1px solid #f7eedb2e;font-size:16px}
+@media(max-width:760px){.stars,.shots{grid-template-columns:1fr}.star,.star+.star{padding:32px 24px;min-height:400px}.star img{height:62%}section{padding:44px 0}.stars{padding:0}.star div{max-width:none}}
+@media(prefers-reduced-motion:reduce){.play{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1><img class="logo" src="media/logo.svg" width="1000" height="470" alt="Danzig &amp; Pumpkin: Biggest Little Monsters"></h1>
+    <p>A black cat and a pit bull puppy are now the size of buildings. Pick one, then flatten Reno or San Francisco.</p>
+    <a class="play" href="play/">PLAY FREE</a>
+    <small>Runs in your browser. Nothing to install. Best on a computer with a keyboard or controller.</small>
+  </div>
+</header>
+<main>
+<section class="wrap">
+  <h2>One minute of mayhem</h2>
+  <video controls preload="none" poster="media/title.jpg" src="media/trailer.mp4" aria-label="One-minute game trailer"></video>
+</section>
+<section class="stars" aria-label="The two stars">
+  <div class="star"><img src="media/danzig.png" alt="The real Danzig, a black cat with wide golden eyes" width="480" height="480" style="width:auto"><div><h2>Danzig</h2><p>The Midnight Menace. Black cat. No apologies.</p></div></div>
+  <div class="star"><img src="media/pumpkin.png" alt="The real Pumpkin, a grey and white pit bull puppy in a pink collar" width="480" height="480" style="width:auto"><div><h2>Pumpkin</h2><p>The Wiggly Wrecking Ball. All love, all demolition.</p></div></div>
+</section>
+<section class="wrap">
+  <h2>Four ways to break a city</h2>
+  <div class="shots">
+    <figure><img src="media/versus.jpg" width="1280" height="720" loading="lazy" alt="Pumpkin blasts Danzig across a Reno street with a bark"><figcaption><b>Versus.</b> Best of three rounds against the computer or a friend on the same keyboard.</figcaption></figure>
+    <figure><img src="media/rampage.jpg" width="1280" height="720" loading="lazy" alt="Pumpkin stands in rubble as a casino comes down"><figcaption><b>Rampage.</b> Two minutes to flatten everything while tanks and helicopters object.</figcaption></figure>
+    <figure><img src="media/nova.jpg" width="1280" height="720" loading="lazy" alt="Danzig's purple shockwave hits a giant robot vacuum"><figcaption><b>Story.</b> Five stages, ending with one very angry vacuum cleaner.</figcaption></figure>
+    <figure><img src="media/clawdius.jpg" width="1280" height="720" loading="lazy" alt="Clawdius, a giant crab, raises both claws over San Francisco"><figcaption><b>Free for all.</b> Up to four monsters, including Clawdius, Tahoe Tessie, the Mount Rose Yeti and Suck-O-Tron 9000.</figcaption></figure>
+  </div>
+</section>
+<section class="wrap">
+  <h2>Controls</h2>
+  <div class="scroll"><table>
+    <tr><th>Move</th><th>Player 1</th><th>Player 2</th><th>Controller</th></tr>
+    <tr><td>Walk</td><td>W A S D</td><td>Arrow keys</td><td>Left stick</td></tr>
+    <tr><td>Claw, smash</td><td>J, K</td><td>N, M</td><td>X, Y</td></tr>
+    <tr><td>Grab and throw</td><td>L</td><td>,</td><td>B</td></tr>
+    <tr><td>Jump, climb</td><td>Space</td><td>.</td><td>A</td></tr>
+    <tr><td>Dash, block</td><td>Left Shift, H</td><td>Right Shift, '</td><td>RT, LB</td></tr>
+    <tr><td>Special</td><td>U</td><td>;</td><td>RB</td></tr>
+    <tr><td>Ultimate (full rage)</td><td>I</td><td>/</td><td>LT</td></tr>
+  </table></div>
+</section>
+</main>
+<footer><div class="wrap">Made by Jarret Orcutt with Claude. <a href="https://github.com/jarretaorcutt/danzig-and-pumpkin">Source code on GitHub</a></div></footer>
+</body>
+</html>
