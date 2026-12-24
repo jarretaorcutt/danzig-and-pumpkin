@@ -47,11 +47,9 @@ export function statValue(def, key) {
 }
 
 export function statBars(def) {
-  return `<div class="dp-stats">${STAT_LABELS.map(([k, label]) => {
+  return `<div class="dp-stats">${STAT_LABELS.map(([k, label], row) => {
     const n = statValue(def, k);
-    let seg = '';
-    for (let i = 0; i < 10; i++) seg += i < n ? '<i class="on"></i>' : '<i></i>';
-    return `<div class="dp-stat"><span>${label}</span><b>${seg}</b></div>`;
+    return `<div class="dp-stat" style="--n:${n / 10};--i:${row}"><span>${label}</span><b><i></i></b><em>${n}</em></div>`;
   }).join('')}</div>`;
 }
 

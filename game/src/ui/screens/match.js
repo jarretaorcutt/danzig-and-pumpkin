@@ -1,8 +1,9 @@
 // Screens around a match: story intro card, pause menu, results.
-import { h, clickable, button, esc, fmtScore, pulse } from '../dom.js';
+import { h, clickable, button, esc, fmtScore, pulse, setText } from '../dom.js';
 import { burstPath, pawIcon } from '../art.js';
 import { rosterById } from '../../monsters/roster.js';
 import { cityById } from '../../world/cities.js';
+import { speedLines, shards, rollUp, reducedMotion } from '../fx.js';
 import { hintBar } from './common.js';
 
 const burst = (points, cls, color) => `<svg viewBox="0 0 400 400" class="${cls}"><path d="${burstPath(200, 200, 195, 130, points)}" fill="${color}"/></svg>`;
@@ -43,6 +44,8 @@ function buttonList(ctx, host, entries, start = 0) {
   };
 }
 
+const ghost = (name) => esc(`${name} \u2605 `.repeat(4));
+
 export function storyScreen(ctx) {
   const el = h('div', 'dp-screen dp-story');
   let list = null;
@@ -61,7 +64,10 @@ export function storyScreen(ctx) {
       el.style.setProperty('--hero', player.color);
       el.style.setProperty('--foe', foe.color);
       el.innerHTML = `
-        <div class="dp-story-bg"><div class="dp-story-hero"></div><div class="dp-story-foe"></div><div class="dp-halftone"></div></div>
+        <div class="dp-story-bg"><div class="dp-story-hero"></div><div class="dp-story-foe"></div><div class="dp-halftone"></div>
+          <div class="dp-story-ghost is-left"><div>${ghost(player.name)}</div></div><div class="dp-story-ghost is-right"><div>${ghost(foe.name)}</div></div>
+          <div class="dp-story-seam"></div></div>
+        <div class="dp-fxslot" data-mode="embers"></div>
         <header class="dp-story-head">
           <span class="dp-story-kicker">${finale ? 'FINALE' : `STAGE ${stage} OF ${total}`}</span>
           <h1>${esc(title)}</h1>
@@ -70,6 +76,7 @@ export function storyScreen(ctx) {
         </header>
         <div class="dp-story-side dp-story-left">${burst(16, 'dp-story-burst', 'var(--hero)')}<div class="dp-story-art"></div>
           <div class="dp-story-name">${esc(player.name)}${ally ? `<small>with ${esc(ally.name)}</small>` : ''}</div></div>
+        <div class="dp-bang dp-story-bang">${speedLines(60, 230, 19, 'is-burst')}<div class="dp-bang-ring"></div>${shards(12, 8, 460)}</div>
         <div class="dp-story-vs">${burst(12, '', '#ffd60a')}<span>VS</span></div>
         <div class="dp-story-side dp-story-right">${burst(16, 'dp-story-burst', 'var(--foe)')}<div class="dp-story-art"></div>
           <div class="dp-story-name">${esc(foe.name)}<small>${esc(foe.title)}</small></div></div>
@@ -136,9 +143,13 @@ export function pauseScreen(ctx) {
   };
 }
 
+const shownValue = (v) => (typeof v === 'number' ? fmtScore(v) : v);
+
 export function resultsScreen(ctx) {
   const el = h('div', 'dp-screen dp-results');
   let list = null;
+  let rolling = [];
+  let clock = 0;
 
   return {
     el,
@@ -154,14 +165,16 @@ export function resultsScreen(ctx) {
       // The big score block already shows the score, so drop a duplicate row for it.
       const stats = (data.stats || []).filter((s) => !(hasScore && /^score$/i.test(s.label)));
       el.innerHTML = `
-        <div class="dp-results-bg"><div class="dp-results-band"></div><div class="dp-halftone"></div></div>
+        <div class="dp-results-bg"><div class="dp-results-rays"></div><div class="dp-results-band"></div><div class="dp-halftone"></div></div>
+        <div class="dp-fxslot" data-mode="${won ? 'confetti' : 'ash'}"></div>
+        <div class="dp-bang dp-results-bang">${speedLines(56, 300, 13, 'is-burst')}</div>
         <div class="dp-results-hero">${burst(18, 'dp-results-burst', 'var(--c)')}<div class="dp-results-art"></div>
           <div class="dp-results-who">${winner ? `<small>WINNER</small>${esc(winner.name)}` : rampage ? `<small>WRECKING CREW</small>${esc(shown.name)}` : esc(shown.name)}</div></div>
         <div class="dp-results-body">
-          <h1 class="${String(data.title || '').length > 14 ? 'is-long' : ''}">${esc(data.title || (won ? 'VICTORY!' : 'DEFEAT'))}</h1>
+          <h1 class="${String(data.title || '').length > 20 ? 'is-huge' : String(data.title || '').length > 14 ? 'is-long' : ''}">${esc(data.title || (won ? 'VICTORY!' : 'DEFEAT'))}</h1>
           <p class="dp-results-sub">${esc(data.sub || '')}</p>
           ${hasScore ? `<div class="dp-score-block"><div><small>SCORE</small><strong class="dp-score-num">0</strong></div><div><small>HIGH SCORE</small><em>${fmtScore(data.hiScore)}</em></div>${data.newRecord && !/record/i.test(data.title || '') ? '<span class="dp-record">NEW<br>RECORD!</span>' : ''}</div>` : ''}
-          <dl class="dp-result-stats">${stats.map((s, i) => `<div style="--i:${i}"><dt>${esc(s.label)}</dt><dd>${esc(s.value)}</dd></div>`).join('')}</dl>
+          <dl class="dp-result-stats">${stats.map((s, i) => `<div style="--i:${i}"><dt>${esc(s.label)}</dt><dd>${esc(shownValue(s.value))}</dd></div>`).join('')}</dl>
           <div class="dp-results-buttons"></div>
         </div>`;
       const art = el.querySelector('.dp-results-art');
@@ -171,14 +184,29 @@ export function resultsScreen(ctx) {
       if (data.canRetry) entries.push({ id: 'rematch', label: won ? 'REMATCH' : 'RETRY', cls: data.canContinue ? '' : 'dp-btn-go', run: () => { ctx.sfx('ui_select'); ctx.emitAndWait('ui:rematch'); } });
       entries.push({ id: 'quit', label: 'MAIN MENU', cls: 'dp-btn-alt', run: () => ctx.quit() });
       list = buttonList(ctx, el.querySelector('.dp-results-buttons'), entries, 0);
-      this.score = hasScore ? { to: data.score || 0, t: 0, el: el.querySelector('.dp-score-num') } : null;
+      // Every plain number rolls up from zero: the score first, then the rows one after another.
+      const rolls = [];
+      if (hasScore) rolls.push({ at: 0.3, len: 1.1, el: el.querySelector('.dp-score-num'), text: rollUp(fmtScore(data.score)) || (() => fmtScore(data.score)) });
+      el.querySelectorAll('.dp-result-stats dd').forEach((dd, i) => {
+        const text = rollUp(shownValue(stats[i].value));
+        if (text) rolls.push({ at: 0.35 + i * 0.09, len: 0.75, el: dd, text });
+      });
+      clock = 0;
+      for (const r of rolls) r.el.textContent = r.text(reducedMotion() ? 1 : 0);
+      rolling = reducedMotion() ? [] : rolls;
       if (data.newRecord) pulse(el, 'is-record');
     },
     update(dt) {
-      const s = this.score;
-      if (!s || s.t >= 1) return;
-      s.t = Math.min(1, s.t + dt / 1.1);
-      s.el.textContent = fmtScore(s.to * (1 - Math.pow(1 - s.t, 3)));
+      if (!rolling.length) return;
+      clock += dt;
+      rolling = rolling.filter((r) => {
+        const t = Math.min(1, Math.max(0, (clock - r.at) / r.len));
+        if (t <= 0) return true;
+        setText(r.el, r.text(t));
+        if (t < 1) return true;
+        pulse(r.el, 'is-done');
+        return false;
+      });
     },
     nav(action) {
       if (action === 'back') return;

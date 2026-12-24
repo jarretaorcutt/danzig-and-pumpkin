@@ -1,0 +1,96 @@
+/* Every keyframe the UI uses, then the reduced-motion rules. Loaded last on purpose. */
+@keyframes dp-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dp-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dp-blink { from { opacity: .15; } to { opacity: 1; } }
+@keyframes dp-slam { from { scale: 2.1; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes dp-stamp { 0% { scale: 2.4; opacity: 0; } 22%, 72% { scale: 1; opacity: 1; } 100% { scale: 1.12; opacity: 0; } }
+@keyframes dp-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 8px; } }
+@keyframes dp-float-up { 0%, 100% { translate: 0 0; } 50% { translate: 0 -9px; } }
+@keyframes dp-pulse { from { scale: 1; } to { scale: 1.06; } }
+@keyframes dp-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
+@keyframes dp-breathe { from { scale: 1; } to { scale: 1.025; } }
+@keyframes dp-paw { 0%, 70%, 100% { scale: 1; opacity: .2; } 30% { scale: 1.25; opacity: 1; } }
+@keyframes dp-wiggle { 25% { rotate: -14deg; } 60% { rotate: 10deg; } }
+@keyframes dp-spin { to { rotate: 360deg; } }
+@keyframes dp-rise { from { translate: 0 40px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+@keyframes dp-deal { from { translate: 0 190px; rotate: 14deg; } to { translate: 0 0; rotate: 0deg; } }
+@keyframes dp-drop { from { translate: 0 -120%; } to { translate: 0 0; } }
+@keyframes dp-enter-left { from { translate: -160px 0; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+@keyframes dp-enter-right { from { translate: 160px 0; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+@keyframes dp-from-left { from { translate: -110% 0; } to { translate: 0 0; } }
+@keyframes dp-from-right { from { translate: 110% 0; } to { translate: 0 0; } }
+@keyframes dp-row-in { from { translate: 40px 0; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+@keyframes dp-grow { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes dp-shine { 0% { transform: translateX(-100px); opacity: 1; } 100% { transform: translateX(560px); opacity: 1; } }
+@keyframes dp-sweep { 0% { transform: translateX(-140%) skewX(-18deg); } 100% { transform: translateX(480%) skewX(-18deg); } }
+@keyframes dp-stripes { to { transform: translateX(24.3px); } }
+@keyframes dp-hazard { to { transform: translateX(33.1px); } }
+@keyframes dp-ticker { to { transform: translateX(-50%); } }
+
+/* logo */
+@keyframes dp-lg-left { 0% { translate: -130% -6%; rotate: -9deg; } 62% { translate: 1.6% 0; rotate: 1deg; } 80% { translate: -.6% 0; rotate: 0deg; } 100% { translate: 0 0; } }
+@keyframes dp-lg-right { 0% { translate: 130% 6%; rotate: 9deg; } 62% { translate: -1.6% 0; rotate: -1deg; } 80% { translate: .6% 0; rotate: 0deg; } 100% { translate: 0 0; } }
+@keyframes dp-lg-amp { 0% { scale: 5; opacity: 0; rotate: -120deg; } 70% { scale: .86; opacity: 1; rotate: 6deg; } 100% { scale: 1; opacity: 1; rotate: 0deg; } }
+@keyframes dp-lg-claws { 0% { clip-path: inset(0 0 100% 0); } 100% { clip-path: inset(-20% -20% -20% -20%); } }
+@keyframes dp-lg-ribbon { 0% { scale: 0 1; } 70% { scale: 1.05 1; } 100% { scale: 1 1; } }
+@keyframes dp-glint { 0%, 78% { transform: translateX(0); } 100% { transform: translateX(1500px); } }
+@keyframes dp-ring { 0% { scale: .1; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
+
+/* hits, banners, impact frames */
+@keyframes dp-shake { 0%, 100% { translate: 0 0; } 20% { translate: -9px 3px; } 40% { translate: 8px -3px; } 60% { translate: -5px 2px; } 80% { translate: 3px -1px; } }
+@keyframes dp-quake { 0%, 100% { transform: translate(0, 0); } 12% { transform: translate(-13px, 9px); } 26% { transform: translate(12px, -10px); } 42% { transform: translate(-8px, -6px); } 58% { transform: translate(7px, 5px); } 76% { transform: translate(-3px, 2px); } }
+@keyframes dp-quake-big { 0%, 100% { transform: translate(0, 0) rotate(0); } 14% { transform: translate(-20px, 13px) rotate(-.8deg); } 30% { transform: translate(17px, -14px) rotate(.7deg); } 48% { transform: translate(-11px, -7px) rotate(-.4deg); } 68% { transform: translate(8px, 6px); } }
+@keyframes dp-hud-left { from { translate: -560px 0; } to { translate: 0 0; } }
+@keyframes dp-hud-right { from { translate: 560px 0; } to { translate: 0 0; } }
+@keyframes dp-bump { from { scale: 1.55; } to { scale: 1; } }
+@keyframes dp-kick { from { scale: 1.14; } to { scale: 1; } }
+@keyframes dp-tick { from { scale: 1.32; } to { scale: 1; } }
+@keyframes dp-pip { 0% { scale: 3.4; rotate: -80deg; opacity: 0; } 100% { scale: 1; rotate: 0deg; opacity: 1; } }
+@keyframes dp-ann-life { 0%, 84% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 90px 0; } }
+@keyframes dp-ann-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dp-letter { from { scale: 2.6; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes dp-letter-ko { 0% { scale: 5; rotate: -18deg; opacity: 0; } 60% { opacity: 1; } 100% { scale: 1; rotate: 0deg; opacity: 1; } }
+@keyframes dp-pop-star { 0% { scale: 0; rotate: -50deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes dp-streak { from { transform: translateX(0); } to { transform: translateX(30%); } }
+@keyframes dp-cut-in { 0% { translate: -480px 0; } 16% { translate: 0 0; } 84% { translate: 34px 0; } 100% { translate: 190px 0; } }
+@keyframes dp-sub-in { from { translate: 0 24px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+@keyframes dp-frame { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dp-lines-out { 0% { opacity: .95; scale: 1.02; } 100% { opacity: 0; scale: 1.6; } }
+@keyframes dp-claw { from { scale: 0; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes dp-shard { 0% { transform: translate(0, 0) scale(.2); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(var(--s)); opacity: 0; } }
+@keyframes dp-popup { 0% { scale: .4; opacity: 0; } 12% { scale: 1.16; opacity: 1; } 20% { scale: 1; } 78% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -30px; } }
+@keyframes dp-calm { 0% { opacity: 0; } 8%, 86% { opacity: 1; } 100% { opacity: 0; } }
+
+/* page wipe */
+@keyframes dp-wipe { from { transform: translateX(0) skewX(-14deg); } to { transform: translateX(150%) skewX(-14deg); } }
+.dp-wipe { position: absolute; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden; }
+.dp-wipe i { position: absolute; top: -2%; bottom: -2%; left: -22%; width: 144%; transform: translateX(150%) skewX(-14deg); }
+.dp-wipe i:nth-child(1) { background: var(--acid); }
+.dp-wipe i:nth-child(2) { background: var(--orange); }
+.dp-wipe i:nth-child(3) { background: var(--violet); }
+.dp-wipe i:nth-child(4) { background: radial-gradient(circle, rgba(247,238,219,.09) 1.8px, transparent 2.4px) 0 0 / 14px 14px, #0d0714; }
+.dp-wipe.is-back { scale: -1 1; }
+.dp-wipe.is-on { visibility: visible; animation: dp-wipe-life .4s steps(1) both; }
+.dp-wipe.is-on i { animation: dp-wipe .27s cubic-bezier(.45,.05,.6,.8) both; }
+.dp-wipe.is-on i:nth-child(3) { animation-delay: .03s; }
+.dp-wipe.is-on i:nth-child(2) { animation-delay: .055s; }
+.dp-wipe.is-on i:nth-child(1) { animation-delay: .08s; }
+@keyframes dp-wipe-life { from { visibility: visible; } to { visibility: hidden; } }
+
+/* The game's own "screen shake: off" option. */
+.dp-no-shake .dp-hud.is-quake, .dp-no-shake .dp-f.is-hit { animation: none; }
+.dp-no-shake .dp-banners.is-quake > .dp-ann { animation: dp-ann-life var(--dur) linear both; }
+
+/* Players who ask their system for less motion get the same screens with plain fades: no shake, no flashing
+   frames, no spinning, and nothing that loops. */
+@media (prefers-reduced-motion: reduce) {
+  .dp-root *, .dp-root *::before, .dp-root *::after, .dp-rotate b {
+    animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important;
+  }
+  .dp-root .dp-ann, .dp-root .dp-banners.is-quake > .dp-ann { animation: dp-calm var(--dur) linear both !important; }
+  .dp-root .dp-popup { animation: dp-calm 1.7s linear both !important; }
+  .dp-root .dp-ready.is-on { scale: 1; animation: dp-calm 1.15s linear both !important; }
+  .dp-root .dp-ann-ultimate .dp-ann-cut { animation: none !important; }
+  .dp-root .dp-flash.is-on { animation: dp-fade-out .45s ease-out !important; }
+  .dp-root .dp-wipe, .dp-root .dp-impact, .dp-root .dp-sparks, .dp-root .dp-bang { display: none; }
+}
