@@ -29,7 +29,7 @@ export function createMonster(id) {
       root.updateMatrixWorld();
       return out.set(o[0] * def.radius, o[1] * def.height, o[2] * def.radius).applyMatrix4(root.matrixWorld);
     },
-    flash() {}, setRage() {}, setGuard() {},
+    flash() {}, hurt() {}, setRage() {}, setGuard() {},
     dispose() { root.removeFromParent(); },
   };
 }

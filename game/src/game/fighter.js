@@ -269,7 +269,7 @@ export class Fighter {
       }
       attacker.stats.dealt += amount;
     }
-    if (!blocked) this.model.flash(0xff5040, 0.12);
+    if (!blocked) this.model.hurt();
     return amount;
   }
 

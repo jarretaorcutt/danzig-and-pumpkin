@@ -10,6 +10,7 @@ import { createLights } from './lights.js';
 import { createProjectiles } from './projectiles.js';
 import { createText } from './text.js';
 import { createShake } from './shake.js';
+import { flashLimiter } from '../core/flash.js';
 
 const QUALITY = { high: 1, medium: 0.7, low: 0.45 };
 const TAU = Math.PI * 2;
@@ -376,8 +377,12 @@ export function createFX(scene, camera, { quality = 'high', lights: lightCount }
     flash(o.x, o.y, o.z, 1, 5, 8, 0.1, cA, 1.4, 0.8, 1);
   }
 
+  // Every blow gets a star and sparks; the bright part (white heart, glow, ring, light on the street) is rationed, so
+  // that a flurry of jabs does not strobe.
+  const glares = flashLimiter();
   function impact(pos, { heavy = false, color } = {}) {
     if (!ok(pos)) return;
+    const glare = glares.allow(shared.time.value, heavy);
     const k = heavy ? 1 : 0.52;
     tone(cA, color, heavy ? 0xff9a1f : 0xffc233, 1);
     cA.multiplyScalar(1 - 0.4 * Math.min(cA.r, cA.g, cA.b)); // pale hits would bloom into a white disc
@@ -389,14 +394,16 @@ export function createFX(scene, camera, { quality = 'high', lights: lightCount }
     // comic-book star: dark ink behind, solid colour, small white-hot heart. Reads on night and sunset alike.
     const turn = rnd() * TAU, hold = heavy ? 0.17 : 0.13;
     cC.copy(cA).multiplyScalar(0.07);
-    flash(x, y, z, 0, 8 * k, 16 * k, 0.16, cA, 0.55, 0.4, 1);
-    flash(x, y, z, 3, 13 * k, 19 * k, hold, cC, 1, 0.75, 0, 0, 0, turn);
-    flash(x, y, z, 3, 10 * k, 15 * k, hold, cA, 1.0, 1, 0.04, 0, 0, turn);
-    flash(x, y, z, 3, 3.5 * k, 6 * k, hold * 0.7, white, 1.05, 1, 0.2, 0, 0, turn + 0.25);
-    flash(x, y, z, 1, 14 * k, 22 * k, hold * 0.7, white, 0.85, 0.65, 1, 0, 0.8, 0);
-    flash(x, y, z, 7, 20 * k, 40 * k, hold, cA, 1.5, 0.75, 1, 0, 0, (rnd() - 0.5) * 0.7);
-    cB.copy(cA).lerp(white, 0.2);
-    flash(x, y, z, 2, 6 * k, (heavy ? 32 : 17), heavy ? 0.32 : 0.24, cB, 1.4, 0.95, 0.35);
+    if (glare) {
+      flash(x, y, z, 0, 8 * k, 16 * k, 0.16, cA, 0.55, 0.4, 1);
+      flash(x, y, z, 3, 13 * k, 19 * k, hold, cC, 1, 0.75, 0, 0, 0, turn);
+      flash(x, y, z, 3, 10 * k, 15 * k, hold, cA, 1.0, 1, 0.04, 0, 0, turn);
+      flash(x, y, z, 3, 3.5 * k, 6 * k, hold * 0.7, white, 1.05, 1, 0.2, 0, 0, turn + 0.25);
+      flash(x, y, z, 1, 14 * k, 22 * k, hold * 0.7, white, 0.85, 0.65, 1, 0, 0.8, 0);
+      flash(x, y, z, 7, 20 * k, 40 * k, hold, cA, 1.5, 0.75, 1, 0, 0, (rnd() - 0.5) * 0.7);
+      cB.copy(cA).lerp(white, 0.2);
+      flash(x, y, z, 2, 6 * k, (heavy ? 32 : 17), heavy ? 0.32 : 0.24, cB, 1.4, 0.95, 0.35);
+    } else flash(x, y, z, 3, 6 * k, 10 * k, hold, cA, 0.6, 0.7, 0.04, 0, 0, turn);
     if (heavy) flash(x, y, z, 2, 4, 21, 0.3, cA, 1.1, 0.6, 0.4, 0.07);
 
     const m = camera.matrixWorld.elements;
@@ -432,7 +439,7 @@ export function createFX(scene, camera, { quality = 'high', lights: lightCount }
           2.5, 8 + rnd() * 3, 0.55 + rnd() * 0.4, 0.5, floor);
       }
     }
-    lights.flash(o, cA, heavy ? 75 : 35, heavy ? 0.32 : 0.18);
+    if (glare) lights.flash(o, cA, heavy ? 75 : 35, heavy ? 0.32 : 0.18);
     if (heavy) shock(x, y, z, 20, 0.28, 0.35);
   }
 
@@ -743,6 +750,7 @@ export function createFX(scene, camera, { quality = 'high', lights: lightCount }
     text.clear();
     shaker.clear();
     shared.time.value = 0;
+    glares.reset();
     boomHeat = dustLoad = wet = 0;
     for (const s of shocks) s.strength = 0;
     for (const s of steps) s.at = -9;

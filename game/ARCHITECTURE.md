@@ -53,7 +53,8 @@ anim                                        // current animation name (getter)
 update(dt, { speed = 0, vy = 0, grounded = true, real = dt } = {})   // speed = horizontal units/s, drives walk/run cadence
 getSocket(name, outVec3) -> outVec3 (WORLD space). names: mouth, eyes, head, chest, handL, handR, footL, footR,
                                             carry (above head), grab (where a held victim goes), tail
-flash(colorHex, seconds)                    // damage flash
+flash(colorHex, seconds, peak = 1)          // whole-body tint (CPU wind-ups)
+hurt()                                      // damage flash: short, half strength, at most three a second
 setRage(on)                                 // rage look: pulsing rim/emissive, eyes blaze
 setGuard(level)                             // 0..1 steady glow round the edge: immune after a knockdown. Never hides the body
 dispose()
