@@ -90,7 +90,8 @@ export class Monster {
       fur.onBeforeRender = (renderer, scene, camera, geometry) => {
         const e = this.root.matrixWorld.elements;
         const d = Math.hypot(camera.position.x - e[12], camera.position.y - e[13], camera.position.z - e[14]) * Math.tan((camera.fov ?? 50) * 0.00873);
-        const n = Math.max(Math.ceil(shells * 0.45), Math.min(shells, Math.round(shells * this.height * 1.9 / Math.max(1, d))));
+        // puddle reflections (drawn on their own camera layer) only need a hint of fur
+        const n = !(camera.layers.mask & 1) ? 4 : Math.max(Math.ceil(shells * 0.4), Math.min(shells, Math.round(shells * this.height * 1.25 / Math.max(1, d))));
         geometry.instanceCount = n;
         u.uShells.value = n;
         u.uFurStep.value = 1 / n;

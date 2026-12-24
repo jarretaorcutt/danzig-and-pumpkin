@@ -517,15 +517,15 @@ export function buildNorthPole(C) {
       sky: { moonSize: 0.05, aurora: 1, glowA: 0x3a2a20, glowB: 0x06303c, clouds: { cover: 0.33, lit: 0x90b4e0, dark: 0x0c1c38, under: 0x14404c } },
       fog: [0x20486c, 300, 1300],
       mist: { dir: new THREE.Vector3(0.5, 0.3, -0.76), color: 0x4a90b0, amount: 0.7, density: 0.003, falloff: 0.028, start: 100, max: 0.78 },
-      hemi: [0x7ca4ff, 0x3a4c80, 0.62],
-      sun: { color: 0xbcd4ff, intensity: 1.7, dir: new THREE.Vector3(-0.6, 0.6, 0.42) },
+      hemi: [0xa4bcf0, 0x4a5678, 0.68],
+      sun: { color: 0xe2ebff, intensity: 1.95, dir: new THREE.Vector3(-0.6, 0.6, 0.42) },
       rim: { color: 0x48ffb8, intensity: 0.95, dir: new THREE.Vector3(0.5, 0.4, -0.75) },
       fill: { color: 0xff9c50, intensity: 0.6, dir: new THREE.Vector3(-0.8, 0.24, 0.3) },
       points: [[0, 34, -66, 0xffc060, 1.0, 130], [-52, 16, -8, 0xff7050, 0.6, 90], [52, 16, -8, 0x70d8ff, 0.55, 90]],
       groundLight: 0.5,
       look: {
         sunColor: 0xa8ccff, rays: 0.3, envIntensity: 0.34,
-        grade: { lift: [-0.002, 0.002, 0.01], gamma: [0.98, 1.0, 1.04], gain: [0.98, 1.0, 1.06], saturation: 1.1, contrast: 1.08, vignette: 0.28 },
+        grade: { lift: [-0.002, 0.002, 0.01], gamma: [1.0, 1.0, 1.02], gain: [1.01, 1.0, 1.03], saturation: 1.08, contrast: 1.08, vignette: 0.28 },
       },
     },
   };

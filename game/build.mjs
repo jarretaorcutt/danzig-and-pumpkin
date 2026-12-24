@@ -35,7 +35,7 @@ const result = await esbuild.build({
   minify,
   write: false,
   legalComments: 'none',
-  loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.css': 'text' },
+  loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.mp3': 'dataurl', '.css': 'text' },
   plugins: [stubPlugin],
   logLevel: 'warning',
 });

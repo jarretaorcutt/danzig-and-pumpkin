@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { rng, smooth } from './noise.js';
 
-export const FUR_SHELLS = { high: 18, medium: 8, low: 0 };
+export const FUR_SHELLS = { high: 14, medium: 7, low: 0 };
 
 let strands = null;
 /** R = strand height at this point (a cone per jittered cell), G = a random shade per strand. Tiles; built once. */
