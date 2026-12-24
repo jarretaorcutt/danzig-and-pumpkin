@@ -142,6 +142,9 @@ vec2 clump = texture(uStrands, fp * uFurDensity * 0.19 + 0.37).rg;
 #endif
   float deep = smoothstep(0.0, 0.35, vLen);
   vec3 ramp = mix(vec3(uFurRoot), uFurTip, pow(fh, 0.8)) * (0.8 + 0.4 * strand.g) * (0.72 + 0.6 * clump.r);
+  // light passes through pale hair, so white coats stay white instead of going grey at the roots
+  float pale = smoothstep(0.3, 0.75, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+  ramp = mix(ramp, 0.5 + 0.78 * sqrt(max(ramp, vec3(0.0))), pale);
   diffuseColor.rgb *= mix(vec3(1.0), ramp, deep);
 }
 #endif`;

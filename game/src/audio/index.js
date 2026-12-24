@@ -1,10 +1,11 @@
 // Game audio: createAudio(). Music and most small sounds are synthesized here with WebAudio. The big effects
 // play real recordings (samples.js) as soon as they are decoded, and their synthesized version until then.
+// The announcer is recorded too (announcer.js).
 //
 // Samples (effects, drum hits, guitar notes, gang vocals...) are computed once into buffers, in small
 // time slices so the game never hitches. Music is a lookahead sequencer playing those buffers.
 //
-// master chain:  music / sfx / loops / ui -> limiter -> trim -> soft clip -> speakers
+// master chain:  music / sfx / loops / ui / announcer -> limiter -> trim -> soft clip -> speakers
 
 import { MUSIC } from '../core/constants.js';
 import { RECIPES } from './sfx.js';
@@ -13,6 +14,7 @@ import { renderInstrument } from './instruments.js';
 import { SONGS } from './songs.js';
 import { compileSong } from './sequencer.js';
 import { rng } from './dsp.js';
+import { createAnnouncer } from './announcer.js';
 
 const LOOKAHEAD = 0.45;
 const MAX_VOICES = 28;
@@ -662,27 +664,17 @@ export function createAudio(options = {}) {
   }
 
   // ------------------------------------------------------------ announcer
-  function announcerVoice(synth) {
-    const all = synth.getVoices() || [];
-    const english = all.filter((v) => /^en/i.test(v.lang));
-    return english.find((v) => /\b(guy|david|mark|christopher|eric|ryan|daniel|george|james)\b|male/i.test(v.name) && !/female/i.test(v.name))
-      || english[0] || null;
-  }
+  const announcer = createAnnouncer({
+    context: () => (live() ? ctx : null),
+    output: () => g.master,
+    gain: () => curveGain(volumes.voice),
+    duck: (seconds) => duckMusic(0.42, Math.min(2.4, seconds * 0.8)),
+  });
 
   function speak(text) {
-    const synth = typeof window !== 'undefined' && window.speechSynthesis;
-    if (!synth || !text || volumes.voice <= 0.01 || paused) return;
-    // All-caps words get spelled out letter by letter by some voices.
-    const line = String(text).toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
-    const u = new window.SpeechSynthesisUtterance(line);
-    const voice = announcerVoice(synth);
-    if (voice) u.voice = voice;
-    u.pitch = 0.45;
-    u.rate = 0.95;
-    u.volume = clamp(volumes.voice, 0, 1);
-    synth.cancel();
-    synth.speak(u);
-    duckMusic(0.4, Math.min(3, 0.5 + line.length * 0.065));
+    // While paused only the menus talk (a name, or the volume slider's test line).
+    if (paused && !announcer.isName(text)) return;
+    announcer.say(text);
   }
 
   // ------------------------------------------------------------ public api
@@ -701,14 +693,15 @@ export function createAudio(options = {}) {
     g.music.gain.setTargetAtTime(curveGain(volumes.music) * MUSIC_LEVEL, t, 0.03);
     g.sfx.gain.setTargetAtTime(curveGain(volumes.sfx) * SFX_LEVEL, t, 0.03);
     g.ui.gain.setTargetAtTime(curveGain(volumes.sfx) * SFX_LEVEL, t, 0.03);
+    announcer.volume();
   }
 
   function unlock() {
     if (!ensureContext()) return;
     if (!offline && ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden)) {
       const p = ctx.resume();
-      if (p && p.then) p.then(() => { checkWanted(); tick(); }).catch(noop);
-    }
+      if (p && p.then) p.then(() => { checkWanted(); tick(); announcer.prime(); }).catch(noop);
+    } else announcer.prime();
     startPump();
     if (!offline) loadSamples();
     setAmbience(ambientWanted);
@@ -719,7 +712,7 @@ export function createAudio(options = {}) {
     on = !!on;
     if (on === paused) return;
     paused = on;
-    if (on && typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    if (on) announcer.stop();
     if (!usable()) return;
     const t = ctx.currentTime;
     g.musicLP.frequency.setTargetAtTime(on ? 620 : 20000, t, 0.06);
@@ -776,6 +769,7 @@ export function createAudio(options = {}) {
     dispose: safe(() => {
       dead = true;
       if (timer) clearInterval(timer);
+      announcer.stop();
       stopAllLoops();
       setAmbience(null);
       bank.stop();
@@ -793,6 +787,7 @@ export function createAudio(options = {}) {
       get context() { return ctx; },
       get graph() { return g; },
       get track() { return current && current.name; },
+      announcer,
       /** Sounds audible right now. */
       get voices() { return ctx ? voices.filter((v) => v.start <= ctx.currentTime + 0.05 && v.end > ctx.currentTime).length : 0; },
       /** Sounds audible now or booked for later. */
