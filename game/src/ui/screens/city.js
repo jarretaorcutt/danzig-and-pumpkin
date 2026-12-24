@@ -1,5 +1,5 @@
 // City select with gig posters, plus difficulty. Story mode shows the stage ladder instead.
-import { h, clickable, button, esc } from '../dom.js';
+import { h, clickable, button, esc, pulse } from '../dom.js';
 import { cityPoster } from '../art.js';
 import { CITIES, cityById } from '../../world/cities.js';
 import { rosterById } from '../../monsters/roster.js';
@@ -75,6 +75,7 @@ export function cityScreen(ctx) {
         now.dataset.id = c.id;
         now.textContent = c.name;
         now.classList.toggle('is-long', c.name.length > 8);
+        pulse(now.parentElement, 'is-new');
         tag.textContent = c.tagline;
         blurb.textContent = c.blurb;
       }
@@ -123,10 +124,11 @@ export function cityScreen(ctx) {
       lastCity = null;
       el.classList.toggle('is-story', story());
       const posterHTML = (c, side) => `<button type="button" tabindex="-1" class="dp-poster dp-poster-${side}" data-city="${c.id}" style="--c:${c.color}">
-          <span class="dp-poster-art">${cityPoster(c.id)}</span>
-          <span class="dp-poster-name"><strong>${esc(c.name)}</strong><small>${esc(c.tagline)}</small></span></button>`;
+          <span class="dp-poster-deal" style="--i:${side}"><span class="dp-poster-glow"></span><span class="dp-poster-in"><span class="dp-poster-art">${cityPoster(c.id)}</span><span class="dp-poster-foil"><i></i></span>
+          <span class="dp-poster-name"><strong class="${c.name.length > 10 ? 'is-long' : ''}">${esc(c.name)}</strong><small>${esc(c.tagline)}</small></span></span></span></button>`;
       el.innerHTML = `
         <div class="dp-city-shade"></div>
+        <div class="dp-fxslot" data-mode="embers"></div>
         <header class="dp-head"><h1>${story() ? 'THE ROAD <em>AHEAD</em>' : 'CHOOSE YOUR <em>CITY</em>'}</h1><span class="dp-head-mode">${MODE_NAME[mode]}</span></header>
         ${story() ? ladder() : `${CITIES.map((c, i) => posterHTML(c, i)).join('')}
         <div class="dp-city-center"><div class="dp-city-now"></div><div class="dp-city-tag"></div><div class="dp-city-blurb"></div></div>`}

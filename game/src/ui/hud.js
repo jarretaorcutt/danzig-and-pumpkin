@@ -1,12 +1,16 @@
 // In-match HUD: health with damage trail, meters, round pips, timer, combos, rampage score.
 // update() is called every frame, so it only touches the DOM when something actually changed.
 import { h, setText, pulse, clamp, fmtScore, esc } from './dom.js';
-import { pawIcon } from './art.js';
-import { ROSTER, rosterById } from '../monsters/roster.js';
+import { pawIcon, burstPath } from './art.js';
+import { rosterById } from '../monsters/roster.js';
 
 const KEYS_P1 = [['J', 'CLAW'], ['K', 'SMASH'], ['L', 'GRAB'], ['SPACE', 'JUMP'], ['SHIFT', 'DASH'], ['H', 'BLOCK'], ['U', 'SPECIAL'], ['I', 'ULTIMATE']];
 const KEYS_P2 = [['N', 'CLAW'], ['M', 'SMASH'], [',', 'GRAB'], ['.', 'JUMP'], ['R-SHIFT', 'DASH'], ["'", 'BLOCK'], [';', 'SPECIAL'], ['/', 'ULTIMATE']];
 const HINT_TIME = 11;
+
+// The combo counter gets louder as the chain grows. [hits needed, tier, shout]
+const TIERS = [[20, 5, 'LEGENDARY!'], [13, 4, 'MONSTROUS!'], [8, 3, 'SAVAGE!'], [5, 2, 'CLAWSOME!'], [0, 1, '']];
+const comboStar = `<svg viewBox="0 0 200 200" class="dp-combo-star"><path d="${burstPath(100, 100, 98, 62, 13)}" fill="currentColor"/></svg>`;
 
 export function createHUD(ctx) {
   const el = h('div', 'dp-hud');
@@ -18,6 +22,7 @@ export function createHUD(ctx) {
   let rampage = false;
   let shownScore = 0;
   let lastScore = 0;
+  let scoreKick = 0;
 
   function side(hud, f, i) {
     if (hud.mode === 'story' && typeof f.team === 'number') return f.team === 0 ? 'left' : 'right';
@@ -31,17 +36,18 @@ export function createHUD(ctx) {
     node.style.setProperty('--c', f.color || def.color);
     const control = f.control || 'cpu';
     node.innerHTML = `
+      <div class="dp-f-aura"></div>
       <div class="dp-f-port"></div>
       <div class="dp-f-body">
         <div class="dp-f-head"><span class="dp-f-name">${esc(f.name || def.name)}</span><span class="dp-chip dp-chip-${control}">${control.toUpperCase()}</span><span class="dp-pips"></span></div>
-        <div class="dp-hp"><i class="dp-hp-trail"></i><i class="dp-hp-fill"></i><i class="dp-hp-ticks"></i></div>
+        <div class="dp-hp"><i class="dp-hp-trail"></i><i class="dp-hp-fill"></i><i class="dp-hp-low"></i><i class="dp-hp-ticks"></i><b class="dp-hp-shine"></b></div>
         <div class="dp-meters">
-          <div class="dp-meter dp-energy"><i></i><span>SPECIAL</span></div>
-          <div class="dp-meter dp-rage"><i></i><span>RAGE</span></div>
+          <div class="dp-meter dp-energy"><i></i><b></b><span>SPECIAL</span></div>
+          <div class="dp-meter dp-rage"><i></i><b></b><span>RAGE</span></div>
         </div>
       </div>
       <div class="dp-f-ko">K.O.</div>
-      <div class="dp-combo"><b></b><span>HITS</span></div>`;
+      <div class="dp-combo" data-tier="1">${comboStar}<b></b><span>HITS</span><em></em></div>`;
     node.querySelector('.dp-f-port').appendChild(ctx.portraits.image(f.id, 'bust'));
     return {
       slot: f.slot, node,
@@ -53,6 +59,8 @@ export function createHUD(ctx) {
       combo: node.querySelector('.dp-combo'),
       comboNum: node.querySelector('.dp-combo b'),
       comboWord: node.querySelector('.dp-combo span'),
+      comboRank: node.querySelector('.dp-combo em'),
+      tier: 1,
       hp: -1, trailAt: 1, hold: 0, en: -1, rg: -1, wins: '', hits: 0, linger: 0,
       flags: '',
     };
@@ -113,6 +121,8 @@ export function createHUD(ctx) {
         if (v.hp >= 0 && hp < v.hp) {
           v.hold = 0.5;
           if (v.hp - hp > 0.012) pulse(v.node, 'is-hit');
+        } else if (v.hp < 0 || hp - v.hp > 0.03) {
+          pulse(v.node, 'is-heal'); // round start or a bone: a shine runs along the bar
         }
         v.hp = hp;
         v.fill.style.transform = `scaleX(${hp})`;
@@ -132,6 +142,7 @@ export function createHUD(ctx) {
         v.rg = rg;
         v.rage.style.setProperty('--v', rg);
         v.rage.classList.toggle('is-ready', rg >= 0.999);
+        v.node.classList.toggle('is-ultimate', rg >= 0.999);
       }
       const flags = `${f.out ? 'o' : ''}${f.raging ? 'r' : ''}${hp < 0.25 && !f.out ? 'l' : ''}`;
       if (flags !== v.flags) {
@@ -143,7 +154,9 @@ export function createHUD(ctx) {
       const need = rampage ? 0 : hud.roundsToWin || 0;
       const wins = `${need > 1 ? need : 0}:${f.wins || 0}`;
       if (wins !== v.wins) {
+        const more = v.wins && (f.wins || 0) > Number(v.wins.split(':')[1]);
         v.wins = wins;
+        v.pips.classList.toggle('is-new', !!more);
         v.pips.innerHTML = need > 1 ? Array.from({ length: need }, (_, i) => `<i class="${i < (f.wins || 0) ? 'on' : ''}">${pawIcon()}</i>`).join('') : '';
       }
       const hits = f.combo || 0;
@@ -151,6 +164,14 @@ export function createHUD(ctx) {
         if (hits >= 2) {
           setText(v.comboNum, rampage ? `x${hits}` : String(hits));
           setText(v.comboWord, rampage ? 'COMBO' : 'HITS');
+          const [, tier, shout] = TIERS.find(([min]) => hits >= min);
+          if (tier !== v.tier) {
+            const up = tier > v.tier;
+            v.tier = tier;
+            v.combo.dataset.tier = tier;
+            setText(v.comboRank, shout);
+            if (up) pulse(v.combo, 'is-up');
+          }
           v.combo.classList.add('is-on');
           pulse(v.combo, 'is-bump');
           v.linger = 0;
@@ -181,13 +202,19 @@ export function createHUD(ctx) {
       const timer = top.firstElementChild;
       const t = hud.timer;
       const secs = t === null || t === undefined ? null : Math.max(0, Math.ceil(t));
+      if (secs !== null && secs <= 10 && secs !== timer.dpSecs) pulse(timer, 'is-tick');
+      timer.dpSecs = secs;
       setText(timer.firstElementChild, secs === null ? '\u221e' : String(secs));
       timer.classList.toggle('is-urgent', secs !== null && secs <= 10);
       let round = '';
       if (hud.mode === 'story' && hud.stage) round = hud.stage >= (hud.stageTotal || 5) ? 'FINALE' : `STAGE ${hud.stage}`;
       else if (hud.mode === 'ffa') round = 'FREE-FOR-ALL';
       else if (hud.round) round = `ROUND ${hud.round}`;
-      setText(top.children[1], round);
+      if (round !== top.dpRound) {
+        top.dpRound = round;
+        setText(top.children[1], round);
+        pulse(top.children[1], 'is-new');
+      }
       const pct = Math.round(clamp(hud.destruction || 0, 0, 100));
       setText(top.children[2], `${hud.cityName ? `${String(hud.cityName).toUpperCase()}  \u2022  ` : ''}${pct}% WRECKED`);
     }
@@ -209,10 +236,16 @@ export function createHUD(ctx) {
       }
     }
     if (rampage && top && shownScore !== lastScore) {
+      // A big jump gives the score a kick, at most about four times a second.
+      if (lastScore - shownScore > 400 && scoreKick <= 0) {
+        scoreKick = 0.26;
+        pulse(top.children[1], 'is-kick');
+      }
       shownScore = Math.min(lastScore, shownScore + Math.max(1, (lastScore - shownScore) * Math.min(1, dt * 9)));
       const node = top.children[1].lastElementChild;
       setText(node, fmtScore(shownScore));
     }
+    if (scoreKick > 0) scoreKick -= dt;
     if (dt > 0) hintClock += dt;
     if (hintEl && hintClock >= HINT_TIME) {
       hintEl.classList.add('is-gone');
@@ -224,6 +257,10 @@ export function createHUD(ctx) {
     el,
     update,
     tick,
+    /** Rattle the whole HUD (knock-outs, ultimates). */
+    quake() {
+      pulse(el, 'is-quake');
+    },
     /** A new match is starting: rebuild on the next update. */
     reset() {
       signature = '';
@@ -237,67 +274,6 @@ export function createHUD(ctx) {
       const v = views.find((x) => x.slot === slot);
       if (v) pulse(v.node, 'is-hit');
       return v ? (v.node.classList.contains('dp-f-right') ? 'right' : 'left') : slot === 1 ? 'right' : 'left';
-    },
-  };
-}
-
-/** Announcer banners, small popups and the damage vignette. */
-export function createBanners() {
-  const el = h('div', 'dp-banners');
-  const popups = h('div', 'dp-popups');
-  const flash = h('div', 'dp-flash');
-  el.append(flash, popups);
-  let banner = null;
-  let bannerTimer = 0;
-
-  function dropBanner() {
-    clearTimeout(bannerTimer);
-    banner?.remove();
-    banner = null;
-  }
-
-  function guessStyle(text) {
-    const t = text.toUpperCase();
-    if (/K\.?\s?O\b|DOWN|DEFEAT|LOSE/.test(t)) return 'ko';
-    if (/FIGHT|GO!|RAMPAGE|SMASH/.test(t)) return 'fight';
-    if (/ROUND|STAGE|FINAL|READY/.test(t)) return 'round';
-    if (/WIN|VICTORY|PERFECT|RECORD/.test(t)) return 'win';
-    return 'default';
-  }
-
-  return {
-    el,
-    announce(text, { sub = '', duration = 1.4, style } = {}) {
-      dropBanner();
-      const str = String(text ?? '');
-      const node = h('div', `dp-ann dp-ann-${style || guessStyle(str)}`);
-      node.style.setProperty('--dur', `${duration}s`);
-      // Intro cards and ultimate call-outs take the colour of the monster they are about.
-      const about = style === 'name' ? str : style === 'ultimate' ? sub : '';
-      const monster = about && ROSTER.find((def) => def.name === about);
-      if (monster) node.style.setProperty('--ac', monster.color);
-      const size = str.length > 18 ? 'is-huge-text' : str.length > 11 ? 'is-long' : '';
-      node.innerHTML = `<div class="dp-ann-slash"></div><div class="dp-ann-text ${size}" data-text="${esc(str)}">${esc(str)}</div>${sub ? `<div class="dp-ann-sub"><span>${esc(sub)}</span></div>` : ''}`;
-      el.appendChild(node);
-      banner = node;
-      bannerTimer = setTimeout(() => {
-        if (banner === node) dropBanner();
-      }, duration * 1000 + 60);
-    },
-    popup(text) {
-      const node = h('div', 'dp-popup', `<span>${esc(text)}</span>`);
-      popups.appendChild(node);
-      while (popups.children.length > 3) popups.firstElementChild.remove();
-      setTimeout(() => node.remove(), 1700);
-    },
-    flash(where) {
-      flash.className = `dp-flash dp-flash-${where}`;
-      pulse(flash, 'is-on');
-    },
-    clear() {
-      dropBanner();
-      popups.innerHTML = '';
-      flash.className = 'dp-flash';
     },
   };
 }

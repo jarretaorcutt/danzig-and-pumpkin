@@ -53,45 +53,77 @@ function word(text, x, y, size, length, grad, depth, id) {
   return out;
 }
 
-export function logoSVG(cls = '') {
-  const id = `dpl${uid++}`;
-  return `<svg class="dp-logo ${cls}" viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg" aria-label="Danzig &amp; Pumpkin: Biggest Little Monsters">
-  <defs>
+const logoDefs = (id) => `<defs>
     <linearGradient id="${id}d" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
       <stop offset=".12" stop-color="#f6eaff"/><stop offset=".5" stop-color="#b47cff"/><stop offset=".52" stop-color="#8d46f5"/><stop offset=".9" stop-color="#4a12a8"/></linearGradient>
     <linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1">
       <stop offset=".12" stop-color="#fff6c9"/><stop offset=".5" stop-color="#ffb02e"/><stop offset=".52" stop-color="#ff7a1a"/><stop offset=".9" stop-color="#d02d06"/></linearGradient>
     <pattern id="${id}dots" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
       <circle cx="5.5" cy="5.5" r="2.4" fill="#1a0428" opacity=".22"/></pattern>
-  </defs>
-  <g transform="rotate(-3.5 500 235)">
-    <path d="${burstPath(520, 215, 470, 355, 19, 0.11)}" fill="#0c0313" opacity=".55" transform="translate(520 215) scale(1.02 .49) translate(-520 -215)"/>
-    <g transform="translate(0 4)">
+  </defs>`;
+
+const DANZIG_AT = [92, 205, 196, 600];
+const PUMPKIN_AT = [236, 378, 196, 690];
+
+/** The logo in paint order. Each part can stand alone, so the title screen can throw them in one by one. */
+const LOGO_PARTS = {
+  burst: () => `<path d="${burstPath(520, 215, 470, 355, 19, 0.11)}" fill="#0c0313" opacity=".55" transform="translate(520 215) scale(1.02 .49) translate(-520 -215)"/>`,
+  danzig: (id) => `<g transform="translate(0 4)">
       <!-- cat ears on the D -->
       <g stroke-linejoin="round">
-        <path d="M90 84L92 -6Q134 14 156 62Z" fill="#9a55ff" stroke="#fbf1dc" stroke-width="22"/>
+        <path d="M102 84L92 -6Q134 14 156 62Z" fill="#9a55ff" stroke="#fbf1dc" stroke-width="22"/>
         <path d="M144 62Q170 18 214 0L204 74Z" fill="#9a55ff" stroke="#fbf1dc" stroke-width="22"/>
-        <path d="M90 84L92 -6Q134 14 156 62ZM144 62Q170 18 214 0L204 74Z" fill="#9a55ff" stroke="#0c0313" stroke-width="10"/>
+        <path d="M102 84L92 -6Q134 14 156 62ZM144 62Q170 18 214 0L204 74Z" fill="#9a55ff" stroke="#0c0313" stroke-width="10"/>
         <path d="M104 56L103 17L135 50ZM166 52L198 21L193 60Z" fill="#ffc4e4"/>
       </g>
-      ${word('DANZIG', 92, 205, 196, 600, `${id}d`, '#26084a', id)}
-      ${word('PUMPKIN', 236, 378, 196, 690, `${id}p`, '#5c1603', id)}
-    </g>
-    ${clawMarks(730, 22, 182, '#0c0313', 22)}
-    ${clawMarks(734, 26, 170, '#ff2d78', 17)}
-    <g transform="rotate(-9 148 305)">
+      ${word('DANZIG', ...DANZIG_AT, `${id}d`, '#26084a', id)}</g>`,
+  pumpkin: (id) => `<g transform="translate(0 4)">${word('PUMPKIN', ...PUMPKIN_AT, `${id}p`, '#5c1603', id)}</g>`,
+  claws: () => `${clawMarks(730, 22, 182, '#0c0313', 22)}
+    ${clawMarks(734, 26, 170, '#ff2d78', 17)}`,
+  amp: () => `<g transform="rotate(-9 148 305)">
       <path d="${burstPath(148, 305, 98, 72, 13)}" fill="#0c0313" transform="translate(7 9)"/>
       <path d="${burstPath(148, 305, 98, 72, 13)}" fill="#ffd60a" stroke="#0c0313" stroke-width="8" stroke-linejoin="round"/>
       <text x="150" y="350" text-anchor="middle" font-family="${DISPLAY}" font-size="126" fill="#0c0313">&amp;</text>
-    </g>
-    <g transform="rotate(1.5 560 432)">
+    </g>`,
+  ribbon: () => `<g transform="rotate(1.5 560 432)">
       <path d="M205 405L930 398L903 430L936 463L200 468L228 437Z" fill="#0c0313" transform="translate(7 8)"/>
       <path d="M205 405L930 398L903 430L936 463L200 468L228 437Z" fill="#fbf1dc" stroke="#0c0313" stroke-width="6" stroke-linejoin="round"/>
       <text x="568" y="452" text-anchor="middle" font-family="${DISPLAY}" font-size="47" textLength="610" lengthAdjust="spacingAndGlyphs" fill="#0c0313">BIGGEST LITTLE MONSTERS</text>
       ${pawPath(241, 438, 0.7, '#ff2d78')}
       ${pawPath(899, 434, 0.7, '#ff2d78')}
-    </g>
-  </g></svg>`;
+    </g>`,
+};
+
+const logoFrame = (cls, id, body) => `<svg class="${cls}" viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg">
+  ${logoDefs(id)}<g transform="rotate(-3.5 500 235)">${body}</g></svg>`;
+
+export function logoSVG(cls = '') {
+  const id = `dpl${uid++}`;
+  return logoFrame(`dp-logo ${cls}`, id, Object.values(LOGO_PARTS).map((part) => part(id)).join('\n'))
+    .replace('<svg ', '<svg aria-label="Danzig &amp; Pumpkin: Biggest Little Monsters" ');
+}
+
+/** The same logo as a stack of layers (`dp-lg-danzig`, `dp-lg-amp`, ...) that CSS moves separately, plus a glint. */
+export function logoLayers() {
+  const parts = Object.entries(LOGO_PARTS).map(([name, part]) => {
+    const id = `dpl${uid++}`;
+    return logoFrame(`dp-lg dp-lg-${name}`, id, part(id));
+  });
+  const id = `dpl${uid++}`;
+  const text = ([x, y, size, length], label) => `<text x="${x}" y="${y + 4}" font-size="${size}" textLength="${length}" lengthAdjust="spacingAndGlyphs" font-family="${DISPLAY}">${label}</text>`;
+  const glint = `<svg class="dp-lg dp-lg-glint" viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg">
+    <defs><clipPath id="${id}c">${text(DANZIG_AT, 'DANZIG')}${text(PUMPKIN_AT, 'PUMPKIN')}</clipPath></defs>
+    <g transform="rotate(-3.5 500 235)" clip-path="url(#${id}c)"><path class="dp-glint-bar" d="M-190 -40H-120L-250 480H-320ZM-90 -40H-68L-198 480H-220Z" fill="#fff" opacity=".85"/></g></svg>`;
+  return `<div class="dp-logo-stack" role="img" aria-label="Danzig &amp; Pumpkin: Biggest Little Monsters">${parts.join('')}${glint}</div>`;
+}
+
+/** Three big claw slashes for knock-outs; each stroke is its own path so they can rip in one after another. */
+export function clawSlash(color = '#ff1744') {
+  const cut = (x, y, l, w) => `M${x + l * 0.42} ${y}Q${x + l * 0.3} ${y + l * 0.5} ${x} ${y + l}Q${x + l * 0.3 + w} ${y + l * 0.52} ${x + l * 0.42} ${y}Z`;
+  const cuts = [[60, -40, 800, 96], [390, -90, 900, 124], [760, -40, 800, 96]];
+  return `<svg class="dp-claws" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">${cuts
+    .map(([x, y, l, w], i) => `<g style="--i:${i}"><path d="${cut(x, y, l, w)}" fill="#0d0714" stroke="#0d0714" stroke-width="26" stroke-linejoin="round"/><path d="${cut(x, y, l, w)}" fill="${color}"/></g>`)
+    .join('')}</svg>`;
 }
 
 // ---------------------------------------------------------------- city gig posters (viewBox 330 x 470)
