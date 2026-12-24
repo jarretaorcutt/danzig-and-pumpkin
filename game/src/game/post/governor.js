@@ -36,7 +36,7 @@ function gpuTimer(gl) {
 export function createGovernor(gl, onChange) {
   const gpu = gpuTimer(gl);
   let scales = [1], level = 0, last = 0, span = 0, frames = 0, slow = 0;
-  let slowRun = 0, goodTime = 0, patience = 6000, raisedAt = -1e9, hold = 0, startLevel = 0, startAvg = 0;
+  let slowRun = 0, goodTime = 0, patience = 6000, raisedAt = -1e9, hold = 0, startLevel = 0, startAvg = 0, longRun = 0;
 
   const clear = () => { span = frames = slow = 0; };
   function go(next, now) {
@@ -109,7 +109,10 @@ export function createGovernor(gl, onChange) {
     frame(now) {
       const dt = now - last;
       last = now;
-      if (dt <= 0.5 || dt > 250) return; // loading, hidden tab, several draws in one frame
+      if (dt <= 0.5 || dt > 1500) return; // several draws in one frame, hidden tab
+      // one long frame is loading; a row of them is a machine below 4 fps, which needs the help most
+      if (dt <= 250) longRun = 0;
+      else if (++longRun < 4) return;
       span += dt; frames++;
       if (dt > SLOW) slow++;
       if (span >= WINDOW && frames >= 8) judge(now);
