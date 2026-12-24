@@ -126,16 +126,24 @@ export function createCameraDirector(camera) {
     return (heads ? 1.5 + heads * 0.15 : 0) + (lows ? 0.35 + lows * 0.05 : 0);
   }
 
-  // Trees and lamps are not part of the city's collision, but their instance matrices say where they stand.
-  const clutter = []; // { array, count, half, room }
+  // Trees, lamps and rooftop signs are not part of the city's collision, but their matrices say where they stand.
+  const clutter = []; // { array, count, half, room, sign }
   let clutterCity = null;
   function findClutter(city) {
     clutterCity = city;
     clutter.length = 0;
     for (const kind in CLUTTER) {
       const mesh = city.group?.getObjectByName?.(`world-prop-${kind}`);
-      if (mesh?.isInstancedMesh) clutter.push({ array: mesh.instanceMatrix.array, count: mesh.count, half: CLUTTER[kind][0], room: CLUTTER[kind][1] });
+      if (mesh?.isInstancedMesh) clutter.push({ array: mesh.instanceMatrix.array, count: mesh.count, half: CLUTTER[kind][0], room: CLUTTER[kind][1], sign: null });
     }
+    // Billboards standing on low roofs: thin panels that rise above whatever they stand on.
+    city.group?.updateMatrixWorld?.();
+    city.group?.traverse?.((o) => {
+      const box = o.isMesh && !o.isInstancedMesh && o.geometry.type === 'BoxGeometry' && o.geometry.parameters;
+      if (!box || box.width < 8 || box.height < 4 || box.depth > 2) return;
+      const at = o.matrixWorld.elements, roof = city.supportHeight(at[12], at[14], 1.5, SKY);
+      if (roof < 40 && roof > city.groundHeight(at[12], at[14]) + 3 && at[13] + box.height / 2 > roof + 3) clutter.push({ array: at, count: 1, half: box.height / 2, room: box.width / 2, sign: o });
+    });
   }
 
   /** How badly trees and lamps get in the way of a lens at x,y,z that looks toward tx,tz. */
@@ -144,12 +152,13 @@ export function createCameraDirector(camera) {
     let cost = 0;
     for (let k = 0; k < clutter.length; k++) {
       const c = clutter[k], a = c.array;
+      if (c.sign && (!c.sign.parent || !c.sign.visible)) continue;
       for (let i = 0; i < c.count; i++) {
         const o = i * 16, dx = a[o + 12] - x, dz = a[o + 14] - z;
-        if (dx > 40 || dx < -40 || dz > 40 || dz < -40 || a[o + 13] + c.half < y - 1 || (a[o] === 0 && a[o + 5] === 0 && a[o + 10] === 0)) continue;
+        if (dx > 40 || dx < -40 || dz > 40 || dz < -40 || a[o + 13] + c.half < y - 1 || a[o + 13] - c.half > y + 5 || (a[o] === 0 && a[o + 5] === 0 && a[o + 10] === 0)) continue;
         const along = dx * nx + dz * nz, across = Math.abs(dx * nz - dz * nx);
         if (dx * dx + dz * dz < (c.room + 3) * (c.room + 3)) cost += 1.5;
-        else if (along > 0 && along < Math.min(40, len - 8) && across < c.room * 0.7 + along * 0.1) cost += c.room * 0.14 * (1 - along / 55);
+        else if (along > 0 && along < Math.min(40, len - 8) && across < c.room * 0.7 + along * 0.1) cost += c.sign ? 1.6 : c.room * 0.14 * (1 - along / 55);
       }
     }
     return Math.min(cost, 3);
@@ -160,9 +169,10 @@ export function createCameraDirector(camera) {
     let up = 0;
     for (let k = 0; k < clutter.length; k++) {
       const c = clutter[k], a = c.array;
+      if (c.sign && (!c.sign.parent || !c.sign.visible)) continue;
       for (let i = 0; i < c.count; i++) {
         const o = i * 16, dx = a[o + 12] - x, dz = a[o + 14] - z, d2 = dx * dx + dz * dz, reach = c.room + 9;
-        if (d2 > reach * reach || (a[o] === 0 && a[o + 5] === 0 && a[o + 10] === 0)) continue;
+        if (d2 > reach * reach || a[o + 13] - c.half > y + 5 || (a[o] === 0 && a[o + 5] === 0 && a[o + 10] === 0)) continue;
         const over = a[o + 13] + c.half + 2 - y;
         if (over > 0) up = Math.max(up, over * smooth(clamp((reach - Math.sqrt(d2)) / 8, 0, 1)));
       }
@@ -555,6 +565,13 @@ export function createCameraDirector(camera) {
     WANT.y += Math.max(o.lift, needLift);
   }
 
+  /** A blend that would swing the view round like a whip is a cut instead: that is what makes people queasy. */
+  function whips() {
+    REL.subVectors(fromLook, fromPos);
+    FWD.subVectors(LOOK, WANT);
+    return REL.angleTo(FWD) > Math.min(1.25, 2.6 * blendTime);
+  }
+
   /** A straight move that would pass through a building becomes a cut. */
   function pathBlocked(city) {
     for (let i = 1; i < 8; i++) {
@@ -682,7 +699,7 @@ export function createCameraDirector(camera) {
       if (shot) keepOut(m, realDt);
 
       if (s.blend > 0) {
-        if (blendCheck && pathBlocked(m.city)) s.blend = 0;
+        if (blendCheck && (whips() || pathBlocked(m.city))) s.blend = 0;
         s.blend = Math.max(0, s.blend - realDt / blendTime);
       }
       blendCheck = false;
