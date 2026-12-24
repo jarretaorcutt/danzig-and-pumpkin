@@ -44,7 +44,7 @@ export function createGovernor(gl, onChange) {
     clear();
     slowRun = goodTime = 0;
     if (next === level) return;
-    if (next < level) raisedAt = now;
+    raisedAt = next < level ? now : -1e9; // stepping down again means the last step up did not hold
     // the GPU average restarts from a guess for the new size
     if (gpu.ms) gpu.ms *= (scaleAt(next) / scaleAt(level)) ** 2;
     level = next;
