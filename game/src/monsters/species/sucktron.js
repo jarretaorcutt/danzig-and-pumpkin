@@ -74,7 +74,7 @@ function build(ctx) {
     const pos = [Math.cos(a) * r, y, -0.1 + Math.sin(a) * r];
     const s = 0.14 + rand() * 0.34 * (y < 14 ? 1.6 : 0.8);
     const g = i % 3 === 0 ? new THREE.TetrahedronGeometry(s * 1.3) : i % 3 === 1 ? new THREE.BoxGeometry(s * 1.7, s * 0.7, s) : new THREE.IcosahedronGeometry(s, 0);
-    m.addGeometry(g.toNonIndexed(), { matrix: xf(pos, [rand() * 360, rand() * 360, rand() * 360]), bone: 'debris', color: junk[i % junk.length], surf: [0.8, 0, 0.035] });
+    m.addGeometry(g.index ? g.toNonIndexed() : g, { matrix: xf(pos, [rand() * 360, rand() * 360, rand() * 360]), bone: 'debris', color: junk[i % junk.length], surf: [0.8, 0, 0.035] });
   }
   // tumbleweeds of pet fur, a sock and a squeaky bone
   for (let i = 0; i < 9; i++) {

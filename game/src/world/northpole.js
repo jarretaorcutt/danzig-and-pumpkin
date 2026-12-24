@@ -288,79 +288,7 @@ function gingerbread(C, name, x, z, o = {}) {
   return { s, g };
 }
 
-// ---------------------------------------------------------------------------- sky and weather
-
-function weather(C) {
-  // snow falling in a box that travels with the camera
-  const n = C.low ? 700 : 2600;
-  const pos = new Float32Array(n * 3), seed = new Float32Array(n);
-  for (let i = 0; i < n; i++) { pos[i * 3] = C.rand() * 260; pos[i * 3 + 1] = C.rand() * 150; pos[i * 3 + 2] = C.rand() * 260; seed[i] = C.rand(); }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uTime: C.U.uTime },
-    vertexShader: /* glsl */`
-      uniform float uTime; attribute float aSeed; varying float vA;
-      void main() {
-        vec3 box = vec3(260.0, 150.0, 260.0);
-        vec3 p = position;
-        p.y -= uTime * (9.0 + 7.0 * aSeed);
-        p.x += uTime * 4.0 + sin(uTime * (0.6 + aSeed) + aSeed * 40.0) * 3.0;
-        p.z += cos(uTime * (0.5 + aSeed) + aSeed * 23.0) * 3.0;
-        vec3 c = cameraPosition - viewMatrix[0].xyz * 0.0 + vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]) * 95.0;
-        p = mod(p - c + box * 0.5, box) - box * 0.5;
-        vA = smoothstep(130.0, 80.0, max(abs(p.x), abs(p.z)));
-        vec4 mv = viewMatrix * vec4(p + c, 1.0);
-        vA *= smoothstep(8.0, 30.0, -mv.z);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((260.0 + 260.0 * aSeed) / -mv.z, 1.5, 9.0);
-      }`,
-    fragmentShader: /* glsl */`
-      varying float vA;
-      void main() {
-        float d = length(gl_PointCoord - 0.5);
-        gl_FragColor = vec4(vec3(0.86, 0.92, 1.0), smoothstep(0.5, 0.12, d) * 0.8 * vA);
-      }`,
-  });
-  const snow = new THREE.Points(geo, mat);
-  snow.frustumCulled = false;
-  snow.renderOrder = 5;
-  C.group.add(snow);
-
-  // northern lights: hanging curtains of light
-  const ag = new THREE.CylinderGeometry(1100, 960, 560, 160, 1, true);
-  ag.translate(0, 470, 0);
-  const am = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: { uTime: C.U.uTime },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */`
-      uniform float uTime; varying vec2 vUv;
-      float h(float n) { return fract(sin(n * 91.7) * 43758.5); }
-      float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h(i), h(i + 1.0), f); }
-      float curtain(float a, float y, float s, float t) {
-        float x = a * 6.28318 * 3.0;
-        float foot = 0.16 + 0.13 * sin(x * 0.67 + s) + 0.07 * sin(x * 1.7 + t * 0.2 + s * 3.0);
-        float up = max(0.0, y - foot);
-        float rays = 0.45 + 0.55 * n1(a * 420.0 + t * 0.8 + s * 17.0) * n1(a * 130.0 - t * 0.3 + s);
-        float body = smoothstep(0.0, 0.05, up) * exp(-up * 4.2);
-        return body * rays * smoothstep(0.32, 0.8, n1(a * 15.0 + t * 0.05 + s * 5.0) + 0.12);
-      }
-      void main() {
-        // meet cleanly where the cylinder closes, behind the usual view
-        float seam = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
-        float a = curtain(vUv.x, vUv.y, 1.0, uTime), b = curtain(vUv.x, vUv.y - 0.12, 4.2, uTime * 0.8);
-        vec3 col = mix(vec3(0.1, 1.0, 0.5), vec3(0.55, 0.2, 1.0), smoothstep(0.2, 0.75, vUv.y)) * a * 1.15
-                 + mix(vec3(0.05, 0.75, 0.85), vec3(1.0, 0.25, 0.65), smoothstep(0.3, 0.85, vUv.y)) * b * 0.8;
-        gl_FragColor = vec4(col * seam * smoothstep(1.0, 0.75, vUv.y), 1.0);
-      }`,
-  });
-  const aurora = new THREE.Mesh(ag, am);
-  aurora.rotation.y = Math.PI;
-  aurora.renderOrder = -50;
-  C.group.add(aurora);
-  C.disposables.push(geo, mat, ag, am);
-}
+// ---------------------------------------------------------------------------- sleigh
 
 function sleighTeam(C) {
   const g = new Geo(true);
@@ -554,15 +482,16 @@ export function buildNorthPole(C) {
   const peaks = mountainRing({
     radius: 660, depth: 220, seed: 25,
     heightAt: (a) => 120 + 70 * Math.max(0, -Math.cos(a)) + 34 * Math.sin(a * 4 + 1) * Math.sin(a * 3),
-    rock: 0x24386a, rockHi: 0x5a78b4, snow: 0xb4c8f0, snowLine: 70, haze: 0x2c5a80, hazeAmount: 0.8,
+    rock: 0x24386a, rockHi: 0x5a78b4, snow: 0xa8c4f4, snowLine: 34, haze: 0x22507c, hazeAmount: 0.8,
+    light: new THREE.Vector3(-0.8, 0.45, 0.3), lightColor: 0xa8c4ff, ambient: 0.26, hazeHeight: 60,
   });
   const drifts = mountainRing({
-    radius: 520, depth: 110, seed: 12, rows: 5, heightAt: (a) => 26 + 12 * Math.sin(a * 3) + 8 * Math.sin(a * 8 + 2),
-    rock: 0x7a92c0, rockHi: 0xa0b4dc, haze: 0x7088b4, hazeAmount: 0.5,
+    radius: 520, depth: 110, seed: 12, rows: 8, heightAt: (a) => 26 + 12 * Math.sin(a * 3) + 8 * Math.sin(a * 8 + 2),
+    rock: 0x6c88c0, rockHi: 0x8ca8dc, haze: 0x2c5a88, hazeAmount: 0.7,
+    light: new THREE.Vector3(-0.8, 0.45, 0.3), lightColor: 0xa8c4ff, ambient: 0.3, hazeHeight: 26,
   });
   C.group.add(cap, apron, peaks, drifts);
   for (const m of [cap, apron, peaks, drifts]) C.disposables.push(m.geometry, m.material);
-  weather(C);
   sleighTeam(C);
 
   return {
@@ -581,16 +510,23 @@ export function buildNorthPole(C) {
     theme: {
       night: true,
       uNight: 1,
-      skyTop: 0x020716, skyMid: 0x0c2248, skyHor: 0x2a5478, skyLow: 0x14284a,
+      snow: 1,
+      skyTop: 0x010614, skyMid: 0x071c44, skyHor: 0x22507c, skyLow: 0x14284a,
       moonDir: new THREE.Vector3(0.5, 0.42, -0.76),
       glintDir: new THREE.Vector3(0.5, 0.42, -0.76), glint: 0x9cc0ff,
-      fog: [0x274a70, 300, 1300],
-      hemi: [0x8fb0ff, 0x4a5a88, 0.95],
-      sun: { color: 0xc4d8ff, intensity: 1.6, dir: new THREE.Vector3(-0.42, 0.74, 0.52) },
-      rim: { color: 0x58ffc0, intensity: 0.6, dir: new THREE.Vector3(0.5, 0.4, -0.75) },
-      fill: { color: 0xffa860, intensity: 0.55, dir: new THREE.Vector3(-0.8, 0.24, 0.3) },
-      points: [[0, 34, -66, 0xffc060, 0.8, 120], [-52, 16, -8, 0xff7050, 0.5, 90], [52, 16, -8, 0x70d8ff, 0.5, 90]],
+      sky: { moonSize: 0.05, aurora: 1, glowA: 0x3a2a20, glowB: 0x06303c, clouds: { cover: 0.33, lit: 0x90b4e0, dark: 0x0c1c38, under: 0x14404c } },
+      fog: [0x20486c, 300, 1300],
+      mist: { dir: new THREE.Vector3(0.5, 0.3, -0.76), color: 0x4a90b0, amount: 0.7, density: 0.003, falloff: 0.028, start: 100, max: 0.78 },
+      hemi: [0x7ca4ff, 0x3a4c80, 0.62],
+      sun: { color: 0xbcd4ff, intensity: 1.7, dir: new THREE.Vector3(-0.6, 0.6, 0.42) },
+      rim: { color: 0x48ffb8, intensity: 0.95, dir: new THREE.Vector3(0.5, 0.4, -0.75) },
+      fill: { color: 0xff9c50, intensity: 0.6, dir: new THREE.Vector3(-0.8, 0.24, 0.3) },
+      points: [[0, 34, -66, 0xffc060, 1.0, 130], [-52, 16, -8, 0xff7050, 0.6, 90], [52, 16, -8, 0x70d8ff, 0.55, 90]],
       groundLight: 0.5,
+      look: {
+        sunColor: 0xa8ccff, rays: 0.3, envIntensity: 0.34,
+        grade: { lift: [-0.002, 0.002, 0.01], gamma: [0.98, 1.0, 1.04], gain: [0.98, 1.0, 1.06], saturation: 1.1, contrast: 1.08, vignette: 0.28 },
+      },
     },
   };
 }

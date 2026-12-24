@@ -10,10 +10,13 @@ import { Props } from './props.js';
 import { Chunks } from './debris.js';
 import { SignAtlas, Riders, registerTrimTypes } from './decor.js';
 import { GroundPainter, groundMaterial, terrainMesh, apronTextures, GROUND_EXTENT } from './ground.js';
-import { skyMesh } from './sky.js';
+import { skyMesh, installHeightFog, setHeightFog } from './sky.js';
+import { createWeather } from './weather.js';
 import { buildReno } from './reno.js';
 import { buildNorthPole } from './northpole.js';
 import { buildSanFrancisco } from './sanfrancisco.js';
+
+installHeightFog(); // before any material compiles
 
 const BUILDERS = { reno: buildReno, sanfrancisco: buildSanFrancisco, northpole: buildNorthPole };
 const SEEDS = { reno: 1868, sanfrancisco: 1906, northpole: 1225 };
@@ -64,6 +67,8 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
     uSkyHor: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColor: { value: new THREE.Color() },
+    uWet: { value: 0 },
+    uSnow: { value: 0 },
   };
   const material = facadeMaterial(U);
   const painter = new GroundPainter(high ? 3072 : 2048, 1024);
@@ -97,6 +102,8 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
 
   const layout = (BUILDERS[meta.id] ?? buildReno)(C);
   const theme = layout.theme;
+  U.uWet.value = theme.wet ?? 0;
+  U.uSnow.value = theme.snow ?? 0;
 
   sys.finalize();
   props.finalize();
@@ -104,7 +111,9 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
 
   // ---- ground
   const tex = painter.textures();
-  const groundMat = groundMaterial(tex, { lightIntensity: theme.groundLight ?? 1 });
+  const groundMat = groundMaterial(tex, {
+    lightIntensity: theme.groundLight ?? 1, U, quality, wet: U.uWet.value, snow: U.uSnow.value, night: !!theme.night,
+  });
   const ground = terrainMesh(layout.xs, layout.zs, layout.groundHeight, GROUND_EXTENT, groundMat);
   group.add(ground);
   disposables.push(ground.geometry, groundMat, tex.map, tex.light);
@@ -135,11 +144,21 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
   U.uSkyHor.value.set(theme.skyHor);
   U.uSunDir.value.copy(theme.glintDir).normalize();
   U.uSunColor.value.set(theme.glint);
-  const sky = skyMesh(U, { night: theme.night, moonDir: theme.moonDir, mid: theme.skyMid, low: theme.skyLow });
+  const sky = skyMesh(U, { night: theme.night, moonDir: theme.moonDir, mid: theme.skyMid, low: theme.skyLow, quality, ...theme.sky });
   group.add(sky);
   disposables.push(sky.geometry, sky.material);
   scene.background = new THREE.Color(theme.skyHor);
   scene.fog = new THREE.Fog(theme.fog[0], theme.fog[1], theme.fog[2]);
+  setHeightFog(theme.mist);
+  // what the post chain needs to know about this city (read every frame)
+  const look = {
+    sunDir: (theme.night ? theme.moonDir : theme.glintDir).clone().normalize(),
+    sunColor: new THREE.Color(theme.look.sunColor), rays: theme.look.rays,
+    envSky: sky, envIntensity: theme.look.envIntensity, grade: theme.look.grade,
+  };
+  scene.userData.look = look;
+  const weather = createWeather({ id: meta.id, U, quality, theme });
+  group.add(weather.group);
 
   const hemi = new THREE.HemisphereLight(theme.hemi[0], theme.hemi[1], theme.hemi[2]);
   group.add(hemi);
@@ -147,12 +166,18 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
   const sun = new THREE.DirectionalLight(theme.sun.color, theme.sun.intensity);
   sun.position.copy(sunDir).multiplyScalar(320);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024);
+  const mapSize = high ? 4096 : 2048;
+  sun.shadow.mapSize.set(mapSize, mapSize);
   const sc = sun.shadow.camera;
-  const span = high ? 160 : 130;
-  sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 20; sc.far = 720;
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.9;
+  const span = 125; // half-width of the shadowed area, which follows the fighters
+  sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 20; sc.far = 760;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = high ? 0.35 : 0.6;
+  sun.shadow.radius = high ? 1.6 : 1;
+  // light-space axes, to move the map in whole texels so shadow edges never crawl
+  const texel = (span * 2) / mapSize;
+  const sunX = new THREE.Vector3(0, 1, 0).cross(sunDir).normalize(), sunY = new THREE.Vector3().crossVectors(sunDir, sunX);
+  const shadowAt = new THREE.Vector3(0, -1, 0), aim = new THREE.Vector3();
   group.add(sun, sun.target);
   for (const l of [theme.rim, theme.fill]) {
     const d = new THREE.DirectionalLight(l.color, l.intensity);
@@ -201,17 +226,24 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
     }
   }
 
-  function updateShadow(focus) {
-    let x = 0, z = 0, n = 0;
-    if (focus) for (const f of focus) if (f) { x += f.x; z += f.z; n++; }
-    if (n) { x /= n; z /= n; }
-    x = Math.round(x / 8) * 8;
-    z = Math.round(z / 8) * 8;
-    if (sun.target.position.x !== x || sun.target.position.z !== z) {
-      sun.target.position.set(x, 0, z);
-      sun.position.copy(sunDir).multiplyScalar(320).add(sun.target.position);
-      sun.target.updateMatrixWorld();
+  function updateShadow(focus, camera) {
+    let n = 0;
+    aim.set(0, 0, 0);
+    if (focus) for (const f of focus) if (f) { aim.x += f.x; aim.z += f.z; n++; }
+    if (n) aim.multiplyScalar(1 / n);
+    // lean the map toward what the camera sees behind the fight
+    if (camera) {
+      const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1;
+      aim.x -= (e[8] / l) * 45;
+      aim.z -= (e[10] / l) * 45;
     }
+    const u = Math.round(aim.dot(sunX) / texel) * texel, v = Math.round(aim.dot(sunY) / texel) * texel, w = aim.dot(sunDir);
+    aim.copy(sunX).multiplyScalar(u).addScaledVector(sunY, v).addScaledVector(sunDir, w);
+    if (aim.distanceToSquared(shadowAt) < 1e-6) return;
+    shadowAt.copy(aim);
+    sun.target.position.copy(aim);
+    sun.position.copy(sunDir).multiplyScalar(360).add(aim);
+    sun.target.updateMatrixWorld();
   }
 
   function splashes(focus) {
@@ -298,7 +330,8 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
       for (const fn of C.anims) fn(dt, time, camera, focus);
       // the neon dies with the buildings, so lift the moonlight as Reno comes apart
       if (theme.night) hemi.intensity = theme.hemi[2] * (1 + 0.8 * Math.min(1, sys.percent() / 45));
-      updateShadow(focus);
+      updateShadow(focus, camera);
+      weather.update(dt, time, camera);
       splashes(focus);
       lightTimer -= dt;
       if (C.lightsDirty && lightTimer <= 0) {
@@ -319,6 +352,11 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
     },
 
     dispose() {
+      weather.dispose();
+      if (scene.userData.look === look) {
+        delete scene.userData.look;
+        setHeightFog(null);
+      }
       props.dispose();
       riders.dispose();
       atlas.dispose();

@@ -856,7 +856,8 @@ export function buildSanFrancisco(C) {
 
   // --- the bay
   const water = waterMesh(-920, -920, 920, SHORE + 0.3, -1.4, waterMaterial(C.U, {
-    deep: 0x14304a, opacity: 0.97,
+    deep: 0x14304a, shallow: 0x2f6a72, opacity: 0.97, quality: C.quality, flow: [0.7, 0.9], chop: 0.6,
+    shores: [[SHORE, 1]], boxes: [...PIERS.map(([x0, x1, far]) => [x0, far, x1, SHORE]), [-270, -512, -254, -498], [230, -512, 246, -498]],
     lights: [[-20, 20, -205, 0x804818], [30, 20, -205, 0x804818], [0, 66, -205, 0x90601c], [196, 39, -364, 0xa08040], [-262, 40, -505, 0x702010], [238, 40, -505, 0x702010], [130, 14, -220, 0x205870], [-128, 20, -192, 0x703018]],
   }));
   C.group.add(water);
@@ -864,13 +865,14 @@ export function buildSanFrancisco(C) {
 
   // --- the hills across the bay and behind town
   const ridges = mountainRing({
-    radius: 690, depth: 200, seed: 31, base: -12, lightX: -0.8,
+    radius: 690, depth: 200, seed: 31, base: -12,
     heightAt: (a) => {
       const north = Math.max(0, -Math.cos(a));
       const west = Math.max(0, -Math.sin(a));
       return 44 + 66 * north * north + 30 * west + 14 * Math.sin(a * 6) * Math.sin(a * 3 + 2);
     },
-    rock: 0x3b2540, rockHi: 0x6c3a50, haze: 0xd4806a, hazeAmount: 0.8,
+    rock: 0x33304a, rockHi: 0x5a4a5c, haze: 0xe89468, hazeAmount: 0.85,
+    light: new THREE.Vector3(-0.85, 0.35, -0.1), lightColor: 0xffa060, ambient: 0.5, hazeHeight: 48,
   });
   C.group.add(ridges);
   C.disposables.push(ridges.geometry, ridges.material);
@@ -905,15 +907,21 @@ export function buildSanFrancisco(C) {
     theme: {
       night: false,
       uNight: 0.52,
-      skyTop: 0x26316e, skyMid: 0xc55f7c, skyHor: 0xffa466, skyLow: 0x70404e,
+      skyTop: 0x1c3a86, skyMid: 0xa8688c, skyHor: 0xffa862, skyLow: 0x70505c,
       glintDir: new THREE.Vector3(-0.52, 0.125, -0.845), glint: 0xffa452,
-      fog: [0xd58c7c, 340, 1500],
-      hemi: [0xffc8ae, 0x5c466c, 1.15],
-      sun: { color: 0xffa45e, intensity: 2.7, dir: new THREE.Vector3(-0.8, 0.45, 0.3) },
-      rim: { color: 0xff6e58, intensity: 1.0, dir: new THREE.Vector3(0.4, 0.28, -0.85) },
-      fill: { color: 0x8c9cff, intensity: 0.75, dir: new THREE.Vector3(0.72, 0.35, 0.6) },
+      sky: { clouds: { cover: 0.5, lit: 0xff9048, dark: 0x4c3c68, under: 0x8c3c48 } },
+      fog: [0x9484a4, 340, 1500],
+      mist: { dir: new THREE.Vector3(-0.52, 0.125, -0.845), color: 0xffb060, amount: 0.9, density: 0.0023, falloff: 0.024, start: 130, max: 0.7 },
+      hemi: [0xd0bcd8, 0x74504c, 0.72],
+      sun: { color: 0xffb468, intensity: 3.8, dir: new THREE.Vector3(-0.78, 0.42, 0.4) },
+      rim: { color: 0xff7a48, intensity: 1.5, dir: new THREE.Vector3(-0.3, 0.13, -0.9) },
+      fill: { color: 0x98a4f0, intensity: 0.5, dir: new THREE.Vector3(0.75, 0.35, 0.55) },
       points: [],
       groundLight: 0.5,
+      look: {
+        sunColor: 0xffb070, rays: 0.75, envIntensity: 0.32,
+        grade: { lift: [0.004, 0.0, 0.01], gamma: [1.02, 1.0, 0.98], gain: [1.06, 1.0, 0.94], saturation: 1.08, contrast: 1.06, vignette: 0.26 },
+      },
     },
   };
 }

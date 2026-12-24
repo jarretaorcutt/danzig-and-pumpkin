@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createClips } from './anim/clips.js';
 import { makePose, lerpPose, P } from './anim/pose.js';
 import { Rig } from './anim/rig.js';
-import { createBodyMaterial, createEyeMaterial } from './lib/materials.js';
+import { createBodyMaterial, createEyeMaterial, createFurMaterial } from './lib/materials.js';
 import { RELEASE_T } from '../core/constants.js';
 
 const TAU = Math.PI * 2;
@@ -25,7 +25,7 @@ function libFor(species) {
 let instanceCounter = 0;
 
 export class Monster {
-  constructor(species, geo, def, variant = 0) {
+  constructor(species, geo, def, variant = 0, quality = 'high') {
     this.species = species;
     this.id = species.id;
     this.def = def;
@@ -55,7 +55,7 @@ export class Monster {
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(list);
 
-    const mo = { ...species.material };
+    const mo = { ...species.material, coated: quality !== 'low' };
     if (variant > 0) {
       const c = new THREE.Color(mo.rim);
       const hsl = {};
@@ -80,6 +80,22 @@ export class Monster {
       return mesh;
     };
     addMesh(geo.body, this.bodyMat);
+    if (geo.fur) {
+      const shells = geo.fur.userData.shells;
+      this.furMat = createFurMaterial(this.bodyMat, species.fur, shells, true);
+      this.materials.push(this.furMat);
+      const fur = addMesh(geo.fur, this.furMat, false);
+      const u = this.furMat.userData.uniforms;
+      // fewer layers when the monster is small on screen; the geometry is shared, so set it at each draw
+      fur.onBeforeRender = (renderer, scene, camera, geometry) => {
+        const e = this.root.matrixWorld.elements;
+        const d = Math.hypot(camera.position.x - e[12], camera.position.y - e[13], camera.position.z - e[14]) * Math.tan((camera.fov ?? 50) * 0.00873);
+        const n = Math.max(Math.ceil(shells * 0.45), Math.min(shells, Math.round(shells * this.height * 1.9 / Math.max(1, d))));
+        geometry.instanceCount = n;
+        u.uShells.value = n;
+        u.uFurStep.value = 1 / n;
+      };
+    }
     if (geo.eyes) {
       const eo = { ...species.eyes };
       if (variant > 0 && eo.variantInner !== undefined) { eo.irisInner = eo.variantInner; eo.irisOuter = eo.variantOuter; }
@@ -125,6 +141,7 @@ export class Monster {
     this.flashDur = 0.001;
     this.rage = false;
     this.rageAmt = 0;
+    this.sway = { last: new THREE.Vector3(), pos: new THREE.Vector3(), vel: new THREE.Vector3(), fresh: true };
 
     this.update(1 / 60, {});
     this.lastYaw = this.root.rotation.y;
@@ -226,6 +243,8 @@ export class Monster {
       }
     }
 
+    if (this.furMat) this._swayFur(dt, ctx.time);
+
     // materials: flash, rage and glow
     this.flashLeft = Math.max(0, this.flashLeft - dt);
     const flash = this.flashLeft > 0 ? Math.min(1, (this.flashLeft / this.flashDur) * 1.4) : 0;
@@ -247,7 +266,25 @@ export class Monster {
       const base = this.species.eyes.glow ?? 0.5;
       e.uGlow.value = base * (1 + glow * 2.6) + pulse * 1.5;
       e.uFlash.value = flash;
+      if (this.bones.lidUL) e.uLid.value = -this.bones.lidUL.rotation.x;
     }
+  }
+
+  /** Fur lags behind the body on a soft spring, in the body's own axes. */
+  _swayFur(dt, time) {
+    const s = this.sway, u = this.furMat.userData.uniforms;
+    u.uFurTime.value = time;
+    if (s.fresh || dt <= 0) { s.last.copy(this.root.position); s.fresh = false; return; }
+    _v.subVectors(this.root.position, s.last).divideScalar(dt).multiplyScalar(-0.011);
+    s.last.copy(this.root.position);
+    if (_v.lengthSq() > 0.64) _v.setLength(0.8);
+    _q.copy(this.root.quaternion).invert();
+    _v.applyQuaternion(_q);
+    _v.x -= this.ctx.yawRate * 0.03;
+    s.vel.addScaledVector(_w.subVectors(_v, s.pos), dt * 90).multiplyScalar(Math.max(0, 1 - dt * 9));
+    s.pos.addScaledVector(s.vel, dt);
+    if (s.pos.lengthSq() > 1) s.pos.setLength(1);
+    u.uSway.value.copy(s.pos);
   }
 
   getSocket(name, out = new THREE.Vector3()) {

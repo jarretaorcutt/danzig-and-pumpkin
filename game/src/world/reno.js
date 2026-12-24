@@ -675,7 +675,7 @@ export function buildReno(C) {
 
   // --- the Truckee
   const water = waterMesh(-330, RIVER0 + 0.6, 330, RIVER1 - 0.6, -1.25, waterMaterial(C.U, {
-    deep: 0x0b2236,
+    deep: 0x0b2236, shallow: 0x1c4a52, quality: C.quality, flow: [2.6, 0.15], chop: 1.25, shores: [[RIVER0 + 0.75, -1], [RIVER1 - 0.75, 1]],
     lights: [[-86, 40, -12, 0xd060ff], [-24, 12, 58, 0xffc878], [24, 12, 102, 0x2fe6ff], [64, 34, 166, 0x9a3a70], [-66, 14, 164, 0x7dff6a], [86, 40, -12, 0xffb52a], [-160, 12, 100, 0xffd8a0], [160, 12, 60, 0xff3fb4]],
   }));
   C.group.add(water);
@@ -689,12 +689,14 @@ export function buildReno(C) {
       const west = Math.max(0, -Math.sin(a)), north = Math.max(0, -Math.cos(a));
       return 82 + 130 * Math.max(west, north * 0.95) + 24 * Math.sin(a * 5) * Math.sin(a * 2 + 1);
     },
-    rock: 0x14122a, rockHi: 0x2b2850, snow: 0x7480b8, snowLine: 126, haze: 0x3d2056, hazeAmount: 0.85,
+    rock: 0x14122a, rockHi: 0x2b2850, snow: 0x8694cc, snowLine: 112, haze: 0x43225f, hazeAmount: 0.9,
+    light: new THREE.Vector3(-0.75, 0.5, 0.35), lightColor: 0x98aaf0, ambient: 0.3, hazeHeight: 125,
   });
   const foot = mountainRing({
-    radius: 540, depth: 100, seed: 23, rows: 5,
+    radius: 540, depth: 100, seed: 23, rows: 8,
     heightAt: (a) => 30 + 18 * Math.sin(a * 3) + 10 * Math.sin(a * 7 + 2),
-    rock: 0x100d22, rockHi: 0x1a1634, haze: 0x3a1d4e, hazeAmount: 0.7,
+    rock: 0x14102a, rockHi: 0x221c42, haze: 0x3c1f58, hazeAmount: 0.8,
+    light: new THREE.Vector3(-0.75, 0.5, 0.35), lightColor: 0x98aaf0, ambient: 0.5, hazeHeight: 26,
   });
   C.group.add(sierra, foot);
   C.disposables.push(sierra.geometry, sierra.material, foot.geometry, foot.material);
@@ -715,16 +717,23 @@ export function buildReno(C) {
     theme: {
       night: true,
       uNight: 1,
-      skyTop: 0x03040f, skyMid: 0x1d1442, skyHor: 0x4c2462, skyLow: 0x160d26,
+      wet: 0.85,
+      skyTop: 0x02030f, skyMid: 0x130f3c, skyHor: 0x43225f, skyLow: 0x140c26,
       moonDir: new THREE.Vector3(0.34, 0.36, -0.87),
-      glintDir: new THREE.Vector3(0.34, 0.36, -0.87), glint: 0x6c7cc0,
-      fog: [0x2a1844, 330, 1500],
-      hemi: [0x8a86ee, 0x41203c, 1.05],
-      sun: { color: 0xaabaff, intensity: 1.75, dir: new THREE.Vector3(-0.42, 0.74, 0.52) },
-      rim: { color: 0xff58b8, intensity: 1.35, dir: new THREE.Vector3(0.62, 0.34, -0.7) },
-      fill: { color: 0x3cc8ff, intensity: 0.6, dir: new THREE.Vector3(-0.86, 0.24, -0.2) },
-      points: [[0, 30, -38, 0xff6ac0, 0.7, 120], [-56, 16, -6, 0xc060ff, 0.6, 100], [56, 16, -6, 0xffa830, 0.55, 100]],
+      glintDir: new THREE.Vector3(0.34, 0.36, -0.87), glint: 0x7c8cd8,
+      sky: { moonSize: 0.052, glowA: 0x9c2c86, glowB: 0x0c3a58, clouds: { cover: 0.52, lit: 0x8c9cd8, dark: 0x100e2a, under: 0x4c1c58 } },
+      fog: [0x2c1a4c, 330, 1500],
+      mist: { dir: new THREE.Vector3(0.1, 0.05, -1), color: 0x7a2c78, amount: 0.6, density: 0.0036, falloff: 0.026, start: 100, max: 0.8 },
+      hemi: [0x7f86f0, 0x3c1c40, 0.78],
+      sun: { color: 0xa8bcff, intensity: 2.0, dir: new THREE.Vector3(-0.5, 0.7, 0.46) },
+      rim: { color: 0xff48b4, intensity: 1.75, dir: new THREE.Vector3(0.66, 0.34, -0.66) },
+      fill: { color: 0x28c8ff, intensity: 0.75, dir: new THREE.Vector3(-0.86, 0.22, -0.26) },
+      points: [[0, 30, -38, 0xff6ac0, 0.9, 130], [-56, 16, -6, 0xc060ff, 0.75, 100], [56, 16, -6, 0xffa830, 0.7, 100]],
       groundLight: 0.72,
+      look: {
+        sunColor: 0x8c9cff, rays: 0.3, envIntensity: 0.5,
+        grade: { lift: [0.004, -0.002, 0.012], gamma: [1.0, 0.98, 1.05], gain: [1.03, 0.98, 1.07], saturation: 1.12, contrast: 1.07, vignette: 0.32 },
+      },
     },
   };
 }

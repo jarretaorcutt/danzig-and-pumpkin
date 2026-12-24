@@ -89,7 +89,7 @@ function buildEar(ctx, e, side, suf, paint, fuzz) {
   const a = front(0.5, 0.5, new THREE.Vector3()), b = front(0.7, 0.5, new THREE.Vector3()), c = front(0.5, 0.65, new THREE.Vector3());
   const flip = b.sub(a).cross(c.sub(a)).dot(facing) < 0;
   ctx.mesh.addSheet({
-    cols: 12, rows: 18, front, back, skin, flip, surf: [0.66, 0, 0],
+    cols: 12, rows: 18, front, back, skin, flip, surf: [0.66, 0, 0], fur: [e === EARS.drop ? 3 : -1, 3],
     colorFront: (u, v, col, p) => paint(col, p, u, v, true),
     colorBack: (u, v, col, p) => paint(col, p, u, v, false),
   });
@@ -200,7 +200,7 @@ export function makeDog(spec) {
     const n = tail.length;
     const before = ctx.mesh.I.length;
     ctx.mesh.addTube(pts, {
-      radius: spec.tail.radius, radial: 14, segments: 26, surf: [surf0, 0, 0],
+      radius: spec.tail.radius, radial: 14, segments: 26, surf: [surf0, 0, 0], fur: 2,
       skin: (t) => {
         const f = Math.min(n - 1, Math.max(0, t * n - 0.35));
         const i = Math.floor(f), u = smooth(0.2, 0.8, f - i);

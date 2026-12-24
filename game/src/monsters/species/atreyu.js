@@ -61,6 +61,7 @@ export default makeDog({
   tail: { radius: (t) => lerp(1.0, 0.42, t), end: [0, 11.0, -5.2], pts: [[0, 9.7, -3.1], [0, 10.1, -3.8], [0, 10.5, -4.4], [0, 10.8, -4.9]] },
   model: {
     earFlop: 0.12,
+    fur: { length: 0.42, face: 0.4, paw: 0.7, tail: 0.8, ear: 0.45, density: 1.6, root: 0.55, tip: 1.3, sheen: 1.5, through: 0.5, clump: 0.12 },
     material: { pattern: 'fur', bump: 0.03, rim: 0xb8c0ff, rimStrength: 0.32, rimPower: 2.9, fill: 0x18182a, ground: 0x0c0a0e },
     eyes: { irisInner: 0x3a2618, irisOuter: 0x1c100a, sclera: 0x9c8c84, irisSize: 0.93, pupil: [0.56, 0.56], glow: 0.04, ring: 0x080404, variantInner: 0x50b0c0, variantOuter: 0x1a5a70 },
     lids: { open: -0.72, closed: 1.0, tilt: -0.1, lowerOpen: 0.72, lowerClosed: -0.1 },

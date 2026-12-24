@@ -290,7 +290,7 @@ export default {
   tongueOut: 0.9,
   earFlop: 0.14,
   lids: { open: -0.8, closed: 1.0, tilt: 0.22, lowerOpen: 0.85, lowerClosed: -0.1 },
-  material: { pattern: 'scales', bump: 0.08, rim: 0x7cf6ff, rimStrength: 0.34, rimPower: 3.0, fill: 0x101c22, ground: 0x05090a },
+  material: { pattern: 'scales', bump: 0.13, edge: 0x30e0c8, rim: 0x7cf6ff, rimStrength: 0.34, rimPower: 3.0, fill: 0x101c22, ground: 0x05090a },
   eyes: { irisInner: 0xfff36a, irisOuter: 0x9ad018, sclera: 0x1c3a20, irisSize: 0.93, pupil: [0.14, 0.64], glow: 0.75, ring: 0x0a2008, variantInner: 0xff9a50, variantOuter: 0xd02818 },
   stance: {
     hy: -0.02, alx: 0.22, aly: -0.34, alz: 0.5, arx: 0.26, ary: -0.4, arz: 0.42, flx: 0.07, frx: 0.07,

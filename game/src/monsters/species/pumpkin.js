@@ -200,7 +200,7 @@ function buildEar(ctx, side, suf) {
   const a = front(0.5, 0.5, new THREE.Vector3()), b = front(0.7, 0.5, new THREE.Vector3()), c = front(0.5, 0.65, new THREE.Vector3());
   const flip = b.sub(a).cross(c.sub(a)).dot(facing) < 0;
   ctx.mesh.addSheet({
-    cols: 10, rows: 16, front, back, skin, flip, surf: [0.7, 0, 0],
+    cols: 10, rows: 16, front, back, skin, flip, surf: [0.7, 0, 0], fur: [-1, 3],
     colorFront: (u, v, col, p) => {
       blueCoat(p.x, p.y, p.z, col);
       col.lerp(BLUE_LIGHT, smooth(0.45, 1, Math.abs(u * 2 - 1)) * 0.6);
@@ -346,7 +346,7 @@ function buildTail(ctx) {
   };
   ctx.mesh.addTube(pts, {
     radius: (t) => lerp(1.2, 0.36, Math.pow(t, 0.8)),
-    radial: 14, segments: 24, skin, surf: [0.72, 0, 0],
+    radial: 14, segments: 24, skin, surf: [0.72, 0, 0], fur: 2,
     colorFn: (p, t, c) => {
       coat(c, p.x, p.y, p.z);
       const m = (1 - smooth(0.6, 0.78, t + noise3(p.x * 1.5, p.y * 1.5, p.z * 1.5) * 0.12));
@@ -424,6 +424,7 @@ export default {
   tongueOut: 1.35,
   earFlop: 0.55,
   lids: { open: -0.74, closed: 1.0, tilt: -0.1, lowerOpen: 0.62, lowerClosed: -0.1 },
+  fur: { length: 0.5, face: 0.35, paw: 0.7, tail: 0.9, ear: 0.45, density: 1.5, root: 0.62, tip: 1.14, sheen: 0.8, through: 0.3, clump: 0.15 },
   material: { pattern: 'fur', bump: 0.035, rim: 0xffd2b0, rimStrength: 0.16, rimPower: 3.0, fill: 0x17161c, ground: 0x0d0907 },
   eyes: { irisInner: 0x2c3a50, irisOuter: 0x55708f, sclera: 0x4a3c3e, irisSize: 0.95, pupil: [0.46, 0.46], glow: 0.05, ring: 0x0c0e16, variantInner: 0x3a2418, variantOuter: 0x2a8a70 },
   stance: {

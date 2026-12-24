@@ -55,6 +55,7 @@ export default makeDog({
     // the neighbour's grandbaby's rattle. She is not giving it back.
     prop: { build: rattle, hands: ['taunt', 'victory'], mouth: ['run'] },
     tongueOut: 1.35,
+    fur: { length: 1.45, head: 0.7, body: (x, y, z) => (y > 14.2 && y < 16.8 && Math.abs(x) < 4.4 ? 0.3 : z > 1.0 && y > 9.5 ? 1.35 : y < 4 ? 0.5 : Math.abs(x) > 5.4 ? 0.75 : 1), face: 0.22, paw: 0.45, tail: 1.25, ear: 0.6, density: 0.88, comb: 0.85, root: 0.45, tip: 1.18, tint: [1.1, 1.0, 0.8], sheen: 0.5, through: 0.4, clump: 0.55 },
     material: { pattern: 'fur', bump: 0.06, rim: 0xffe6cc, rimStrength: 0.14, rimPower: 3.0, fill: 0x1c1a22, ground: 0x100c0c },
     eyes: { irisInner: 0x4a2c18, irisOuter: 0x24130a, sclera: 0x4a3a34, irisSize: 0.98, pupil: [0.5, 0.5], glow: 0.04, ring: 0x0c0604, variantInner: 0x6a8ab0, variantOuter: 0x2a4a70 },
     lids: { open: -0.8, closed: 1.0, tilt: -0.2, lowerOpen: 0.62, lowerClosed: -0.1 },

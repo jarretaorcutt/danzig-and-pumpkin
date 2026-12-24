@@ -146,7 +146,7 @@ function buildEar(ctx, side, suf) {
   const before = ctx.mesh.I.length;
   ctx.mesh.addSheet({
     cols: 10, rows: 12, front, back, skin, flip: side < 0,
-    surf: [0.68, 0, 0],
+    surf: [0.68, 0, 0], fur: [-1, 3],
     colorFront: (u, v, c) => {
       const edge = 1 - Math.abs(u * 2 - 1);
       const inner = root(0.14, 0.5, edge) * (1 - smooth(0.6, 0.88, v)) * smooth(0.02, 0.2, v);
@@ -246,7 +246,7 @@ function buildTail(ctx) {
   const before = ctx.mesh.I.length;
   ctx.mesh.addTube(pts, {
     radius: (t) => 0.9 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.25 - smooth(0.82, 1, t) * 0.35,
-    radial: 12, segments: 36, skin, surf: [0.66, 0, 0],
+    radial: 12, segments: 36, skin, surf: [0.66, 0, 0], fur: 2,
     colorFn: (p, t, c) => { furPaint(p.x, p.y, p.z, 0, 0, 0, c, [0, 0, 0]); c.multiplyScalar(0.92 + 0.12 * noise3(p.x * 2, p.y * 2, p.z * 2)); },
   });
   const range = { triStart: before, triEnd: ctx.mesh.I.length };
@@ -348,7 +348,8 @@ const danzig = {
   tongueOut: 1.25,
   earFlop: 0.14,
   lids: { open: -0.62, closed: 1.0, tilt: 0.16, lowerOpen: 0.78, lowerClosed: -0.12 },
-  material: { pattern: 'fur', bump: 0.07, rim: 0x9c9ce6, rimStrength: 0.56, rimPower: 2.8, fill: 0x1e1c30, ground: 0x0c0810 },
+  fur: { length: 0.95, body: (x, y, z) => (y > 13.5 && z > 1.2 ? 1.35 : y < 4 ? 0.6 : 1), face: 0.24, paw: 0.45, tail: 1.1, density: 1.15, root: 0.5, tip: 1.2, tint: [0.94, 0.95, 1.12], sheen: 1.35, through: 0.35, clump: 0.3 },
+  material: { pattern: 'fur', bump: 0.07, rim: 0x9c9ce6, rimStrength: 0.4, rimPower: 2.8, fill: 0x1e1c30, ground: 0x0c0810 },
   eyes: { irisInner: 0xf4e24a, irisOuter: 0xb79a18, sclera: 0x4a4410, irisSize: 0.93, pupil: [0.17, 0.66], glow: 0.62, ring: 0x3a1a00 },
   stance: {
     hy: -0.03, alx: 0.1, aly: -0.36, alz: 0.54, arx: 0.16, ary: -0.42, arz: 0.46,
