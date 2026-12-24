@@ -36,6 +36,31 @@ const SCENES = {
   sf2: { secs: 16, hud: true, cfg: versus('pumpkin', 'yeti', 'sanfrancisco'), warm: 11 },
   winner: { secs: 9, hud: true, cfg: versus('danzig', 'pumpkin', 'reno', 'p1', 'p2'), warm: 6, win: true },
 };
+// The holiday reel: every special and ultimate at the North Pole, filmed side-on with the tree behind.
+// cam: [distance, height, look height, start angle, turn per second, how far to follow the attacker 0..1]
+const DUEL = [54, 14, 14, 0.42, -0.07, 0.3], CHASE = [64, 17, 14, 0.3, -0.06, 0.6], BLAST = [74, 24, 18, 0.3, -0.08, 0.3];
+const MIRROR = ['pumpkin', 'atreyu', 'kyla', 'clawdius', 'sucktron']; // these attack from the right
+const np = (a, b) => versus(a, b, 'northpole', 'p1', 'p2');
+const MOVES = {
+  danzig: ['clawdius', 46, DUEL, 34, BLAST], pumpkin: ['sucktron', 40, DUEL, 60, CHASE], kitty: ['clawdius', 30, DUEL, 52, DUEL],
+  atreyu: ['yeti', 52, DUEL, 60, CHASE], shiloh: ['yeti', 34, DUEL, 60, CHASE], kyla: ['tessie', 52, BLAST, 60, CHASE],
+  tessie: ['kitty', 46, DUEL, 34, BLAST], clawdius: ['danzig', 46, DUEL, 60, CHASE], yeti: ['kyla', 50, DUEL, 34, BLAST], sucktron: ['pumpkin', 46, DUEL, 52, DUEL],
+};
+for (const [id, [foe, gs, cs, gu, cu]] of Object.entries(MOVES)) {
+  SCENES[`s_${id}`] = { secs: 4.2, cfg: np(id, foe), warm: 6, move: 'special', gap: gs, cam: cs, z: 4, flip: MIRROR.includes(id) };
+  SCENES[`u_${id}`] = { secs: 5, cfg: np(id, foe), warm: 6, move: 'ultimate', gap: gu, cam: cu, z: 4, flip: MIRROR.includes(id), face: true, low: cu === CHASE };
+}
+Object.assign(SCENES, {
+  npfly: { secs: 9, setup: `E.setPreviewCity('northpole'); document.querySelector('.dp-root').style.opacity = 0;` },
+  select: { secs: 5, keys: ['Enter', 'ArrowDown', 'Enter'], every: [20, 'ArrowRight'] },
+  renofight: { secs: 14, hud: true, cfg: versus('atreyu', 'danzig', 'reno'), warm: 8 },
+  sffight: { secs: 14, hud: true, cfg: versus('kyla', 'clawdius', 'sanfrancisco'), warm: 8 },
+  npvs: { secs: 18, hud: true, cfg: versus('kitty', 'sucktron', 'northpole'), warm: 8 },
+  npffa: { secs: 18, hud: true, cfg: { mode: 'ffa', city: 'northpole', players: ['shiloh', 'atreyu', 'kyla', 'yeti'].map((monster) => ({ monster, control: 'cpu' })) }, warm: 6 },
+  nprampage: { secs: 14, hud: true, cfg: { mode: 'rampage', city: 'northpole', players: [{ monster: 'kyla', control: 'p1' }] }, warm: 4, mash: true },
+  npwin: { secs: 9, hud: true, cfg: versus('shiloh', 'sucktron', 'northpole', 'p1', 'p2'), warm: 6, win: true },
+  npend: { secs: 8, cfg: np('shiloh', 'atreyu'), warm: 6, still: true, gap: 60, z: 40, cam: [104, 30, 34, 0.12, -0.03, 0] },
+});
 const sc = SCENES[scene];
 const browser = await puppeteer.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, protocolTimeout: 300000,
@@ -44,6 +69,7 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1920, height: 1080 });
+const peek = process.argv.includes('--peek'); // ten stills instead of a film
 page.on('pageerror', (e) => console.log('ERR', e.message));
 await page.evaluateOnNewDocument(() => {
   // timers follow the film clock once window.__film is set
@@ -76,22 +102,64 @@ await page.evaluate((sc) => {
   };
   if (sc.cfg) { E.startGame(sc.cfg); if (!sc.hud) document.querySelector('.dp-root').style.opacity = 0; }
   if (sc.setup) new Function('E', sc.setup)(E);
-  for (let i = 0; i < (sc.warm || 0) * 60; i++) { E.tick(1 / 60); if (i % 6 === 0) window.__clock.advance(100); }
-  if (sc.move || sc.win) { const z = sc.gap || 16; g.teleport(0, -z / 2, 0); g.teleport(1, z / 2, 0); const [a, b] = E.match.fighters; a.yaw = Math.PI / 2; b.yaw = -Math.PI / 2; g.setMeter(0, { energy: 1, rage: sc.move === 'ultimate' ? 1 : 0.4 }); g.setMeter(1, { hp: sc.win ? 40 : 1000 }); if (sc.win) a.wins = 1; }
 }, sc);
+await new Promise((r) => setTimeout(r, 1500)); // billboard photos load in real time
+await page.evaluate((sc) => {
+  const g = window.__game, E = window.E;
+  for (let i = 0; i < (sc.warm || 0) * 60; i++) { E.tick(1 / 60); if (i % 6 === 0) window.__clock.advance(100); }
+  if (sc.move || sc.win || sc.still) { const z = sc.gap || 16; const f = sc.flip ? -1 : 1; g.teleport(0, (-z / 2) * f, sc.z || 0); g.teleport(1, (z / 2) * f, sc.z || 0); const [a, b] = E.match.fighters; a.yaw = (Math.PI / 2) * f; b.yaw = (-Math.PI / 2) * f; g.setMeter(0, { energy: 1, rage: sc.move === 'ultimate' ? 1 : 0.4 }); g.setMeter(1, { hp: sc.win ? 40 : 1000 }); if (sc.win) a.wins = 1; }
+  if (sc.cam) {
+    const [dist, high, look, a0, turn, follow] = sc.cam, [a, b] = E.match.fighters;
+    const cu0 = sc.low;
+    let fx = 0, fy = 0, fz = sc.z || 0, n = 0;
+    E.match.cameraOverride = (c) => {
+      n++;
+      const k = 0.09, w = 0.5 + follow / 2;
+      fx += (a.pos.x * w + b.pos.x * (1 - w) - fx) * k; fz += (a.pos.z * w + b.pos.z * (1 - w) - fz) * k; fy += (Math.max(a.pos.y, 0) * 0.6 - fy) * k;
+      let ang = (a0 + (turn * n) / 60) * (sc.flip ? -1 : 1);
+      if (sc.face) {
+        // open on the face, then swing out wide for the hit
+        const t = Math.min(1, Math.max(0, (n - 118) / 30)), e = t * t * (3 - 2 * t), low = cu0 ? 0.42 : 0.66, near = Math.max(30, a.height * 1.35), fa = 0.95 * (sc.flip ? -1 : 1) - n * 0.0012;
+        const L = (x, y) => x + (y - x) * e;
+        ang = L(fa, ang);
+        const d = L(near, dist), tx = L(a.pos.x, fx), ty = L(a.height * low, fy + look), tz = L(a.pos.z, fz);
+        c.position.set(Math.max(-26, Math.min(26, tx + Math.sin(ang) * d)), L(a.height * (low - 0.06), fy + high), Math.min(74, tz + Math.cos(ang) * d));
+        c.lookAt(tx, ty, tz); c.updateMatrixWorld();
+        return;
+      }
+      c.position.set(Math.max(-24, Math.min(24, fx + Math.sin(ang) * dist)), fy + high, Math.min(sc.still ? 200 : 74, fz + Math.cos(ang) * dist)); // stay over the plaza, out of the houses
+      c.lookAt(fx, fy + look, fz);
+      c.updateMatrixWorld();
+    };
+    E.match.dropT = 1e9;
+  }
+}, sc);
+const ticks = (n) => page.evaluate((n) => { for (let i = 0; i < n; i++) { window.E.tick(1 / 60); window.__clock.advance(1000 / 60); } }, n);
+for (const k of sc.keys || []) { await ticks(30); await page.keyboard.down(k); await ticks(4); await page.keyboard.up(k); await ticks(60); }
+if (sc.keys) await new Promise((r) => setTimeout(r, 1500));
 const out = join(outDir, `${scene}.mp4`);
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 const cdp = await page.createCDPSession();
 const t0 = Date.now(), total = sc.secs * FPS;
 for (let i = 0; i < total; i++) {
-  await page.evaluate((i, sc) => {
+  const skip = peek && i % Math.floor(total / 12) !== 0;
+  if (sc.every && i % sc.every[0] === 10) await page.keyboard.down(sc.every[1]);
+  if (sc.every && i % sc.every[0] === 14) await page.keyboard.up(sc.every[1]);
+  await page.evaluate((i, sc, skip) => {
     const g = window.__game;
     window.__t = i / 60;
     if (sc.move && i === 45) g.press(0, { [sc.move]: true }, sc.move === 'special' ? 70 : 6);
+    if (sc.mash && i % 14 === 0) {
+      // a very excited player: always toward the nearest standing building, never short of rage
+      const k = i / 14, a = k * 0.16;
+      g.setMeter(0, { energy: 1, rage: 1 });
+      g.press(0, { x: -Math.cos(a), y: Math.sin(a) * 0.8, [['ultimate', 'heavy', 'light', 'special', 'heavy', 'light', 'heavy', 'special'][k % 8]]: true }, 12);
+    }
     if (sc.win && i > 30 && i < 200 && i % 24 === 0) g.press(0, { [i % 48 ? 'heavy' : 'light']: true }, 6);
-    window.E.tick((sc.slow || 1) / 60); window.E.draw();
+    window.E.tick((sc.slow || 1) / 60); if (!skip || i % 6 === 0) window.E.draw();
     window.__clock.advance(1000 / 60);
-  }, i, sc);
+  }, i, sc, skip);
+  if (skip) continue;
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 93, optimizeForSpeed: true });
   if (!ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise((r) => ff.stdin.once('drain', r));
 }

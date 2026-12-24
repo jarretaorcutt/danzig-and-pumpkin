@@ -62,6 +62,15 @@ gl_FragColor = vec4(col, 1.0);
 gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - add));
 `;
 
+/** Heat 0..1 to light: soot, deep red, orange, yellow-white. Capped so overlapping fire keeps its colour. */
+export const FIRE_RAMP = /* glsl */`
+vec3 fireRamp(float h) {
+  h = clamp(h, 0.0, 1.0);
+  return vec3(1.75 * smoothstep(0.06, 0.66, h), 0.62 * smoothstep(0.16, 0.92, h) + 0.4 * smoothstep(0.8, 1.0, h), 0.03 * h + 0.24 * smoothstep(0.84, 1.0, h));
+}`;
+/** Light sprites sit in a 4x2 atlas: cell number to texture coordinates. */
+export const GLOW_CELL = '(uv + vec2(mod(cell, 4.0), floor(cell * 0.25 + 0.01))) * vec2(0.25, 0.5)';
+
 /**
  * Fixed-capacity instanced pool in one interleaved buffer. Instances are written once at spawn and animated
  * entirely in the vertex shader from a shared clock; the oldest is overwritten when full.

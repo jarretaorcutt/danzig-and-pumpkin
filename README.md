@@ -6,18 +6,18 @@
 
 ### [Play in your browser](https://jarretaorcutt.github.io/danzig-and-pumpkin/play/) &nbsp;·&nbsp; [Watch the one-minute trailer](https://jarretaorcutt.github.io/danzig-and-pumpkin/media/trailer.mp4) &nbsp;·&nbsp; [Download](https://github.com/jarretaorcutt/danzig-and-pumpkin/releases/latest)
 
-Free, nothing to install. The whole game is one HTML file, so the download also works offline: double-click it.
+Free, nothing to install, no account, no ads. The whole game is one HTML file, so the download also works offline: double-click it.
 
 | | |
 |---|---|
 | ![Pumpkin blasts Danzig across a Reno street with a bark](docs/media/versus.jpg) | ![Pumpkin wrapped in fire in San Francisco, about to charge](docs/media/zoomies.jpg) |
-| ![Pumpkin stands in rubble as a casino comes down](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
+| ![Pumpkin on a rainy Reno street as a casino blows up behind her](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
 
-### New in 1.1: the family arrives for Christmas
+There is also a [Christmas reel on YouTube](https://youtu.be/1t6jSyU3uJ4).
 
-![Shiloh and Kyla face off at the North Pole under the northern lights](docs/media/northpole.jpg)
+## The stars are real pets
 
-![The six family pets on the character screen, with Shiloh and Kitty picked](docs/media/family.jpg)
+![The six family pets on the character screen, with Danzig facing Pumpkin](docs/media/family.jpg)
 
 | Pet | Special | Ultimate |
 |---|---|---|
@@ -28,6 +28,42 @@ Free, nothing to install. The whole game is one HTML file, so the download also 
 | **Shiloh**, snow white golden | Polite Kisses | Crime Spree |
 | **Kyla**, black lab and retriever mix | Boing Boing Pounce | Couch Commander |
 
+The four villains are nobody's pet.
+
+| Villain | Special | Ultimate |
+|---|---|---|
+| **Tahoe Tessie**, legend of the lake | Lake Blast | Deep Water Surge |
+| **Clawdius**, a Dungeness crab with imperial ambitions | Bubble Barrage | Sideways Stampede |
+| **Mount Rose Yeti**, down from the mountain | Avalanche Toss | Whiteout |
+| **Suck-O-Tron 9000**, a vacuum cleaner that learned to walk | Turbo Suction | Deep Clean |
+
+## New in version 2.0
+
+![Shiloh and Kyla face off at the North Pole under the northern lights](docs/media/northpole.jpg)
+
+The graphics and the sound have been rebuilt.
+
+- **Fur you can see.** Coats are built from up to 14 thin layers of strands that catch the light, stir in the wind and
+  lag behind when a pet takes off running.
+- **Wet neon streets.** Reno's puddles reflect the signs, the buildings and the fight. So do the North Pole's ice and
+  San Francisco Bay.
+- **Skies with weather.** Drifting clouds everywhere, rain and a big moon in Reno, mist and gulls in San Francisco, snow
+  and northern lights at the North Pole.
+- **Rooms behind the windows.** Look into a building and there is furniture in there.
+- **Explosions in stages.** A flash, a fireball, a rolling cloud, then burning bits trailing smoke. The shock wave bends
+  the picture as it passes.
+- **A real announcer.** The robot voice is gone. A recorded ring announcer calls the rounds, the knockouts and every pet
+  by name.
+- **Real sounds.** Punches, explosions and falling buildings use professional recordings, and each city has its own
+  background sound.
+- **A camera with nerve.** It drops low, keeps both fighters in view, and swings round in slow motion for the knockout.
+- **It adjusts to your computer.** The game times its own frames. If they get slow it draws the scene at a lower
+  resolution, then sharpens up again when there is room.
+
+Computers start on **High**, which shows all of this. Phones and tablets start on **Medium**, which leaves some of it
+out, such as the mirror reflections. **Low** turns most of it off for
+slower machines. If the game runs slowly, change Graphics under Options.
+
 ## Why I made it
 
 I love *Rampage* and the old Godzilla fighting games, and I love these two animals. So I made them the main characters.
@@ -37,11 +73,10 @@ idea. Play it, read the code, then make one starring your own pets.
 
 ## What you get
 
-- **Ten monsters.** Six are real family pets. Tahoe Tessie, Clawdius, the Mount Rose Yeti and Suck-O-Tron 9000,
-  a vacuum cleaner that learned to walk, are not.
+- **Ten monsters:** the six pets and the four villains. You can play as the villains everywhere except Story.
 - **Three towns that fall down:** Reno, San Francisco and the North Pole. Punch buildings, climb them, or throw somebody through them.
 - **Four modes.** Story, Versus, Free for All and Rampage, with one or two players on the same computer.
-- **Special attacks and ultimates**, including Mega Bark, Nine Lives Nova and The Zoomies.
+- **A special attack and an ultimate** for every monster.
 
 ## Controls
 
@@ -54,17 +89,22 @@ idea. Play it, read the code, then make one starring your own pets.
 | Dash / block | Left Shift / H | Right Shift / ' | RT / LB |
 | Special | U | ; | RB |
 | Ultimate, when rage is full | I | / | LT |
+| Turn the camera | Q / E | | Right stick |
 | Pause | Esc | | Start |
 
-You need a browser with WebGL 2. If it runs slowly, turn the quality down in Options. It has been tested in desktop
-Chrome on Windows. Real controllers and phones have had less testing, so please
+On a touch screen, turn the device sideways. Drag anywhere on the left to walk, and use the buttons on the right to fight.
+
+You need a browser with WebGL 2. The game was made and tested in desktop Chrome on Windows. Phones, controllers and other
+browsers have had less testing, so please
 [tell me what breaks](https://github.com/jarretaorcutt/danzig-and-pumpkin/issues).
 
 ## How it was made
 
-Built and directed by **Jarret Orcutt** with Claude, from Anthropic. The monsters, cities, effects, sounds and music are
+Built and directed by **Jarret Orcutt** with Claude, from Anthropic. The monsters, cities, visual effects and music are
 all made by code, with [three.js](https://threejs.org) and Web Audio. The only pictures in the game are the six pets'
-photos. The North Pole music is a rock medley of traditional, public-domain carols. The trailer was filmed in the game and cut to its title song.
+photos. Many of the sound effects are professional recordings from the
+[Sonniss GameAudioGDC Bundle](https://sonniss.com), layered and mixed for this game. The announcer is an AI voice that was
+designed from a written description; it does not copy a real person. The North Pole music is a rock medley of traditional, public-domain carols. The trailer was filmed in the game and cut to its title song.
 
 ## I teach AI
 
@@ -96,7 +136,7 @@ Chrome; set `CHROME_PATH` if it can't find yours.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos of the pets are not: please don't reuse them.
+The code is under the [MIT license](LICENSE). The photos of the pets and the [recorded sound effects](game/assets/sfx/NOTICE.md) are not: please don't reuse them.
 three.js keeps its own MIT license, included in the built game.
 
 This is an original fan-of-the-genre game. It isn't affiliated with or endorsed by the makers of *Rampage*, *Godzilla* or

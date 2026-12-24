@@ -11,6 +11,8 @@ export class MeshBuilder {
     this.bones = boneIndex;
     this.extraName = extraName;
     this.P = []; this.N = []; this.C = []; this.S = []; this.SI = []; this.SW = []; this.I = []; this.E = [];
+    // what shell fur may do here: 0 hard part, 1 coat, 2 tail, 3 ear, -1 bare but no obstacle
+    this.F = []; this.furTag = 0;
   }
 
   get count() { return this.P.length / 3; }
@@ -40,6 +42,7 @@ export class MeshBuilder {
     this.N.push(nx, ny, nz);
     this.C.push(c.r, c.g, c.b);
     this.S.push(s[0], s[1], s[2]);
+    this.F.push(this.furTag);
     this.SI.push(skin[0], skin[1], skin[2], skin[3]);
     this.SW.push(skin[4], skin[5], skin[6], skin[7]);
     if (this.extraName) this.E.push(e ? e[0] : 0, e ? e[1] : 0, e ? e[2] : 1);
@@ -58,6 +61,7 @@ export class MeshBuilder {
     const color = new THREE.Color();
     const surf = [0.8, 0, 0];
     const sk = [0, 0, 0, 0, 0, 0, 0, 0];
+    this.furTag = 1;
     for (let i = 0; i < p.length / 3; i++) {
       surf[0] = 0.8; surf[1] = 0; surf[2] = 0;
       paint(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2], color, surf);
@@ -66,13 +70,14 @@ export class MeshBuilder {
       for (let k = 0; k < 4; k++) { sk[k] = skin.index[i * 4 + k]; sk[4 + k] = skin.weight[i * 4 + k]; }
       this.vert(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2], color, surf, sk);
     }
+    this.furTag = 0;
     for (let i = 0; i < indices.length; i++) this.I.push(base + indices[i]);
     return { start: base, end: this.count, triStart: this.I.length - indices.length, triEnd: this.I.length };
   }
 
   /** Add a three.js geometry, rigid to a bone (or weighted by skinFn), transformed by matrix. */
   addGeometry(geo, { matrix = null, bone = null, skinFn = null, color = null, colorFn = null, surf = [0.6, 0, 0], extraFn = null } = {}) {
-    const g = geo.index ? geo : geo.toNonIndexed();
+    const g = geo;
     if (!g.attributes.normal) g.computeVertexNormals();
     const base = this.count;
     const pos = g.attributes.position, nor = g.attributes.normal;
@@ -104,11 +109,12 @@ export class MeshBuilder {
    * Swept tube along points (Vector3[]). radius(t) may return a number or [rx, ry].
    * skin(t) -> bone spec. colorFn(point, t, color, angle).
    */
-  addTube(points, { radius = () => 1, radial = 8, segments = 16, color = 0xffffff, colorFn = null, surf = [0.7, 0, 0], skin, capStart = true, capEnd = true, up = null }) {
+  addTube(points, { radius = () => 1, radial = 8, segments = 16, color = 0xffffff, colorFn = null, surf = [0.7, 0, 0], skin, capStart = true, capEnd = true, up = null, fur = 0 }) {
     const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.5);
     const c = new THREE.Color(color);
     const frames = curve.computeFrenetFrames(segments, false);
     const rows = [];
+    this.furTag = fur;
     const pt = new THREE.Vector3(), side = new THREE.Vector3(), lift = new THREE.Vector3();
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
@@ -160,13 +166,14 @@ export class MeshBuilder {
     };
     if (capStart) cap(0, rows[0], -1);
     if (capEnd) cap(segments, rows[segments], 1);
+    this.furTag = 0;
   }
 
   /**
    * A thin two-sided sheet (ear, fin, lid, membrane). front(u,v,out) and back(u,v,out) give points,
    * u across [0,1], v along [0,1]. Normals are computed from neighbouring samples.
    */
-  addSheet({ cols = 8, rows = 10, front, back, colorFront, colorBack, surf = [0.75, 0, 0], skin }) {
+  addSheet({ cols = 8, rows = 10, front, back, colorFront, colorBack, surf = [0.75, 0, 0], skin, fur = [0, 0] }) {
     const sample = (fn) => {
       const grid = [];
       for (let j = 0; j <= rows; j++) {
@@ -215,8 +222,11 @@ export class MeshBuilder {
       }
       return ids;
     };
+    this.furTag = fur[0];
     const f = make(gf, colorFront, false);
+    this.furTag = fur[1];
     const b = make(gb, colorBack || colorFront, true);
+    this.furTag = 0;
     const stitch = (a0, a1, b0, b1) => { this.tri(a0, b0, b1); this.tri(a0, b1, a1); };
     for (let j = 0; j < rows; j++) {
       stitch(f[j][0], f[j + 1][0], b[j][0], b[j + 1][0]);
@@ -244,6 +254,7 @@ export class MeshBuilder {
       cum[t] = total;
     }
     const rand = rng(seed);
+    this.furTag = -1;
     const p = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
     const tip = new THREE.Vector3(), c = new THREE.Color(), cTip = new THREE.Color();
     const stride = total / count;
@@ -283,6 +294,7 @@ export class MeshBuilder {
       const d = this.vert(tip.x, tip.y, tip.z, nn.x, nn.y, nn.z, cTip, surf, sk);
       this.tri(a, b, d);
     }
+    this.furTag = 0;
   }
 
   build() {

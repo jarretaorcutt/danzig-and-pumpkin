@@ -2,9 +2,13 @@
 import { logoSVG } from '../src/ui/art.js';
 import danzig from '../assets/danzig.png';
 import pumpkin from '../assets/pumpkin.png';
+import kitty from '../assets/kitty.png';
+import atreyu from '../assets/atreyu.png';
+import shiloh from '../assets/shiloh.png';
+import kyla from '../assets/kyla.png';
 import css from '../src/ui/styles.css';
 
-const PHOTO = { danzig, pumpkin };
+const PHOTO = { danzig, pumpkin, kitty, atreyu, shiloh, kyla };
 const style = document.createElement('style');
 style.textContent = `${css}
 html,body{margin:0;background:transparent!important;overflow:hidden}
@@ -31,6 +35,11 @@ html,body{margin:0;background:transparent!important;overflow:hidden}
 .end{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(58,23,102,.72),rgba(13,7,20,.93) 75%)}
 .end img{position:absolute;bottom:-8px;width:560px;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 4px #fff)}
 .end .logo{left:460px;width:1000px;top:50px}
+.family{position:absolute;inset:0;background:linear-gradient(rgba(13,7,20,.12),rgba(13,7,20,.25) 45%,rgba(13,7,20,.88))}
+.family .logo{left:535px;width:850px;top:24px}
+.family .row{position:absolute;left:0;right:0;bottom:-6px;display:flex;justify-content:center;align-items:flex-end}
+.family .row img{width:368px;margin:0 -27px;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 4px #fff)}
+.family .t{top:462px}.family .t b{font-size:120px}.family .t i{font-size:32px;letter-spacing:.13em;margin-top:10px}
 .end .t{top:690px}.end .t b{font-size:130px}.end .t i{font-size:33px;letter-spacing:.14em}
 `;
 document.head.appendChild(style);
@@ -43,6 +52,7 @@ const draw = {
   plate: (d) => `<div class="plate ${d.side || ''}"><i>${d.sub}</i><b>${d.text}</b></div>`,
   logo: (d) => `<div class="logo" style="top:${d.top ?? 230}px">${logoSVG()}</div>`,
   pet: (d) => `<div class="pet ${d.side || ''}"><div class="ray"></div><img src="${PHOTO[d.pet]}"><div class="n"><small>${d.kicker}</small><b>${d.text}</b><u>${d.sub}</u></div></div>`,
+  family: (d) => `<div class="family"><div class="logo">${logoSVG()}</div><div class="row">${Object.values(PHOTO).map((p) => `<img src="${p}">`).join('')}</div><div class="t"><b>${d.text}</b><br><i>${d.sub}</i></div></div>`,
   end: (d) => `<div class="end"><img src="${PHOTO.danzig}" style="left:-10px"><img src="${PHOTO.pumpkin}" style="right:-20px"><div class="logo">${logoSVG()}</div><div class="t"><b>${d.text}</b><br><i>${d.sub}</i></div></div>`,
 };
 let items = [];
@@ -67,10 +77,10 @@ window.__render = (t) => {
     d.el.style.display = on ? '' : 'none';
     if (!on) continue;
     const a = Math.min(1, (t - d.at) / IN), b = d.hold ? 0 : Math.max(0, 1 - (d.at + d.secs - t) / OUT);
-    const full = d.kind === 'pet' || d.kind === 'end';
+    const full = ['pet', 'end', 'family'].includes(d.kind);
     const e = back(a);
     let tf, op;
-    if (full) { tf = d.kind === 'pet' ? `translateX(${(1 - Math.min(1, a * 1.0) ** 0.5) * (d.side === 'r' ? 1 : -1) * 1920}px)` : 'none'; op = d.kind === 'end' ? a : 1; }
+    if (full) { tf = d.kind === 'pet' ? `translateX(${(1 - Math.min(1, a * 1.0) ** 0.5) * (d.side === 'r' ? 1 : -1) * 1920}px)` : 'none'; op = d.kind === 'pet' ? 1 : a; }
     else if (d.kind === 'plate') { tf = `translateX(${(1 - e) * (d.side ? 1 : -1) * 1300}px)`; op = 1 - b; }
     else { tf = `scale(${1 + (1 - e) * 1.1 + b * 0.15})`; op = Math.min(1, a * 2.5) * (1 - b); }
     d.el.style.transform = tf; d.el.style.opacity = op;

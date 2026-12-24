@@ -1,6 +1,7 @@
 // The monster roster's bodies and animation. See ARCHITECTURE.md for the MonsterModel contract.
 import { rosterById } from './roster.js';
 import { MeshBuilder } from './lib/builder.js';
+import { buildShells, FUR_SHELLS } from './lib/fur.js';
 import { Monster } from './model.js';
 import danzig from './species/danzig.js';
 import pumpkin from './species/pumpkin.js';
@@ -45,6 +46,7 @@ function geometryFor(id, quality) {
     glass: ctx.glass.count ? ctx.glass.build() : null,
     triangles: ctx.mesh.triangles + ctx.eyes.triangles + ctx.glass.triangles,
   };
+  geo.fur = buildShells(species, ctx.mesh, geo.body, FUR_SHELLS[quality] ?? FUR_SHELLS.high);
   cache.set(key, geo);
   return geo;
 }
@@ -56,7 +58,7 @@ export function prewarmMonster(id, quality = 'high') {
 export function createMonster(id, { variant = 0, quality = 'high' } = {}) {
   const species = SPECIES[id] || SPECIES.danzig;
   const geo = geometryFor(species.id, quality);
-  const monster = new Monster(species, geo, rosterById(species.id), variant);
+  const monster = new Monster(species, geo, rosterById(species.id), variant, quality);
   monster.triangles = geo.triangles;
   return monster;
 }

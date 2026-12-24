@@ -1,16 +1,20 @@
-// Game audio: createAudio(). Everything is synthesized here with WebAudio; there are no sound files.
+// Game audio: createAudio(). Music and most small sounds are synthesized here with WebAudio. The big effects
+// play real recordings (samples.js) as soon as they are decoded, and their synthesized version until then.
+// The announcer is recorded too (announcer.js).
 //
 // Samples (effects, drum hits, guitar notes, gang vocals...) are computed once into buffers, in small
 // time slices so the game never hitches. Music is a lookahead sequencer playing those buffers.
 //
-// master chain:  music / sfx / loops / ui -> limiter -> trim -> soft clip -> speakers
+// master chain:  music / sfx / loops / ui / announcer -> limiter -> trim -> soft clip -> speakers
 
 import { MUSIC } from '../core/constants.js';
 import { RECIPES } from './sfx.js';
+import { createSampleBank } from './samples.js';
 import { renderInstrument } from './instruments.js';
 import { SONGS } from './songs.js';
 import { compileSong } from './sequencer.js';
 import { rng } from './dsp.js';
+import { createAnnouncer } from './announcer.js';
 
 const LOOKAHEAD = 0.45;
 const MAX_VOICES = 28;
@@ -20,6 +24,9 @@ const LOOP_LIFE = { beam_loop: 25, vacuum_loop: 25, heli_loop: 180 };
 const DRUM_PAN = { h: 0.22, o: 0.22, r: 0.3, c: 0, t: -0.28, m: 0.04, l: 0.3, w: -0.3, q: 0.36, x: -0.12, p: 0, T: -0.1, k: 0, s: 0 };
 /** Menu and result tracks: nothing from a match should still be buzzing under these. */
 const QUIET_TRACKS = ['title', 'select', 'victory'];
+/** City air under a match, by music track (the boss fight is in Reno). */
+const AMBIENCE = { reno: 'amb_city', boss: 'amb_city', sanfrancisco: 'amb_city', northpole: 'amb_winter' };
+const AMBIENCE_LEVEL = { amb_city: 0.2, amb_winter: 0.24 };
 const PREP_ORDER = [
   // The slowest to compute go first, so any hitch happens behind the loading screen.
   'fight', 'ko', 'collapse', 'win', 'roar_danzig', 'beam_loop', 'vacuum_loop', 'roar_yeti', 'lose', 'rage',
@@ -147,6 +154,22 @@ export function createAudio(options = {}) {
     }
   }
 
+  // ------------------------------------------------------------ recorded effects
+  const bank = createSampleBank();
+
+  /** A recording is ready: its synthesized stand-ins are no longer needed. */
+  function retireSynth(name) {
+    for (let v = 0; v < (RECIPES[name]?.variants || 1); v++) {
+      const key = sfxKey(name, v);
+      jobs.delete(key);
+      raw.delete(key);
+      buffers.delete(key);
+    }
+    if (name === ambientWanted) setAmbience(name);
+  }
+
+  const loadSamples = () => bank.load(ctx, retireSynth);
+
   // ------------------------------------------------------------ music data
   const compiled = new Map();
   function getSong(name) {
@@ -225,6 +248,7 @@ export function createAudio(options = {}) {
     const sfx = gain(curveGain(volumes.sfx) * SFX_LEVEL, master);
     const ui = gain(curveGain(volumes.sfx) * SFX_LEVEL, master);
     const loops = gain(1, sfx);
+    const air = gain(1, sfx); // city ambience
 
     // Impulse response for the music room: decaying noise, a little darker on the way out.
     const len = Math.floor(ctx.sampleRate * 1.7);
@@ -239,7 +263,7 @@ export function createAudio(options = {}) {
         d[i] = lp * Math.exp(-t * 3.6) * Math.min(1, t / 0.008);
       }
     }
-    g = { master, limiter, trim, clip, music, duck, musicLP, musicPause, sfx, ui, loops, ir };
+    g = { master, limiter, trim, clip, music, duck, musicLP, musicPause, sfx, ui, loops, air, ir };
   }
 
   function ensureContext() {
@@ -306,11 +330,16 @@ export function createAudio(options = {}) {
     if (vol <= 0.005) return;
     lastPlay.set(name, t);
 
-    const n = rec.variants || 1;
-    let variant = n > 1 ? Math.floor(Math.random() * n) : 0;
-    if (n > 1 && variant === lastVariant.get(name)) variant = (variant + 1) % n;
-    lastVariant.set(name, variant);
-    const buffer = bufferFor(sfxKey(name, variant), () => rec.make(variant));
+    const real = bank.pick(name);
+    let buffer = real && real.buffer;
+    const from = real ? real.start : 0;
+    if (!buffer) {
+      const n = rec.variants || 1;
+      let variant = n > 1 ? Math.floor(Math.random() * n) : 0;
+      if (n > 1 && variant === lastVariant.get(name)) variant = (variant + 1) % n;
+      lastVariant.set(name, variant);
+      buffer = bufferFor(sfxKey(name, variant), () => rec.make(variant));
+    }
     if (!buffer) return;
 
     // Forget only what has really finished; a sound booked for later must not hide one still playing.
@@ -330,10 +359,11 @@ export function createAudio(options = {}) {
     const rate = clamp(pitch, 0.25, 4) * (1 + (Math.random() - 0.5) * (rec.jitter || 0));
     src.playbackRate.value = rate;
     const gain = ctx.createGain();
-    gain.gain.value = vol;
+    const p = clamp(pan, -1, 1);
+    const level = p && real ? vol * real.pannedGain : vol;
+    gain.gain.value = level;
     src.connect(gain);
     let tail = gain;
-    const p = clamp(pan, -1, 1);
     if (p && ctx.createStereoPanner) {
       const panner = ctx.createStereoPanner();
       panner.pan.value = p;
@@ -341,8 +371,8 @@ export function createAudio(options = {}) {
       tail = panner;
     }
     tail.connect(rec.ui ? g.ui : g.sfx);
-    src.start(t);
-    const voice = { name, pri: rec.pri, src, gain, level: vol, start: t, end: t + buffer.duration / rate };
+    src.start(t, from);
+    const voice = { name, pri: rec.pri, src, gain, level, start: t, end: t + (buffer.duration - from) / rate };
     voices.push(voice);
     src.onended = () => {
       src.disconnect();
@@ -361,16 +391,21 @@ export function createAudio(options = {}) {
     let count = 0;
     for (const l of activeLoops) if (l.name === name) count++;
     if (count >= rec.max) return silentHandle();
-    const buffer = bufferFor(sfxKey(name, 0), () => rec.make(0));
+    const real = bank.pick(name);
+    const buffer = real ? real.buffer : bufferFor(sfxKey(name, 0), () => rec.make(0));
     if (!buffer) return silentHandle();
+    const [from, to] = real?.loop || [0, buffer.duration];
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
+    src.loopStart = from;
+    src.loopEnd = to;
     const detune = 1 + (count ? (Math.random() - 0.5) * 0.08 : 0);
     src.playbackRate.value = clamp(pitch, 0.25, 4) * detune;
     const gain = ctx.createGain();
-    const level = clamp(volume, 0, 1.6) * (count ? 0.75 : 1);
+    const boost = real ? real.pannedGain : 1;
+    const level = clamp(volume, 0, 1.6) * (count ? 0.75 : 1) * boost;
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(level, t + 0.07);
     const panner = ctx.createStereoPanner();
@@ -378,7 +413,7 @@ export function createAudio(options = {}) {
     src.connect(gain);
     gain.connect(panner);
     panner.connect(g.loops);
-    src.start(t, count ? Math.random() * buffer.duration : 0);
+    src.start(t, from + (count ? Math.random() * (to - from) : 0));
     src.stop(t + (LOOP_LIFE[name] || 30));
     const loop = {
       name,
@@ -398,7 +433,7 @@ export function createAudio(options = {}) {
       set({ volume: v, pitch: r, pan: p } = {}) {
         if (loop.stopped) return;
         const now = ctx.currentTime;
-        if (v !== undefined) gain.gain.setTargetAtTime(clamp(v, 0, 1.6), now, 0.05);
+        if (v !== undefined) gain.gain.setTargetAtTime(clamp(v, 0, 1.6) * boost, now, 0.05);
         if (r !== undefined) src.playbackRate.setTargetAtTime(clamp(r, 0.25, 4) * detune, now, 0.05);
         if (p !== undefined) panner.pan.setTargetAtTime(clamp(p, -1, 1), now, 0.05);
       },
@@ -416,6 +451,37 @@ export function createAudio(options = {}) {
 
   function stopAllLoops() {
     for (const loop of [...activeLoops]) loop.stop();
+  }
+
+  // ------------------------------------------------------------ city air
+  let ambientWanted = null;
+  let ambient = null;
+
+  function setAmbience(name) {
+    ambientWanted = name;
+    if (ambient && ambient.name === name) return;
+    if (!usable()) return;
+    const t = ctx.currentTime;
+    if (ambient) {
+      ambient.gain.gain.cancelScheduledValues(t);
+      ambient.gain.gain.setTargetAtTime(0, t, 0.3);
+      ambient.src.stop(t + 1.5);
+      ambient = null;
+    }
+    const real = name && bank.pick(name);
+    if (!real) return; // still decoding: retireSynth() calls again when it is ready
+    const src = ctx.createBufferSource();
+    src.buffer = real.buffer;
+    src.loop = true;
+    [src.loopStart, src.loopEnd] = real.loop;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(AMBIENCE_LEVEL[name], t + 2);
+    src.connect(gain);
+    gain.connect(g.air);
+    src.onended = () => { src.disconnect(); gain.disconnect(); };
+    src.start(t, real.start);
+    ambient = { name, src, gain };
   }
 
   // ------------------------------------------------------------ music playback
@@ -582,6 +648,7 @@ export function createAudio(options = {}) {
     if (name && !MUSIC.includes(name)) return;
     wanted = name || null;
     if (!wanted || QUIET_TRACKS.includes(wanted)) stopAllLoops();
+    setAmbience(AMBIENCE[wanted] || null);
     if (!wanted) {
       if (current && usable()) retire(current, 0.8);
       current = null;
@@ -597,27 +664,17 @@ export function createAudio(options = {}) {
   }
 
   // ------------------------------------------------------------ announcer
-  function announcerVoice(synth) {
-    const all = synth.getVoices() || [];
-    const english = all.filter((v) => /^en/i.test(v.lang));
-    return english.find((v) => /\b(guy|david|mark|christopher|eric|ryan|daniel|george|james)\b|male/i.test(v.name) && !/female/i.test(v.name))
-      || english[0] || null;
-  }
+  const announcer = createAnnouncer({
+    context: () => (live() ? ctx : null),
+    output: () => g.master,
+    gain: () => curveGain(volumes.voice),
+    duck: (seconds) => duckMusic(0.42, Math.min(2.4, seconds * 0.8)),
+  });
 
   function speak(text) {
-    const synth = typeof window !== 'undefined' && window.speechSynthesis;
-    if (!synth || !text || volumes.voice <= 0.01 || paused) return;
-    // All-caps words get spelled out letter by letter by some voices.
-    const line = String(text).toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
-    const u = new window.SpeechSynthesisUtterance(line);
-    const voice = announcerVoice(synth);
-    if (voice) u.voice = voice;
-    u.pitch = 0.45;
-    u.rate = 0.95;
-    u.volume = clamp(volumes.voice, 0, 1);
-    synth.cancel();
-    synth.speak(u);
-    duckMusic(0.4, Math.min(3, 0.5 + line.length * 0.065));
+    // While paused only the menus talk (a name, or the volume slider's test line).
+    if (paused && !announcer.isName(text)) return;
+    announcer.say(text);
   }
 
   // ------------------------------------------------------------ public api
@@ -636,15 +693,18 @@ export function createAudio(options = {}) {
     g.music.gain.setTargetAtTime(curveGain(volumes.music) * MUSIC_LEVEL, t, 0.03);
     g.sfx.gain.setTargetAtTime(curveGain(volumes.sfx) * SFX_LEVEL, t, 0.03);
     g.ui.gain.setTargetAtTime(curveGain(volumes.sfx) * SFX_LEVEL, t, 0.03);
+    announcer.volume();
   }
 
   function unlock() {
     if (!ensureContext()) return;
     if (!offline && ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden)) {
       const p = ctx.resume();
-      if (p && p.then) p.then(() => { checkWanted(); tick(); }).catch(noop);
-    }
+      if (p && p.then) p.then(() => { checkWanted(); tick(); announcer.prime(); }).catch(noop);
+    } else announcer.prime();
     startPump();
+    if (!offline) loadSamples();
+    setAmbience(ambientWanted);
     checkWanted();
   }
 
@@ -652,12 +712,13 @@ export function createAudio(options = {}) {
     on = !!on;
     if (on === paused) return;
     paused = on;
-    if (on && typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    if (on) announcer.stop();
     if (!usable()) return;
     const t = ctx.currentTime;
     g.musicLP.frequency.setTargetAtTime(on ? 620 : 20000, t, 0.06);
     g.musicPause.gain.setTargetAtTime(on ? 0.6 : 1, t, 0.06);
     g.loops.gain.setTargetAtTime(on ? 0 : 1, t, 0.03);
+    g.air.gain.setTargetAtTime(on ? 0 : 1, t, 0.03);
     if (on) {
       for (const v of voices) if (!RECIPES[v.name].ui) release(v, t, 0.08);
       voices = voices.filter((v) => v.end > t);
@@ -708,7 +769,10 @@ export function createAudio(options = {}) {
     dispose: safe(() => {
       dead = true;
       if (timer) clearInterval(timer);
+      announcer.stop();
       stopAllLoops();
+      setAmbience(null);
+      bank.stop();
       if (current && usable()) retire(current, 0.05);
       current = null;
       if (!injected && typeof window !== 'undefined') {
@@ -723,6 +787,7 @@ export function createAudio(options = {}) {
       get context() { return ctx; },
       get graph() { return g; },
       get track() { return current && current.name; },
+      announcer,
       /** Sounds audible right now. */
       get voices() { return ctx ? voices.filter((v) => v.start <= ctx.currentTime + 0.05 && v.end > ctx.currentTime).length : 0; },
       /** Sounds audible now or booked for later. */
@@ -730,6 +795,10 @@ export function createAudio(options = {}) {
       get loops() { return activeLoops.size; },
       get pending() { return queue.length; },
       song: getSong,
+      /** Recorded effects: decode and play counts. Offline tests call loadSamples() themselves. */
+      samples: bank.stats,
+      loadSamples,
+      get ambience() { return ambient && ambient.name; },
       sample: (name, v = 0) => makeSample(sfxKey(name, v), () => RECIPES[name].make(v)),
       prepareSong: prepareSongNow,
       /** Offline rendering: put every note up to `seconds` on the timeline. */

@@ -52,8 +52,8 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-function dataTexture(data, size, repeat) {
-  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+function dataTexture(data, size, repeat, height = size) {
+  const t = new THREE.DataTexture(data, size, height, THREE.RGBAFormat);
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
@@ -116,18 +116,19 @@ function cloudAtlas() {
   return dataTexture(data, W, false);
 }
 
-/** 2x2 atlas of light shapes: 0 soft glow, 1 star flare, 2 ring, 3 comic impact burst. R = white-hot, A = shape. */
+/** 4x2 atlas of light shapes: 0 soft glow, 1 star flare, 2 (ring, drawn in the shader), 3 impact burst, 4 heart,
+ *  5 paper, 6 snowflake, 7 lens streak. R = white-hot, A = shape. */
 function glowAtlas() {
-  const S = 256, W = S * 2;
-  const data = new Uint8Array(W * W * 4);
+  const S = 256, W = S * 4, HT = S * 2;
+  const data = new Uint8Array(W * HT * 4);
   const r = makeRng(55);
   const spikes = [];
   for (let i = 0; i < 13; i++) {
     spikes.push((i / 13) * Math.PI * 2 + r() * 0.3, (i % 2 ? 0.2 : 0.44) + r() * 0.16, 0.14 + r() * 0.12);
   }
   const e42 = Math.exp(-4.2);
-  for (let cell = 0; cell < 4; cell++) {
-    const ox = (cell % 2) * S, oy = Math.floor(cell / 2) * S;
+  for (let cell = 0; cell < 8; cell++) {
+    const ox = (cell % 4) * S, oy = Math.floor(cell / 4) * S;
     for (let y = 0; y < S; y++) {
       for (let x = 0; x < S; x++) {
         const px = (x / (S - 1)) * 2 - 1, py = (y / (S - 1)) * 2 - 1;
@@ -146,11 +147,27 @@ function glowAtlas() {
           const d1 = (Math.exp(-Math.abs(px - py) * 40) + Math.exp(-Math.abs(px + py) * 40)) * dg * dg * 0.8;
           a = clamp01(core + halo + sx + sy + d1) * (1 - smooth(0.85, 1, d));
           hot = clamp01(core * 1.4 + (sx + sy) * Math.exp(-d * d * 5) * 0.7);
+        } else if (cell === 4) {
+          const hx = Math.abs(px) * 1.25, hy = py * 1.25 + 0.12 - Math.sqrt(hx) * 0.62;
+          const q = Math.hypot(hx, hy);
+          a = 1 - smooth(0.74, 0.8, q);
+          hot = clamp01(Math.exp(-((px + 0.3) ** 2 + (py - 0.33) ** 2) * 60) * 1.2 + smooth(0.6, 0.76, q) * 0.5);
+        } else if (cell === 5) {
+          a = (1 - smooth(0.52, 0.56, Math.abs(px))) * (1 - smooth(0.7, 0.74, Math.abs(py)));
+          hot = 0.15 + (Math.abs(((py * 6) % 1 + 1) % 1 - 0.5) < 0.18 && Math.abs(px) < 0.4 ? 0 : 0.5);
+        } else if (cell === 6) {
+          const th = Math.atan2(py, px), k = Math.PI / 3;
+          const w = Math.abs(((th % k) + k) % k - k / 2);
+          const sx = d * Math.cos(w), sy = d * Math.sin(w);
+          let l = Math.exp(-sy * 46) * (1 - smooth(0.8, 0.9, sx));
+          for (const at of [0.38, 0.62]) l = Math.max(l, Math.exp(-Math.abs(sx - at - sy * 0.6) * 44) * (1 - smooth(0.16, 0.24, sy)));
+          a = clamp01(l * 1.3 + Math.exp(-d * d * 12) * 0.3);
+          hot = clamp01(l);
+        } else if (cell === 7) {
+          a = clamp01((Math.exp(-Math.abs(py) * 60) + Math.exp(-Math.abs(py) * 16) * 0.25) * Math.pow(Math.max(0, 1 - Math.abs(px)), 2) * 1.2);
+          hot = clamp01(Math.exp(-Math.abs(py) * 80) * Math.exp(-px * px * 9));
         } else if (cell === 2) {
-          const q = (d - 0.8) / 0.065, q2 = (d - 0.74) / 0.2;
-          a = clamp01(Math.exp(-q * q) + Math.exp(-q2 * q2) * 0.28) * (1 - smooth(0.93, 1, d));
-          const q3 = (d - 0.81) / 0.028;
-          hot = Math.exp(-q3 * q3) * 0.55;
+          a = 0;
         } else {
           const th = Math.atan2(py, px);
           let ext = 0;
@@ -172,7 +189,7 @@ function glowAtlas() {
       }
     }
   }
-  return dataTexture(data, W, false);
+  return dataTexture(data, W, false, HT);
 }
 
 /** Tiling noise for energy flow, flames and breakup. R coarse, G fine, B ridged. */

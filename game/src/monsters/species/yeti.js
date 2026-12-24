@@ -261,6 +261,7 @@ export default {
   tongueOut: 0.8,
   earFlop: 0.1,
   lids: { open: -0.95, closed: 0.95, tilt: 0.36, lowerOpen: 0.95, lowerClosed: -0.1 },
+  fur: { length: 1.9, body: (x, y, z) => (y > 12 && z > 2 && Math.abs(x) < 3 && y < 18.5 ? 0.6 : Math.abs(x) > 8 ? 1.15 : 1), face: 0.45, paw: 1, minRough: 0.7, density: 0.78, stand: 0.55, comb: 0.85, root: 0.4, tip: 1.2, sheen: 0.6, through: 0.45, clump: 0.6 },
   material: { pattern: 'fur', bump: 0.08, rim: 0x9fd4ff, rimStrength: 0.36, rimPower: 2.8, fill: 0x18223a, ground: 0x0a0c14 },
   eyes: { irisInner: 0x9ff2ff, irisOuter: 0x0a7ee0, sclera: 0x06182a, irisSize: 0.82, pupil: [0.2, 0.2], glow: 0.7, ring: 0x04305a, variantInner: 0xffe0b0, variantOuter: 0xff4020 },
   stance: {

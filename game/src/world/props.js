@@ -2,6 +2,7 @@
 // lamp posts and rooftop hardware. One instanced mesh per kind.
 import * as THREE from 'three';
 import { Geo, chunkGeometry, rng } from './util.js';
+import { RUBBLE_GLSL } from './debris.js';
 
 const _m = new THREE.Matrix4();
 const _p = new THREE.Vector3();
@@ -13,84 +14,197 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 const DARK = 0x0b0c10, GLASS = 0x0d1420, CHROME = 0x9aa0a8;
 
+// Surface hints travel in the glow attribute as negative numbers: red = roughness, green = leaf, blue = broken masonry.
+const PAINT = { glow: 0xff0000, k: -0.36 }, SHINY = { glow: 0xff0000, k: -0.14 }, LEAF = { glow: 0x00ff00, k: -1 }, STONE = { glow: 0x0000ff, k: -1 };
+
+let fine = true; // false while building for low quality: fewer triangles
+
 function wheels(g, hw, y, zs, r = 0.75) {
   for (const z of zs) {
     for (const x of [-hw, hw]) {
-      g.cyl(r, r, 0.55, 10, 0x08080a, { x, y, z, rz: Math.PI / 2 });
-      g.cyl(r * 0.45, r * 0.45, 0.62, 8, CHROME, { x, y, z, rz: Math.PI / 2 });
+      const s = Math.sign(x);
+      if (!fine) {
+        g.cyl(r, r, 0.55, 10, 0x08080a, { x, y, z, rz: Math.PI / 2 });
+        g.cyl(r * 0.45, r * 0.45, 0.62, 6, CHROME, { x, y, z, rz: Math.PI / 2 });
+        continue;
+      }
+      g.cyl(r, r, 0.55, 16, 0x08080a, { x, y, z, rz: Math.PI / 2 });
+      g.cyl(r * 0.62, r * 0.62, 0.62, 12, 0x2a2c32, { x, y, z, rz: Math.PI / 2, ...PAINT });
+      for (let i = 0; i < 5; i++) g.box(0.66, r * 1.15, 0.13, CHROME, { x, y, z, rx: (i / 5) * Math.PI, ...PAINT });
+      g.cyl(r * 0.2, r * 0.2, 0.7, 8, CHROME, { x: x + s * 0.02, y, z, rz: Math.PI / 2, ...PAINT });
     }
   }
 }
 
 function lamps(g, hw, y, zf, zb) {
   for (const x of [-hw, hw]) {
-    g.box(0.75, 0.34, 0.12, 0xfff6d8, { x, y, z: zf, glow: 0xfff0c0, k: 1.5 });
-    g.box(0.8, 0.3, 0.12, 0x701010, { x, y, z: zb, glow: 0xff1a10, k: 1.2 });
+    g.box(0.9, 0.44, 0.1, CHROME, { x, y, z: zf - 0.03, ...PAINT });
+    g.box(0.72, 0.3, 0.14, 0xfff6d8, { x, y, z: zf, glow: 0xfff0c8, k: 3 });
+    g.box(0.85, 0.28, 0.14, 0x701010, { x, y, z: zb, glow: 0xff1408, k: 1.9 });
   }
+}
+
+/** Side outline [z, y] pushed out to width w, with rounded edges. */
+function slab(g, pts, w, color, o = {}, bevel = 0.12, arches = null) {
+  if (!fine) { bevel = 0; if (arches) arches = null; }
+  const sh = new THREE.Shape();
+  sh.moveTo(pts[0][0], pts[0][1]);
+  if (arches) for (const [z, r] of arches) { sh.lineTo(z - r, pts[0][1]); sh.absarc(z, pts[0][1], r, Math.PI, 0, true); }
+  for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 6 });
+  geo.translate(0, 0, -(w - bevel * 2) / 2);
+  geo.rotateY(-Math.PI / 2);
+  g.add(geo, color, o);
+}
+
+/** Bodywork shared by the ordinary cars: shell with wheel arches, glasshouse, pillars, trim. */
+function coupe(g, { w = 3.6, z0 = -4.05, z1 = 4.05, hood = 0.3, deck = 0.36, cab = [1.75, 0.55, -1.9, -3.0], top = 1.42, wheel = 2.5, r = 0.95 }) {
+  const yb = -0.95;
+  slab(g, [[z0 + 0.1, yb], [z1 - 0.1, yb], [z1, -0.45], [z1 - 0.12, hood - 0.2], [cab[0], hood + 0.12], [cab[3], deck + 0.08], [z0 + 0.12, deck - 0.05], [z0, -0.3]],
+    w, 0xffffff, PAINT, 0.14, [[-wheel, r], [wheel, r]]);
+  slab(g, [[cab[0], hood], [cab[1], top], [cab[2], top], [cab[3], deck]], w - 0.5, GLASS, SHINY, 0.1);
+  slab(g, [[cab[1] + 0.12, top - 0.05], [cab[1] - 0.2, top + 0.13], [cab[2] + 0.2, top + 0.13], [cab[2] - 0.12, top - 0.05]], w - 0.42, 0xffffff, PAINT, 0.08);
+  const hx = w / 2 - 0.27;
+  for (const x of [-hx, hx]) {
+    g.beam(x, hood + 0.05, cab[0], x, top, cab[1], 0.13, 0xffffff, PAINT);
+    g.beam(x, deck, cab[3], x, top, cab[2], 0.2, 0xffffff, PAINT);
+    g.beam(x, hood, (cab[0] + cab[3]) / 2 + 0.2, x, top, (cab[0] + cab[3]) / 2 + 0.2, 0.14, 0x101014);
+    if (!fine) continue;
+    const s = Math.sign(x);
+    g.box(0.36, 0.24, 0.2, 0xffffff, { x: s * (w / 2 + 0.12), y: hood + 0.25, z: cab[0] - 0.35, ...PAINT });
+    g.box(0.05, 0.05, z1 - z0 - 1.2, CHROME, { x: s * (w / 2 + 0.01), y: -0.05, ...PAINT });
+    for (const z of [cab[0] - 0.5, (cab[0] + cab[3]) / 2 + 0.2]) g.box(0.03, 0.8, 0.05, DARK, { x: s * (w / 2 + 0.005), y: -0.3, z });
+  }
+  if (!fine) return;
+  // bumpers, grille, number plates
+  g.box(w - 0.2, 0.32, 0.3, 0x24262c, { y: -0.78, z: z1 - 0.06 });
+  g.box(w - 0.2, 0.32, 0.3, 0x24262c, { y: -0.78, z: z0 + 0.06 });
+  g.box(w * 0.36, 0.34, 0.1, DARK, { y: -0.32, z: z1 });
+  for (let i = 0; i < 3; i++) g.box(w * 0.36, 0.04, 0.14, CHROME, { y: -0.43 + i * 0.11, z: z1, ...PAINT });
+  g.box(0.9, 0.26, 0.08, 0xe8e6da, { y: -0.45, z: z0 - 0.01 });
+}
+
+/** A ball of loose leaves (two-sided triangles) whose normals point outwards, so it shades like one soft mass. */
+function leaves(g, cx, cy, cz, r, n, colors, seed, { flat = 1, size = 0.75, droop = 0 } = {}) {
+  const rand = rng(seed), pos = colors.map(() => []), nor = colors.map(() => []);
+  const N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    N.set(rand() - 0.5, rand() - 0.42, rand() - 0.5).normalize();
+    P.copy(N).multiplyScalar(r * (0.82 + rand() * 0.3));
+    P.y *= flat;
+    A.set(rand() - 0.5, rand() - 0.5 - droop, rand() - 0.5).normalize();
+    B.crossVectors(N, A).normalize();
+    const k = Math.min(colors.length - 1, Math.max(0, Math.floor((N.y * 0.5 + 0.5) * colors.length + (rand() - 0.5) * 1.3)));
+    const s = size * (0.7 + rand() * 0.7);
+    const tri = [[-0.5, 0], [0.5, 0], [0, 1.15]].map(([a, b]) => V.copy(P).addScaledVector(B, a * s).addScaledVector(A, b * s).toArray());
+    for (const q of [0, 1, 2, 2, 1, 0]) {
+      pos[k].push(tri[q][0] + cx, tri[q][1] + cy, tri[q][2] + cz);
+      nor[k].push(N.x, N.y, N.z);
+    }
+  }
+  colors.forEach((c, k) => {
+    if (!pos[k].length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos[k], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor[k], 3));
+    g.add(geo, c, LEAF);
+  });
+}
+
+/** One skirt of a fir tree: a cone with a ragged, drooping hem. */
+function skirt(g, r, h, y, color, seed) {
+  const rand = rng(seed), seg = 22, geo = new THREE.ConeGeometry(r, h, seg, 2);
+  const p = geo.attributes.position;
+  const jag = Array.from({ length: seg + 1 }, (_, i) => (i % 2 ? 0.76 : 1.06) + rand() * 0.12);
+  for (let i = 0; i < p.count; i++) {
+    const rr = Math.hypot(p.getX(i), p.getZ(i));
+    if (rr < 1e-3) continue;
+    const a = Math.round(((Math.atan2(p.getX(i), p.getZ(i)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * seg) % seg;
+    const k = rr > r * 0.7 ? jag[a] : 0.86;
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) - (rr > r * 0.7 ? (k - 0.76) * h * 0.35 : 0), p.getZ(i) * k);
+  }
+  geo.computeVertexNormals();
+  g.add(geo, color, { y, ...LEAF });
+}
+
+function fir(hi, snow) {
+  const g = new Geo(true);
+  g.cyl(0.35, 0.55, 3, 8, 0x3d2a1e, { y: -4.5 });
+  const n = hi ? 7 : 3;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), r = 3.4 - 2.5 * t, h = hi ? 2.9 - 0.7 * t : 4.4 - t, y = -2.4 + (hi ? 6.9 : 5.6) * t;
+    const c = new THREE.Color(0x173f28).lerp(new THREE.Color(0x35784a), t);
+    skirt(g, r, h, y, c, 40 + i);
+    if (snow) skirt(g, r * 0.8, h * 0.78, y + h * 0.17, 0xe6f0ff, 40 + i);
+  }
+  return g.build();
 }
 
 const BUILDERS = {
   sedan: () => {
     const g = new Geo(true);
-    g.box(3.6, 1.1, 8.0, 0xffffff, { y: -0.2 });
-    g.box(3.66, 0.35, 8.1, DARK, { y: -0.75 });
-    g.box(3.25, 1.05, 4.2, GLASS, { y: 0.83, z: -0.5 });
-    g.box(3.3, 0.16, 3.2, 0xffffff, { y: 1.42, z: -0.6 });
-    for (const x of [-1.62, 1.62]) g.box(0.12, 1.05, 0.22, 0xffffff, { x, y: 0.85, z: -0.5 });
-    lamps(g, 1.2, -0.1, 4.02, -4.02);
-    wheels(g, 1.7, -0.72, [2.5, -2.5]);
+    coupe(g, {});
+    lamps(g, 1.25, -0.2, 4.03, -4.03);
+    wheels(g, 1.6, -0.72, [2.5, -2.5]);
     return g.build();
   },
   taxi: () => {
     const g = new Geo(true);
-    g.box(3.6, 1.1, 8.0, 0xffffff, { y: -0.2 });
-    g.box(3.66, 0.35, 8.1, DARK, { y: -0.75 });
-    g.box(3.25, 1.05, 4.2, GLASS, { y: 0.83, z: -0.5 });
-    g.box(3.3, 0.16, 3.2, 0xffffff, { y: 1.42, z: -0.6 });
-    g.box(1.5, 0.55, 0.7, 0x201800, { y: 1.75, z: -0.5, glow: 0xffc830, k: 2.2 });
-    for (let i = -3; i < 4; i++) g.box(3.68, 0.22, 0.45, DARK, { y: -0.12, z: i * 1.0 });
-    lamps(g, 1.2, -0.1, 4.02, -4.02);
-    wheels(g, 1.7, -0.72, [2.5, -2.5]);
+    coupe(g, {});
+    g.box(1.6, 0.16, 0.8, DARK, { y: 1.62, z: -0.6 });
+    g.box(1.5, 0.5, 0.6, 0x201800, { y: 1.92, z: -0.6, glow: 0xffc030, k: 2.4 });
+    for (let i = -7; i < 8; i++) for (const x of [-1.81, 1.81]) g.box(0.04, 0.17, 0.22, i % 2 ? DARK : 0xf0f0f0, { x, y: 0.06 + (i % 2 ? 0.08 : -0.08), z: i * 0.24 - 0.2 });
+    lamps(g, 1.25, -0.2, 4.03, -4.03);
+    wheels(g, 1.6, -0.72, [2.5, -2.5]);
     return g.build();
   },
   sports: () => {
     const g = new Geo(true);
-    g.box(3.7, 0.8, 8.2, 0xffffff, { y: -0.3 });
-    g.box(3.5, 0.4, 2.6, 0xffffff, { y: 0.14, z: 2.4, rx: 0.1 });
-    g.box(3.1, 0.75, 2.8, GLASS, { y: 0.5, z: -0.7 });
-    g.box(2.9, 0.12, 1.9, 0xffffff, { y: 0.92, z: -0.9 });
-    g.box(3.8, 0.14, 0.9, 0xffffff, { y: 0.55, z: -3.7 });
-    for (const x of [-1.5, 1.5]) g.box(0.2, 0.55, 0.3, DARK, { x, y: 0.25, z: -3.7 });
-    lamps(g, 1.3, -0.25, 4.12, -4.12);
-    wheels(g, 1.75, -0.68, [2.6, -2.6], 0.72);
+    coupe(g, { w: 3.75, z0: -4.1, z1: 4.2, hood: 0.02, deck: 0.22, cab: [1.6, -0.1, -1.7, -3.3], top: 1.0, wheel: 2.6 });
+    g.box(3.7, 0.12, 0.8, 0xffffff, { y: 0.78, z: -3.75, rx: 0.12, ...PAINT });
+    for (const x of [-1.4, 1.4]) g.box(0.12, 0.5, 0.4, DARK, { x, y: 0.5, z: -3.7 });
+    for (const x of [-0.35, 0.35]) slab(g, [[4.0, -0.2], [1.7, 0.18], [1.7, 0.2], [4.0, -0.16]].map(([z, y]) => [z, y + 0.03]), 0.34, 0xf4f4f4, { x, ...PAINT }, 0.01);
+    lamps(g, 1.35, -0.38, 4.15, -4.1);
+    wheels(g, 1.65, -0.68, [2.6, -2.6], 0.76);
     return g.build();
   },
   pickup: () => {
     const g = new Geo(true);
-    g.box(3.8, 1.1, 8.6, 0xffffff, { y: -0.2 });
-    g.box(3.7, 1.5, 2.8, GLASS, { y: 1.05, z: 0.9 });
-    g.box(3.75, 0.18, 2.6, 0xffffff, { y: 1.85, z: 0.8 });
-    for (const x of [-1.8, 1.8]) g.box(0.2, 0.8, 3.4, 0xffffff, { x, y: 0.7, z: -2.4 });
-    g.box(3.8, 0.8, 0.2, 0xffffff, { y: 0.7, z: -4.2 });
-    lamps(g, 1.3, -0.1, 4.32, -4.32);
-    wheels(g, 1.85, -0.75, [2.7, -2.8], 0.9);
+    const yb = -0.85;
+    slab(g, [[-4.3, yb], [4.3, yb], [4.4, 0.1], [4.2, 0.55], [2.3, 0.75], [-4.3, 0.75]], 3.85, 0xffffff, PAINT, 0.13, [[-2.8, 1.12], [2.7, 1.12]]);
+    slab(g, [[2.2, 0.7], [1.5, 1.85], [-0.5, 1.85], [-0.7, 0.7]], 3.4, GLASS, SHINY, 0.1);
+    slab(g, [[1.6, 1.8], [1.4, 2.02], [-0.45, 2.02], [-0.6, 1.8]], 3.5, 0xffffff, PAINT, 0.08);
+    for (const x of [-1.6, 1.6]) {
+      g.beam(x, 0.7, 2.2, x, 1.85, 1.5, 0.14, 0xffffff, PAINT);
+      g.beam(x, 0.7, -0.65, x, 1.85, -0.5, 0.24, 0xffffff, PAINT);
+      g.box(0.2, 0.3, 3.4, 0xffffff, { x: x * 1.12, y: 0.85, z: -2.5, ...PAINT });
+    }
+    g.box(3.0, 0.1, 3.2, DARK, { y: 0.78, z: -2.5 });
+    g.box(1.3, 0.9, 1.3, 0x7a5a38, { x: -0.6, y: 1.2, z: -2.9 });
+    g.cyl(0.4, 0.4, 1.0, 10, 0xc84a20, { x: 0.8, y: 1.25, z: -1.9 });
+    g.box(1.7, 0.5, 0.1, DARK, { y: 0.0, z: 4.36 });
+    g.box(3.7, 0.36, 0.34, CHROME, { y: -0.65, z: 4.35, ...PAINT });
+    g.box(3.7, 0.36, 0.34, CHROME, { y: -0.65, z: -4.3, ...PAINT });
+    lamps(g, 1.4, 0.05, 4.38, -4.32);
+    wheels(g, 1.72, -0.75, [2.7, -2.8], 0.92);
     return g.build();
   },
   limo: () => {
     const g = new Geo(true);
-    g.box(3.6, 1.1, 14, 0xffffff, { y: -0.2 });
-    g.box(3.66, 0.3, 14.1, CHROME, { y: -0.72 });
-    g.box(3.3, 0.95, 9.4, GLASS, { y: 0.8, z: -0.7, glow: 0xff5ad0, k: 0.25 });
-    g.box(3.35, 0.16, 8.8, 0xffffff, { y: 1.34, z: -0.7 });
-    for (let i = 0; i < 5; i++) g.box(3.4, 0.95, 0.24, 0xffffff, { y: 0.8, z: -5 + i * 2.2 });
-    lamps(g, 1.2, -0.1, 7.02, -7.02);
-    wheels(g, 1.7, -0.72, [5, -5]);
+    coupe(g, { z0: -7.05, z1: 7.05, cab: [4.7, 3.6, -4.9, -5.9], wheel: 5 });
+    g.box(3.14, 0.5, 8.0, 0x180a20, { y: 0.9, z: -0.7, glow: 0xc040d0, k: 0.22 });
+    for (let i = 0; i < 5; i++) g.box(3.2, 1.0, 0.2, 0xffffff, { y: 0.88, z: -4.4 + i * 1.9, ...PAINT });
+    g.box(3.66, 0.12, 13, CHROME, { y: -0.55, ...PAINT });
+    lamps(g, 1.25, -0.2, 7.03, -7.03);
+    wheels(g, 1.6, -0.72, [5, -5]);
     return g.build();
   },
   bus: () => {
     const g = new Geo(true);
-    g.box(4.6, 3.6, 17, 0xffffff, { y: 0.15 });
-    g.box(4.66, 0.4, 17.1, DARK, { y: -1.55 });
+    slab(g, [[-8.4, -1.65], [8.4, -1.65], [8.55, 0.2], [8.2, 1.95], [-8.45, 1.95]], 4.6, 0xffffff, PAINT, 0.16, [[-5.2, 1.25], [5.6, 1.25]]);
+    g.box(4.63, 0.3, 16.2, 0xf4f4f4, { y: -0.35 });
+    for (const x of [-2.5, 2.5]) g.box(0.3, 0.8, 0.25, DARK, { x, y: 1.2, z: 8.6 });
     g.box(4.68, 1.35, 15.4, 0x20242c, { y: 0.8, z: -0.3, glow: 0xffe0a8, k: 0.55 });
     for (let i = 0; i < 8; i++) g.box(4.72, 1.4, 0.22, 0xffffff, { y: 0.8, z: -7.2 + i * 2.05 });
     g.box(4.2, 1.9, 0.14, 0x20242c, { y: 0.55, z: 8.52, glow: 0xffe8c0, k: 0.3 });
@@ -146,44 +260,59 @@ const BUILDERS = {
     g.sphere(0.25, 8, 6, 0x701010, { y: 1.65, z: 1.65, glow: 0xff2010, k: 3 });
     return g.build();
   },
-  tree: () => {
+  tree: (hi) => {
     const g = new Geo(true);
-    g.cyl(0.35, 0.55, 4, 7, 0x4a3323, { y: -3 });
-    g.ico(3.0, 1, 0x2f6b34, { y: 0.8 });
-    g.ico(2.3, 1, 0x3d7f3a, { x: 1.4, y: 2.0, z: 0.6 });
-    g.ico(2.0, 1, 0x28582e, { x: -1.5, y: 1.6, z: -0.8 });
-    g.ico(1.7, 1, 0x4a8c40, { x: -0.2, y: 3.2, z: 0.2 });
+    g.cyl(0.32, 0.6, 4.4, 8, 0x4a3323, { y: -2.9 });
+    g.beam(0, -1.6, 0, 1.5, 1.2, 0.6, 0.28, 0x4a3323);
+    g.beam(0, -1.8, 0, -1.5, 0.9, -0.8, 0.26, 0x4a3323);
+    const cols = [0x1a4220, 0x2c6a30, 0x4c8f3a, 0x7fb04a];
+    [[0, 0.8, 0, 2.7], [1.5, 2.0, 0.7, 2.0], [-1.6, 1.6, -0.8, 1.8], [-0.2, 3.3, 0.2, 1.6], [0.4, 1.2, -1.7, 1.6]].forEach(([x, y, z, r], i) => {
+      g.ico(r * 0.86, 1, 0x1f4d26, { x, y, z, ...LEAF });
+      if (hi) leaves(g, x, y, z, r, 60 + ((r * 40) | 0), cols, 70 + i);
+    });
     return g.build();
   },
-  pine: () => {
-    const g = new Geo(true);
-    g.cyl(0.35, 0.55, 3, 7, 0x3d2a1e, { y: -4.5 });
-    g.cone(3.2, 4.6, 9, 0x1e4a30, { y: -1.4 });
-    g.cone(2.6, 4.0, 9, 0x24593a, { y: 0.9 });
-    g.cone(1.9, 3.8, 9, 0x2a6642, { y: 3.2 });
-    return g.build();
-  },
+  pine: (hi) => fir(hi, false),
   palm: () => {
     const g = new Geo(true);
     g.cyl(0.42, 0.62, 4, 7, 0x8a6a48, { y: -4 });
     g.cyl(0.36, 0.42, 4, 7, 0x7d5f40, { x: 0.18, y: 0 });
     g.cyl(0.3, 0.36, 3.2, 7, 0x8a6a48, { x: 0.45, y: 3.4, rz: -0.1 });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const tip = i % 2 ? -1.0 : 0.3;
-      g.beam(0.6, 5.0, 0, 0.6 + Math.cos(a) * 2.4, 5.9, Math.sin(a) * 2.4, 0.75, 0x3f7a2c, { thickZ: 0.16 });
-      g.beam(0.6 + Math.cos(a) * 2.4, 5.9, Math.sin(a) * 2.4, 0.6 + Math.cos(a) * 4.6, 4.9 + tip, Math.sin(a) * 4.6, 0.6, 0x4f8f34, { thickZ: 0.12 });
+    // arching fronds: a chain of folded leaflets
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + (i % 2) * 0.2, c = Math.cos(a), s = Math.sin(a), up = i % 2 ? 0.7 : 1.5;
+      let px = 0.6, py = 5.0, pz = 0;
+      for (let k = 1; k <= 4; k++) {
+        const t = k / 4, r = 5.0 * t, y = 5.0 + up * Math.sin(t * 2.4) * 1.3 - t * t * 2.6;
+        const x = 0.6 + c * r, z = s * r, w = [0.9, 1.25, 1.0, 0.45][k - 1];
+        g.beam(px, py, pz, x, y, z, w, k > 2 ? 0x5fa03c : 0x3f7a2c, { thickZ: 0.1, ...LEAF });
+        px = x; py = y; pz = z;
+      }
     }
     g.ico(0.75, 0, 0x6b4a2a, { x: 0.6, y: 4.9 });
     return g.build();
   },
   lamp: () => {
     const g = new Geo(true);
-    g.cyl(0.22, 0.34, 9, 7, 0x22252c, { y: -0.2 });
-    g.cyl(0.6, 0.75, 0.6, 8, 0x22252c, { y: -4.4 });
-    g.box(2.4, 0.18, 0.18, 0x22252c, { x: 1.1, y: 4.15 });
-    g.box(1.1, 0.4, 0.7, 0x22252c, { x: 2.2, y: 4.2 });
-    g.box(0.9, 0.22, 0.55, 0xfff0c8, { x: 2.2, y: 3.9, glow: 0xffc870, k: 2.2 });
+    const iron = 0x22252c;
+    g.cyl(0.18, 0.3, 8.6, 10, iron, { y: -0.4 });
+    g.cyl(0.5, 0.72, 0.9, 10, iron, { y: -4.2 });
+    g.cyl(0.36, 0.5, 0.3, 10, iron, { y: -3.6 });
+    let px = 0, py = 3.8;
+    for (let i = 1; i <= 5; i++) {   // swan neck
+      const a = (i / 5) * 1.5, x = 1.5 * (1 - Math.cos(a)), y = 3.8 + 0.6 * Math.sin(a);
+      g.beam(px, py, 0, x, y, 0, 0.17, iron);
+      px = x; py = y;
+    }
+    g.cyl(0.35, 0.75, 0.42, 12, iron, { x: 2.0, y: 4.2 });
+    g.cyl(0.6, 0.6, 0.14, 12, 0xfff0c8, { x: 2.0, y: 3.95, glow: 0xffc870, k: 3 });
+    // street furniture that shows how big everything else is: banner, litter bin, parking sign
+    g.box(0.08, 2.4, 1.0, 0x6a2a9a, { x: 0, y: 1.6, z: 0.75 });
+    g.box(0.1, 0.4, 0.6, 0xffd060, { x: 0, y: 1.9, z: 0.75 });
+    for (const y of [0.36, 2.84]) g.box(0.07, 0.07, 1.2, iron, { y, z: 0.65 });
+    g.cyl(0.42, 0.36, 1.2, 10, 0x2e5a46, { x: -0.9, y: -4.0 });
+    g.cyl(0.46, 0.46, 0.14, 10, 0x15181c, { x: -0.9, y: -3.36 });
+    g.box(0.06, 0.8, 0.6, 0x2a62c8, { x: 0.02, y: -0.9, z: -0.4 });
     return g.build();
   },
   globe: () => {
@@ -195,7 +324,8 @@ const BUILDERS = {
     g.sphere(0.72, 10, 8, 0xfff2d0, { y: 4.4, glow: 0xffd08a, k: 1.35 });
     return g.build();
   },
-  snowpine: () => {
+  snowpine: (hi) => {
+    if (hi) return fir(true, true);
     const g = new Geo(true);
     g.cyl(0.35, 0.55, 3, 7, 0x3d2a1e, { y: -4.5 });
     for (const [r, h, y, c] of [[3.2, 4.6, -1.4, 0x1c4a34], [2.6, 4.0, 0.9, 0x22583c], [1.9, 3.8, 3.2, 0x286445]]) {
@@ -282,11 +412,94 @@ const BUILDERS = {
   },
   rubble: () => {
     const g = new Geo(true);
-    g.add(chunkGeometry(31), 0xffffff, { sx: 4.4, sy: 3.4, sz: 4.0 });
-    g.add(chunkGeometry(8), 0x8a8078, { x: 1.4, y: 1.2, sx: 2.4, sy: 2.2, sz: 2.4 });
+    g.add(chunkGeometry(31), 0xffffff, { sx: 4.4, sy: 3.4, sz: 4.0, ...STONE });
+    g.add(chunkGeometry(8), 0xffffff, { x: 1.4, y: 1.2, sx: 2.4, sy: 2.2, sz: 2.4, ...STONE });
+    for (const [z, e, y] of [[-1, 3.2, 0.3], [0.2, 2.9, -0.4], [1.1, 3.4, 0.1]]) {
+      const d = z > 0 ? -1 : 1;
+      g.beam(0, y, z, d * e, y + 0.2, z, 0.14, 0x4a2212);
+      g.beam(d * e, y + 0.2, z, d * (e + 0.5), y + 1.0, z + 0.2, 0.14, 0x4a2212);
+    }
     return g.build();
   },
 };
+
+// Light each kind throws around itself. halo: [x, y, z, size, colour, strength, facing z], pool: [x, z, half width, half length, colour, strength],
+// shaft: [x, top y, z, colour, strength].
+const HEAD = 0xffe6b0, TAIL = 0xff1a0c, WARM = 0xffc070;
+const beams = (hw, y, zf, zb) => ({
+  halo: [[-hw, y, zf + 0.15, 1.5, HEAD, 0.75, 1], [hw, y, zf + 0.15, 1.5, HEAD, 0.75, 1], [-hw, y, zb - 0.15, 1.0, TAIL, 0.6, -1], [hw, y, zb - 0.15, 1.0, TAIL, 0.6, -1]],
+  pool: [[-hw * 0.8, zf + 5.2, 2.6, 5.6, HEAD, 0.3], [hw * 0.8, zf + 5.2, 2.6, 5.6, HEAD, 0.3], [0, zb - 1.6, 2.8, 2.4, TAIL, 0.28]],
+});
+const LIGHTS = {
+  sedan: beams(1.25, -0.2, 4.03, -4.03), taxi: beams(1.25, -0.2, 4.03, -4.03), sports: beams(1.35, -0.38, 4.15, -4.1),
+  pickup: beams(1.4, 0.05, 4.38, -4.32), limo: beams(1.25, -0.2, 7.03, -7.03), bus: beams(1.6, -0.85, 8.6, -8.55),
+  lamp: { halo: [[2.0, 3.85, 0, 2.6, WARM, 0.7, 0]], shaft: [[2.0, 3.85, 0, WARM, 0.17]] },
+  globe: { halo: [[-1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [0, 4.4, 0, 2.4, WARM, 0.45, 0]] },
+  candylamp: { halo: [[2.9, 2.3, 0, 2.6, WARM, 0.7, 0]], shaft: [[2.9, 2.2, 0, WARM, 0.14]] },
+  cablecar: { halo: [[0, -0.2, 5.8, 2.2, HEAD, 0.8, 1]], pool: [[0, 9.5, 3, 5, HEAD, 0.3]] },
+  toytrain: { halo: [[0, 1.5, 4.5, 2.2, HEAD, 0.8, 1]], pool: [[0, 8.5, 3, 5, HEAD, 0.3]] },
+};
+
+function lightGeometry(def, halfH, n) {
+  const pos = [], k = [], col = [], idx = [], c = new THREE.Color();
+  const quad = (pts, colour, strength) => {
+    const b = pos.length / 3;
+    c.set(colour).multiplyScalar(strength);
+    for (const p of pts) { pos.push(p[0], p[1], p[2]); k.push(p[3], p[4], p[5], p[6]); col.push(c.r, c.g, c.b); }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  const Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], floor = -halfH + 0.16;
+  // aK: corner x, corner y, size, type (0 pool, 1 halo, 2 / 3 halo that only shines forwards / backwards, 4 shaft)
+  for (const [x, y, z, s, co, st, f] of def.halo || []) quad(Q.map(([a, b]) => [x, y, z, a, b, s, f > 0 ? 2 : f < 0 ? 3 : 1]), co, st);
+  for (const [x, z, w, l, co, st] of def.pool || []) quad([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => [x + a * w, floor, z + b * l, a, b, 0, 0]), co, st);
+  for (const [x, y, z, co, st] of def.shaft || []) quad(Q.map(([a, b]) => [x, b > 0 ? y : floor, z, a, b, b > 0 ? 0.5 : 3.4, 4]), co, st);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aK', new THREE.Float32BufferAttribute(k, 4));
+  g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aOn', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
+  g.setIndex(idx);
+  return g;
+}
+
+const lightMaterial = (night) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  uniforms: { uNight: night },
+  vertexShader: /* glsl */`
+    attribute vec4 aK; attribute vec3 aCol; attribute float aOn; uniform float uNight;
+    varying vec3 vC; varying vec3 vQ;
+    void main() {
+      mat4 im = modelMatrix * instanceMatrix;
+      vec4 w = im * vec4(position, 1.0);
+      float on = aOn * mix(0.35, 1.0, uNight);
+      vec3 toCam = cameraPosition - w.xyz;
+      toCam /= max(length(toCam), 1e-3);
+      if (aK.w > 1.5 && aK.w < 3.5) {
+        float f = dot(toCam, im[2].xyz) * (aK.w < 2.5 ? 1.0 : -1.0);
+        on *= smoothstep(-0.1, 0.7, f);
+      }
+      vec3 side = cross(vec3(0.0, 1.0, 0.0), toCam);
+      side /= max(length(side), 1e-3);
+      if (aK.w > 3.5) w.xyz += side * aK.x * aK.z;
+      vec4 mv = viewMatrix * w;
+      if (aK.w > 0.5 && aK.w < 3.5) { mv.xy += aK.xy * aK.z; mv.z += 0.5; }
+      vC = aCol * on * exp(mv.z * 0.0035);
+      vQ = vec3(aK.xy, aK.w);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    varying vec3 vC; varying vec3 vQ;
+    void main() {
+      float f;
+      if (vQ.z > 3.5) { float a = clamp(1.0 - vQ.x * vQ.x, 0.0, 1.0); f = a * a * (0.25 + 0.75 * smoothstep(-1.0, 1.0, vQ.y)) * smoothstep(-1.0, -0.6, vQ.y); }
+      else {
+        float r = clamp(1.0 - length(vQ.xy), 0.0, 1.0);
+        f = vQ.z < 0.5 ? r * r * (3.0 - 2.0 * r) : r * r * r + 0.8 * pow(r, 9.0);
+      }
+      gl_FragColor = vec4(vC * f, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
 
 export const PROP_KINDS = {
   sedan: { type: 'car', mass: 1, damage: 70, halfH: 1.4, radius: 3.6, vehicle: true },
@@ -333,6 +546,8 @@ export class Props {
     this.materials = new Map();
     this.geometries = new Map();
     this.glow = { value: 1 };
+    this.night = { value: 1 }; // replaced by the city's uNight
+    this.lightMat = null;
     this.baseMaterial = this._material(0xffffff);
     this.stomped = 0;
   }
@@ -346,13 +561,24 @@ export class Props {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uGlow = glow;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 aGlow;\nvarying vec3 vGlow;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+        .replace('#include <common>', '#include <common>\nattribute vec3 aGlow;\nvarying vec3 vGlow;\nvarying vec3 vLP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;\nvLP = position;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uGlow;\nvarying vec3 vGlow;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uGlow;');
+        .replace('#include <common>', `#include <common>\nuniform float uGlow;\nvarying vec3 vGlow;\nvarying vec3 vLP;\n${RUBBLE_GLSL}`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGlow.b < -0.5) diffuseColor.rgb = rubbleColor(diffuseColor.rgb, vLP / 4.0, 4.0);')
+        .replace('#include <metalnessmap_fragment>', /* glsl */`#include <metalnessmap_fragment>
+          if (vGlow.r < 0.0) roughnessFactor = -vGlow.r;
+          else if (vGlow.g < 0.0 || vGlow.b < 0.0) { roughnessFactor = 0.95; metalnessFactor = 0.0; }`)
+        // nearby neon point lights must not burn glossy paint out to white
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.55));')
+        .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
+          totalEmissiveRadiance += max(vGlow, 0.0) * uGlow;
+          if (vGlow.r < 0.0) {   // a sliver of sky along the curves of paint and glass
+            float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0);
+            totalEmissiveRadiance += vec3(0.30, 0.27, 0.42) * rim * 0.6;
+          }`);
     };
-    m.customProgramCacheKey = () => 'world-prop';
+    m.customProgramCacheKey = () => 'world-prop-2';
     this.materials.set(key, m);
     return m;
   }
@@ -360,7 +586,8 @@ export class Props {
   geometry(kind) {
     let g = this.geometries.get(kind);
     if (!g) {
-      g = BUILDERS[kind]();
+      fine = this.shadows;
+      g = BUILDERS[kind](fine);
       this.geometries.set(kind, g);
     }
     return g;
@@ -402,7 +629,19 @@ export class Props {
       mesh.receiveShadow = true;
       mesh.name = `world-prop-${kind}`;
       this.group.add(mesh);
-      this.kinds.set(kind, { mesh, items, dirty: false });
+      const k = { mesh, items, dirty: false, lights: null };
+      this.kinds.set(kind, k);
+      if (this.shadows && LIGHTS[kind]) {
+        // halos and pools ride on the very same matrices as the props themselves
+        this.lightMat ??= lightMaterial(this.night);
+        const geo = lightGeometry(LIGHTS[kind], PROP_KINDS[kind].halfH, items.length);
+        const l = new THREE.InstancedMesh(geo, this.lightMat, items.length);
+        l.instanceMatrix = mesh.instanceMatrix;
+        l.frustumCulled = false;
+        l.name = `world-light-${kind}`;
+        this.group.add(l);
+        k.lights = l;
+      }
       items.forEach((p, i) => {
         p.inst = i;
         mesh.setColorAt(i, p.color);
@@ -420,15 +659,26 @@ export class Props {
     }
     const k = this.kinds.get(p.kind);
     if (!k) return;
-    if (!p.alive) k.mesh.setMatrixAt(p.inst, ZERO);
-    else {
+    if (!p.alive) {
+      k.mesh.setMatrixAt(p.inst, ZERO);
+      this._lightsOut(p); // halos are sized in view space: a zero matrix leaves them shining at the city centre
+    } else {
       _m.compose(_p.set(p.x, p.y, p.z), p.q, _s.set(1, p.scaleY, 1));
       k.mesh.setMatrixAt(p.inst, _m);
     }
     k.mesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** Wrecked, toppled or airborne things stop lighting the street. */
+  _lightsOut(p) {
+    const l = this.kinds.get(p.kind)?.lights;
+    if (!l || p.inst < 0) return;
+    l.geometry.attributes.aOn.array[p.inst] = 0;
+    l.geometry.attributes.aOn.needsUpdate = true;
+  }
+
   _tint(p, color) {
+    this._lightsOut(p);
     p.color.copy(color);
     const k = this.kinds.get(p.kind);
     if (k && !p.solo) {
@@ -457,6 +707,7 @@ export class Props {
   _launch(p, vx, vy, vz) {
     p.mover = null;
     p.cell = null;
+    this._lightsOut(p);
     p.flying = { vx, vy, vz, axis: new THREE.Vector3(this.rand() - 0.5, this.rand() - 0.5, this.rand() - 0.5).normalize(), w: 2 + this.rand() * 6 };
     if (!this.flying.includes(p)) this.flying.push(p);
   }
@@ -492,6 +743,7 @@ export class Props {
 
   _topple(p, nx, nz) {
     p.wreck = true;
+    this._lightsOut(p);
     const base = p.y - p.def.halfH;
     p.q.setFromAxisAngle(_p.set(nz, 0, -nx).normalize(), Math.PI / 2 - 0.08);
     p.x += nx * p.def.halfH;
@@ -671,8 +923,11 @@ export class Props {
     this.held.length = 0;
     for (const k of this.kinds.values()) {
       k.mesh.dispose();
+      k.lights?.geometry.dispose();
+      k.lights?.removeFromParent();
       k.mesh.removeFromParent();
     }
+    this.lightMat?.dispose();
     for (const g of this.geometries.values()) g.dispose();
     for (const m of this.materials.values()) m.dispose();
   }

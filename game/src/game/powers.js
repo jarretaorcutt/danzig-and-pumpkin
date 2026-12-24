@@ -11,6 +11,14 @@ const TO = new THREE.Vector3();
 const DIR = new THREE.Vector3();
 const P = new THREE.Vector3();
 
+/** Where the camera stands while an ultimate is announced: always the street, looking up (see camera.js). */
+const HERO = { low: 2.4, aim: 0.6, push: 7, pushTime: 0.8, blend: 0.16, fov: 54 };
+const HERO_SHOTS = {
+  nova: { ...HERO, angle: 0.5, distance: 52 },                          // whole body, arms up against the sky
+  megabeam: { ...HERO, angle: 0.4, distance: 42, aim: 0.7, low: 3.5 },  // close on the eyes that are about to fire
+  charge: { ...HERO, angle: 0.3, distance: 50, aim: 0.5, low: 1.9 },    // nearly head on, at the paws that are about to run
+};
+
 export function createSpecial(f) {
   const sp = f.def.special;
   shout(f, sp.name, sp.color);
@@ -34,6 +42,12 @@ export function createUltimate(f) {
   shout(f, ult.name, ult.color);
   f.m.audio.sfx(`roar_${f.id}`, { pan: f.m.pan(f.pos) });
   f.m.ui.announce(ult.name.toUpperCase(), { sub: f.def.name, duration: 1.3, style: 'ultimate' });
+  const action = ultimateAction(f, ult);
+  action.shot = HERO_SHOTS[ult.type] || HERO_SHOTS.nova;
+  return action;
+}
+
+function ultimateAction(f, ult) {
   switch (ult.type) {
     case 'charge': return charge(f, ult);
     case 'megabeam': return beam(f, {
@@ -43,6 +57,8 @@ export function createUltimate(f) {
     default: return nova(f, ult);
   }
 }
+
+const punch = (m, strength) => m.cameraDir.punch(strength, m.game.settings.shake);
 
 function shout(f, name, color) {
   P.set(f.pos.x, f.pos.y + f.height + 2, f.pos.z);
@@ -105,6 +121,7 @@ function beam(f, o) {
           loop = m.audio.loop('beam_loop', { volume: 0.9 });
           m.audio.sfx('beam_start', { pan: m.pan(f.pos) });
           m.shake(o.mega ? 3 : 1.6, 0.3);
+          if (o.mega) punch(m, 0.6);
           mark?.release();
           mark = null;
         }
@@ -149,6 +166,7 @@ function beam(f, o) {
           m.fx.explosion(TO, 2.6);
           m.audio.sfx('explosion', { pan: m.pan(TO) });
           m.shake(4, 0.45);
+          punch(m, 1);
         }
         stopBeam();
       }
@@ -422,6 +440,7 @@ function nova(f, ult) {
   const gap = nine ? 0.095 : 0.27;
   let t = 0, n = 0;
   f.play('ultimate', dur, 0.08);
+  m.cameraDir.hold(84, dur); // stand back far enough to see the rings land
   m.audio.sfx('charge', { pan: m.pan(f.pos), pitch: 0.8 });
   let mark = m.marks.ring(ult.color, start + pulses * gap);
   const aura = m.fx.aura(f.model.root, { color: ult.color, height: f.def.height, radius: f.def.radius * 1.5 });
@@ -450,6 +469,7 @@ function nova(f, ult) {
           m.fx.explosion(P, 3);
           m.audio.sfx('explosion', { pan: m.pan(f.pos) });
           m.shake(5, 0.7);
+          punch(m, 1);
           m.flash(ult.color);
           mark?.release();
           mark = null;

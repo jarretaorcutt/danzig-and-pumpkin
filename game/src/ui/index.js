@@ -1,9 +1,13 @@
 // UI entry point: owns the menu flow (title > menu > mode > monsters > city) and the HUD.
 // Interface is described in ARCHITECTURE.md ("ui/index.js").
 import css from './styles.css';
-import { h } from './dom.js';
+import hudCss from './hud.css';
+import motionCss from './motion.css';
+import { h, pulse } from './dom.js';
 import { createPortraits } from './portraits.js';
-import { createHUD, createBanners } from './hud.js';
+import { createHUD } from './hud.js';
+import { createBanners } from './banners.js';
+import { createSparks, createParallax } from './fx.js';
 import { createTouch } from './touch.js';
 import { loadingScreen, titleScreen, menuScreen } from './screens/front.js';
 import { selectScreen } from './screens/select.js';
@@ -11,13 +15,16 @@ import { cityScreen } from './screens/city.js';
 import { howtoScreen, optionsScreen } from './screens/info.js';
 import { storyScreen, pauseScreen, resultsScreen } from './screens/match.js';
 
+// Screens in menu order, so the page wipe knows which way is forward.
+const DEPTH = ['loading', 'title', 'menu', 'howto', 'options', 'select', 'city', 'storyIntro', 'hud', 'results'];
+
 // How long (ms) a freshly shown screen ignores confirm/start/back, so that one press cannot
 // count twice and players mashing attacks do not skip the results.
 const GUARD = { default: 45, pause: 220, storyIntro: 450, results: 900 };
 
 export function createUI({ root, bus, audio, input, portraits, settings, saveSettings } = {}) {
   const style = document.createElement('style');
-  style.textContent = css;
+  style.textContent = css + hudCss + motionCss; // motion last: it holds the reduced-motion rules
   document.head.appendChild(style);
 
   const stage = h('div', 'dp-root');
@@ -48,11 +55,13 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     bus,
     prefs: { menuIndex: 0, picks: [], p2: false, ffaCount: 4, city: 'reno' },
     portraits: createPortraits(portraits),
+    parallax: createParallax(),
     settings: {
       get: (k) => (k in overrides ? overrides[k] : settings?.[k]),
       set(k, v) {
         overrides[k] = v;
         saveSettings?.({ [k]: v });
+        applyShake();
       },
     },
     isTouch: () => touchSeen,
@@ -99,6 +108,11 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     },
   };
 
+  /** The "screen shake" option also stills the UI's own rattles. */
+  function applyShake() {
+    stage.classList.toggle('dp-no-shake', ctx.settings.get('shake') === false);
+  }
+
   function hold() {
     waiting = true;
     clearTimeout(waitTimer);
@@ -108,10 +122,13 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
   }
 
   const hud = createHUD(ctx);
-  const banners = createBanners();
+  const banners = createBanners(ctx, () => hud.quake());
+  const sparks = createSparks();
+  const wipe = h('div', 'dp-wipe', '<i></i><i></i><i></i><i></i>');
   const touch = createTouch(input);
   const screenLayer = h('div', 'dp-screens');
-  stage.append(hud.el, touch.el, screenLayer, banners.el);
+  stage.append(hud.el, touch.el, screenLayer, banners.el, wipe);
+  applyShake();
 
   const screens = {
     loading: loadingScreen(ctx),
@@ -139,6 +156,7 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
       else if (data !== undefined && screens[name]) {
         shownAt = performance.now();
         screens[name].enter(data);
+        sparks.mount(screens[name].el.querySelector('.dp-fxslot'));
       }
       return;
     }
@@ -172,6 +190,12 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     if (screen) {
       screenLayer.appendChild(screen.el);
       screen.enter(data);
+    }
+    sparks.mount(screen?.el.querySelector('.dp-fxslot'));
+    // Turn the page, except in and out of the pause menu, which should feel instant.
+    if (prev && prev !== 'pause' && name !== 'pause' && returnTo !== 'pause') {
+      wipe.classList.toggle('is-back', DEPTH.indexOf(name) < DEPTH.indexOf(prev));
+      pulse(wipe, 'is-on');
     }
     ctx.portraits.sweep();
   }
@@ -257,7 +281,10 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     },
     update(dt = 0) {
       if (current === 'hud') hud.tick(dt);
-      else if (current) screens[current]?.update?.(dt);
+      else if (current) {
+        screens[current]?.update?.(dt);
+        sparks.update(dt);
+      }
       refreshClock += dt;
       if (refreshClock > 0.5) {
         refreshClock = 0;

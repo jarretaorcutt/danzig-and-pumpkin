@@ -1,4 +1,4 @@
-// Cuts the trailer: footage + titles + the game's own sound, timed in bars of the title song (176 bpm, 44 bars = 60 s).
+// Cuts the trailer: footage + titles + the game's own sound, timed in bars of a song (the trailer: 176 bpm, 44 bars = 60 s).
 //   node test/video-edit.mjs <workDir> <edit.json> <music.wav> <out.mp4> [--draft]
 import puppeteer from 'puppeteer-core';
 import { execFile } from 'node:child_process';
@@ -7,14 +7,14 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const [work, editFile, music, out, draft] = process.argv.slice(2);
-const FPS = 60, BAR = 240 / 176, W = resolve(work);
 const edit = JSON.parse(readFileSync(editFile, 'utf8'));
+const BARS = edit.bars || 44, FPS = 60, BAR = 240 / (edit.bpm || 176), W = resolve(work);
 const frameAt = (bar) => Math.round(bar * BAR * FPS);
-const total = 60 * FPS;
+const total = frameAt(BARS), SECS = total / FPS;
 
 let bar = 0;
 const clips = edit.clips.map(([scene, from, bars]) => { const c = { scene, from, a: frameAt(bar), b: frameAt(bar + bars) }; bar += bars; return c; });
-if (Math.abs(bar - 44) > 1e-6) throw new Error(`clips add up to ${bar} bars, not 44`);
+if (Math.abs(bar - BARS) > 1e-6) throw new Error(`clips add up to ${bar} bars, not ${BARS}`);
 const titles = edit.titles.map((d) => ({ ...d, at: frameAt(d.bar) / FPS, secs: (frameAt(d.bar + d.bars) - frameAt(d.bar)) / FPS }));
 
 // sound calls, moved to where their footage sits in the cut
@@ -41,7 +41,7 @@ const page = async (f) => { const b = await launch(); browsers.push(b); const p 
 const soundJob = (async () => {
   const t0 = Date.now();
   const p = await page('sound.html');
-  writeFileSync(join(W, 'sfx.wav'), await pcmWav(await p.evaluate((e) => window.__mix(e, 60), events)));
+  writeFileSync(join(W, 'sfx.wav'), await pcmWav(await p.evaluate((e) => window.__mix(e[0], e[1]), [events, SECS])));
   console.log('sound mixed in', Date.now() - t0, 'ms');
 })();
 async function pcmWav(b64) {
@@ -79,8 +79,8 @@ const queue = clips.map((c, i) => async () => {
 await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await queue.shift()(); }));
 writeFileSync(join(W, 'segs.txt'), clips.map((_, i) => `file '${seg(i).replace(/\\/g, '/')}'`).join('\n'));
 await run(['-i', music, '-i', join(W, 'sfx.wav'), '-filter_complex',
-  `[0:a]aresample=48000,atrim=0:60,volume=${edit.musicGain}[m];[1:a]volume=${edit.sfxGain},asplit[s1][s2];`
-  + `[m][s2]sidechaincompress=threshold=0.12:ratio=2.5:attack=8:release=220[md];[md][s1]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,atrim=0:60,afade=t=out:st=59.3:d=0.7[a]`,
+  `[0:a]aresample=48000,atrim=0:${SECS},volume=${edit.musicGain}[m];[1:a]volume=${edit.sfxGain},asplit[s1][s2];`
+  + `[m][s2]sidechaincompress=threshold=0.12:ratio=2.5:attack=8:release=220[md];[md][s1]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=192000,alimiter=limit=0.76:level=0:attack=2:release=60,aresample=48000,atrim=0:${SECS},afade=t=out:st=${SECS - (edit.fade || 0.7)}:d=${edit.fade || 0.7}[a]`,
   '-map', '[a]', '-c:a', 'pcm_s16le', join(W, 'mix.wav')]);
-await run(['-f', 'concat', '-safe', '0', '-i', join(W, 'segs.txt'), '-i', join(W, 'mix.wav'), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-t', '60', '-movflags', '+faststart', out]);
+await run(['-f', 'concat', '-safe', '0', '-i', join(W, 'segs.txt'), '-i', join(W, 'mix.wav'), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-t', String(SECS), '-movflags', '+faststart', out]);
 console.log('cut', out, clips.length, 'clips', titles.length, 'titles', events.length, 'sounds');

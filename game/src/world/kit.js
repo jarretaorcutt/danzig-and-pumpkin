@@ -297,6 +297,10 @@ export function car(C, x, z, yaw, kind, color) {
 
 /** Distant, indestructible city filling the horizon. Uses the same window shader. */
 export function backdrop(C, items) {
+  // every city passes here before anything is drawn: hand the quality and night level to the parts that need them
+  C.material.setQuality?.(C.quality);
+  C.atlas.low = C.low;
+  C.props.night = C.U.uNight;
   const n = items.length;
   if (!n) return;
   const geo = new THREE.BoxGeometry(1, 1, 1);

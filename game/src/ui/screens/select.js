@@ -22,6 +22,7 @@ export function selectScreen(ctx) {
   let optButtons = new Map();
   let promptEl;
   let readyEl;
+  let vsEl;
   let lastPreview = '';
   let lastReal = [];
   let mouseSlot = null;
@@ -225,7 +226,7 @@ export function selectScreen(ctx) {
   }
 
   function detailHTML(s) {
-    const state = s.locked ? '<span class="dp-state is-locked">LOCKED IN</span>' : '<span class="dp-state">CHOOSING&hellip;</span>';
+    const state = s.locked ? '<span class="dp-state is-locked">LOCKED IN &#10003;</span>' : '<span class="dp-state">CHOOSING&hellip;</span>';
     if (s.monster === 'random') {
       return `<div class="dp-panel-top">${chip(s)}${state}</div>
         <div class="dp-panel-id"><div class="dp-panel-face">${randomArt}</div><div><h2>RANDOM</h2><h3>Surprise me</h3></div></div>
@@ -351,6 +352,8 @@ export function selectScreen(ctx) {
       card.classList.toggle('cur-cpu', cursor.includes('cur-cpu'));
       card.classList.toggle('is-picked', slots.some((s) => s.locked && s.monster === id));
     }
+    spreadCards();
+    vsEl.classList.toggle('is-on', mode === 'versus' && slots.length === 2);
 
     // Prompt
     const lines = [];
@@ -367,6 +370,7 @@ export function selectScreen(ctx) {
       promptEl.innerHTML = promptHtml;
     }
     readyEl.classList.toggle('is-on', allSet);
+    if (allSet) vsEl.classList.remove('is-on');
 
     for (const [id, b] of optButtons) {
       let text = 'NEXT &#9654;';
@@ -387,6 +391,20 @@ export function selectScreen(ctx) {
     emitPreview();
   }
 
+  /** The card under a cursor grows, so the others lean away from it (drawn with transforms only). */
+  function spreadCards() {
+    const list = [...cards.values()];
+    const hot = list.map((c, i) => (c.classList.contains('cur-p1') || c.classList.contains('cur-p2') || c.classList.contains('cur-cpu') ? i : -1)).filter((i) => i >= 0);
+    list.forEach((c, i) => {
+      let shift = 0;
+      for (const f of hot) shift += Math.sign(i - f) * (Math.abs(i - f) === 1 ? 12 : 9);
+      if (c.dpShift !== shift) {
+        c.dpShift = shift;
+        c.style.setProperty('--sh', `${shift}px`);
+      }
+    });
+  }
+
   function emitPreview() {
     const ids = slots.map((s, i) => {
       if (s.monster !== 'random') lastReal[i] = s.monster;
@@ -405,9 +423,12 @@ export function selectScreen(ctx) {
     card.tabIndex = -1;
     card.dataset.id = id;
     card.style.setProperty('--c', d ? d.color : '#ffd60a');
-    card.innerHTML = `<span class="dp-card-bg"></span><span class="dp-card-art"></span>
+    card.style.setProperty('--i', ORDER.indexOf(id));
+    // Only the inside moves; the button keeps its place so the mouse and touch targets never shift.
+    card.innerHTML = `<span class="dp-card-in"><span class="dp-card-deal"><span class="dp-card-glow"></span><span class="dp-card-bg"><span class="dp-card-rays"></span></span><span class="dp-card-art"></span>
+      <span class="dp-card-foil"><i></i></span>
       <span class="dp-card-name"><strong>${d ? SHORT[id] || d.name : 'RANDOM'}</strong><small>${d ? (d.photo ? 'THE REAL ONE' : 'RIVAL') : 'ANYONE'}</small></span>
-      <span class="dp-card-tags"></span><span class="dp-card-ban">VILLAIN</span>`;
+      <span class="dp-card-hit"></span><span class="dp-card-tags"></span><span class="dp-card-ban">VILLAIN</span></span></span>`;
     const art = card.querySelector('.dp-card-art');
     if (d) art.appendChild(ctx.portraits.image(id, 'bust'));
     else art.innerHTML = randomArt;
@@ -457,6 +478,8 @@ export function selectScreen(ctx) {
       lastReal = [];
       el.innerHTML = `
         <div class="dp-select-shade"></div>
+        <div class="dp-fxslot" data-mode="embers"></div>
+        <div class="dp-sel-vs"><svg viewBox="0 0 200 200"><path d="${burstPath(100, 100, 97, 64, 12)}" fill="#ffd60a" stroke="#0d0714" stroke-width="7" stroke-linejoin="round"/></svg><b>VS</b></div>
         <header class="dp-head"><h1>CHOOSE YOUR <em>MONSTER</em></h1><span class="dp-head-mode">${MODE_NAME[mode]}</span></header>
         <aside class="dp-panel dp-panel-left"></aside>
         <aside class="dp-panel dp-panel-right"></aside>
@@ -469,6 +492,7 @@ export function selectScreen(ctx) {
       panelEls = [el.querySelector('.dp-panel-left'), el.querySelector('.dp-panel-right')];
       promptEl = el.querySelector('.dp-prompt');
       readyEl = el.querySelector('.dp-ready');
+      vsEl = el.querySelector('.dp-sel-vs');
       for (const panel of panelEls) {
         panel.addEventListener('click', () => {
           const i = panel.dpSlot;

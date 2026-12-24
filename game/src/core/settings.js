@@ -5,7 +5,10 @@ const SETTINGS_KEY = 'dp_settings_v1';
 const SCORE_KEY = 'dp_hiscores_v1';
 const QUALITIES = ['high', 'medium', 'low'];
 
-export const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.85, voice: 0.85, quality: 'high', difficulty: 'normal', shake: true };
+// Phones and tablets start on medium; everyone can change it, and the resolution adapts by itself.
+const touchOnly = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+
+export const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.85, voice: 0.85, quality: touchOnly ? 'medium' : 'high', difficulty: 'normal', shake: true };
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }

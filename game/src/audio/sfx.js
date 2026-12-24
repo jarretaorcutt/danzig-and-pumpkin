@@ -1,4 +1,6 @@
 // Every sound effect in SFX, computed from scratch. Each recipe returns { ch: [left, right?], sr }.
+// Most big effects also have real recordings (samples.js): the recipe here then only plays until those are
+// decoded. Limits, pitch jitter and priorities in RECIPES apply to both.
 // Loudness is set per sound with `peak` so the mix is balanced before it ever reaches the master bus.
 
 import {
@@ -1005,6 +1007,7 @@ export const RECIPES = {
   vacuum_loop: { make: vacuumLoop, gap: 0.2, max: 3, jitter: 0, pri: 3, loop: true },
   charge: { make: charge, gap: 0.2, max: 2, jitter: 0.02, pri: 3 },
   crumble: { make: crumble, variants: 3, gap: 0.075, max: 4, jitter: 0.12, pri: 1 },
+  car_crush: { make: crumble, variants: 2, gap: 0.12, max: 2, jitter: 0.1, pri: 2 },
   collapse: { make: collapse, variants: 2, gap: 0.18, max: 3, jitter: 0.08, pri: 4, duck: 0.72 },
   explosion: { make: explosion, variants: 2, gap: 0.08, max: 4, jitter: 0.08, pri: 3 },
   glass: { make: glass, variants: 2, gap: 0.08, max: 3, jitter: 0.1, pri: 1 },

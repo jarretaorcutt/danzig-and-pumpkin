@@ -60,48 +60,94 @@ const lamp = (name, color, intensity = 3) => once(`mat-lamp-${name}`, () => new 
 }));
 
 // ---- tank -------------------------------------------------------------------------------------------
-function tankGeometry() {
-  return once('tank', () => {
-    const hull = [];
-    const olive = 0x66753c, dark = 0x4a5530, rubber = 0x1d1e21, steel = 0x6b6f66, sand = 0xcbb26a;
+/** An endless track seen from the side: a closed band round the wheels, plus its grousers. */
+function track(out, x, width, links) {
+  const path = [[-4.9, 0.2], [4.7, 0.2], [6.45, 1.35], [6.5, 1.95], [5.9, 2.4], [-6.0, 2.4], [-6.6, 1.9], [-6.5, 1.3]];
+  const shape = new THREE.Shape(path.map(([z, y]) => new THREE.Vector2(z, y)));
+  shape.holes.push(new THREE.Path(path.map(([z, y]) => new THREE.Vector2(z * 0.95, 1.3 + (y - 1.3) * 0.7)).reverse()));
+  out.push(part(new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false }).translate(0, 0, -width / 2).rotateY(-Math.PI / 2), 0x1d1e21, [x, 0, 0]));
+  const seg = path.map((p, i) => { const q = path[(i + 1) % path.length]; return [p, q, Math.hypot(q[0] - p[0], q[1] - p[1])]; });
+  const total = seg.reduce((n, e) => n + e[2], 0);
+  for (let i = 0; i < links; i++) {
+    let d = (i / links) * total, k = 0;
+    while (d > seg[k][2]) d -= seg[k++][2];
+    const [p, q, l] = seg[k], t = d / l;
+    out.push(part(box(width + 0.12, 0.2, 0.42), 0x3a3b40, [x, p[1] + (q[1] - p[1]) * t, p[0] + (q[0] - p[0]) * t], [-Math.atan2(q[1] - p[1], q[0] - p[0]), 0, 0]));
+  }
+}
+
+function tankGeometry(low) {
+  return once(low ? 'tank-low' : 'tank', () => {
+    const hull = [], seg = low ? 8 : 16;
+    const olive = 0x6c7c3e, dark = 0x46512c, light = 0x8a9a52, rubber = 0x1d1e21, steel = 0x7b8076, sand = 0xe0c878, white = 0xf2efe2, wood = 0x8a6238;
     for (const side of [-1, 1]) {
       const x = side * 3.15;
-      hull.push(part(profile([[-5.4, 0], [5.2, 0], [6.7, 1.2], [5.9, 2.45], [-6.1, 2.45], [-6.8, 1.3]], 1.9, 0.18), rubber, [x, 0, 0]));
+      track(hull, x, 1.9, low ? 12 : 44);
+      hull.push(part(box(1.0, 1.7, 9.6), 0x121315, [x - side * 0.3, 1.3, -0.1]));
+      // five road wheels, drive sprocket and idler, all visible through the open track
       for (let i = 0; i < 5; i++) {
-        const z = -4.6 + i * 2.3;
-        hull.push(part(cyl(0.98, 0.98, 0.5, 14), steel, [x + side * 0.98, 1.12, z], [0, 0, Math.PI / 2]));
-        hull.push(part(cyl(0.38, 0.38, 0.7, 8), dark, [x + side * 1.08, 1.12, z], [0, 0, Math.PI / 2]));
+        const z = -4.3 + i * 2.1;
+        hull.push(part(cyl(0.94, 0.94, 0.5, seg), rubber, [x + side * 0.72, 1.12, z], [0, 0, Math.PI / 2]));
+        hull.push(part(cyl(0.7, 0.7, 0.56, seg), olive, [x + side * 0.74, 1.12, z], [0, 0, Math.PI / 2]));
+        if (!low) hull.push(part(cyl(0.24, 0.3, 0.72, 8), steel, [x + side * 0.8, 1.12, z], [0, 0, Math.PI / 2]));
       }
-      for (let i = 0; i < 13; i++) hull.push(part(box(2.05, 0.16, 0.34), 0x35363a, [x, 2.52, -5.7 + i * 0.95]));
-      hull.push(part(box(2.25, 0.3, 11.2), olive, [x, 2.82, -0.1]));
-      hull.push(part(box(2.25, 0.25, 1.5), olive, [x, 2.55, 6.1], [0.55, 0, 0]));
-      hull.push(part(box(1.5, 0.7, 2.6), dark, [x, 3.25, -3.6]));
+      for (const [z, y, r] of [[-5.75, 1.72, 0.6], [5.65, 1.66, 0.66]]) hull.push(part(cyl(r, r, 0.62, low ? 8 : 12), steel, [x + side * 0.72, y, z], [0, 0, Math.PI / 2]));
+      // mudguard with turned-down ends, side skirts, stowage
+      hull.push(part(box(2.3, 0.22, 11.4), olive, [x, 2.82, -0.1]));
+      hull.push(part(box(2.3, 0.22, 1.5), olive, [x, 2.5, 6.15], [0.62, 0, 0]));
+      hull.push(part(box(2.3, 0.22, 1.1), olive, [x, 2.55, -6.15], [-0.62, 0, 0]));
+      for (let i = 0; i < 3; i++) hull.push(part(box(0.14, 0.86, 3.3), i % 2 ? dark : light, [side * 4.24, 2.46, -3.6 + i * 3.45]));
+      hull.push(part(box(1.4, 0.75, 2.6), dark, [x, 3.28, -3.5]));
+      if (low) continue;
+      hull.push(part(box(1.46, 0.1, 0.16), steel, [x, 3.68, -3.0]), part(box(1.46, 0.1, 0.16), steel, [x, 3.68, -4.1]));
+      hull.push(part(cyl(0.12, 0.12, 3.6, 6), wood, [x + side * 0.3, 3.08, 1.2], [Math.PI / 2, 0, 0]), part(box(0.5, 0.12, 0.7), steel, [x + side * 0.3, 3.08, 3.0]));
+      hull.push(part(cyl(0.32, 0.32, 1.3, 10), dark, [x, 3.28, -1.0], [Math.PI / 2, 0, 0]));
     }
     hull.push(part(profile([[-5.8, 1.2], [4.6, 1.2], [6.4, 2.6], [3.6, 3.9], [-5.8, 3.9]], 4.5, 0.3), olive));
-    hull.push(part(box(3.6, 0.18, 2.2), dark, [0, 4.05, -3.9]));
-    for (let i = 0; i < 4; i++) hull.push(part(box(3.2, 0.12, 0.22), 0x2a2d20, [0, 4.17, -4.6 + i * 0.48]));
+    hull.push(part(box(3.6, 0.18, 2.6), dark, [0, 4.05, -4.0]));
+    for (let i = 0; i < (low ? 4 : 6); i++) hull.push(part(box(3.2, 0.12, 0.2), 0x23261a, [0, 4.17, -5.0 + i * (low ? 0.6 : 0.4)]));
+    // a pale stripe across the nose and tail, so the hull reads from far above
+    hull.push(part(box(4.3, 0.1, 0.5), sand, [0, 3.36, 4.98], [0.435, 0, 0]));
+    hull.push(part(box(4.2, 0.5, 0.12), sand, [0, 3.2, -6.12]));
     for (const side of [-1, 1]) {
-      hull.push(part(cyl(0.34, 0.34, 1.6, 8), 0x3a3b36, [side * 1.5, 3.3, -6.1], [Math.PI / 2, 0, 0]));
-      hull.push(part(box(0.8, 0.55, 0.5), dark, [side * 1.55, 3.45, 4.9], [0.45, 0, 0]));
+      hull.push(part(cyl(0.36, 0.36, 1.6, 8), 0x3a3b36, [side * 1.5, 3.3, -6.2], [Math.PI / 2, 0, 0]));
+      hull.push(part(box(0.9, 0.6, 0.5), dark, [side * 1.55, 3.45, 4.9], [0.45, 0, 0]));
+      hull.push(part(box(0.34, 0.5, 0.6), steel, [side * 1.4, 2.0, 5.9]));
     }
+    if (!low) for (let i = 0; i < 4; i++) hull.push(part(box(0.7, 0.22, 0.42), 0x3a3b40, [-1.2 + i * 0.8, 3.02, 5.62], [0.435, 0, 0]));
 
     const turret = [];
-    turret.push(part(cyl(2.25, 3.05, 1.9, 10), olive, [0, 0.95, -0.4], [0, 0.31, 0], [1, 1, 1.18]));
-    turret.push(part(cyl(2.0, 2.25, 0.35, 10), dark, [0, 2.05, -0.4], [0, 0.31, 0], [1, 1, 1.18]));
-    turret.push(part(box(2.3, 1.35, 1.3), dark, [0, 0.95, 2.5]));
-    turret.push(part(cyl(0.43, 0.5, 6.2, 12), steel, [0, 1.05, 5.7], [Math.PI / 2, 0, 0]));
-    turret.push(part(cyl(0.68, 0.68, 1.3, 12), dark, [0, 1.05, 6.3], [Math.PI / 2, 0, 0]));
-    turret.push(part(cyl(0.64, 0.64, 1.0, 10), dark, [0, 1.05, 9.0], [Math.PI / 2, 0, 0]));
+    turret.push(part(cyl(2.3, 3.1, 1.75, low ? 10 : 16), olive, [0, 0.9, -0.4], [0, 0.31, 0], [1, 1, 1.18]));
+    turret.push(part(cyl(1.75, 2.3, 0.45, low ? 10 : 16), light, [0, 1.98, -0.4], [0, 0.31, 0], [1, 1, 1.18]));
+    turret.push(part(profile([[-0.7, -0.72], [0.55, -0.62], [0.85, 0], [0.55, 0.62], [-0.7, 0.72]], 2.6, 0.12), dark, [0, 0.98, 2.45]));
+    turret.push(part(cyl(0.6, 0.72, 1.1, 12), dark, [0, 1.05, 3.6], [Math.PI / 2, 0, 0]));
+    turret.push(part(cyl(0.4, 0.5, 6.2, 12), steel, [0, 1.05, 5.9], [Math.PI / 2, 0, 0]));
+    turret.push(part(cyl(0.64, 0.64, 1.4, 12), dark, [0, 1.05, 6.2], [Math.PI / 2, 0, 0]));
+    for (const z of [7.55, 7.95]) turret.push(part(cyl(0.47, 0.47, 0.2, 12), white, [0, 1.05, z], [Math.PI / 2, 0, 0]));
+    turret.push(part(box(1.5, 0.72, 0.95), dark, [0, 1.05, 9.0]));
     turret.push(part(cyl(0.3, 0.3, 1.04, 10), 0x08090a, [0, 1.05, 9.02], [Math.PI / 2, 0, 0]));
     turret.push(part(cyl(0.85, 0.95, 0.55, 12), dark, [-0.95, 2.4, -0.9]));
     turret.push(part(cyl(0.68, 0.68, 0.2, 12), steel, [-0.95, 2.72, -0.9]));
-    turret.push(part(cyl(0.07, 0.07, 4.2, 5), rubber, [1.5, 4.1, -1.9], [-0.18, 0, -0.06]));
-    turret.push(part(box(3.3, 0.9, 1.3), olive, [0, 1.0, -3.6]));
+    turret.push(part(cyl(0.07, 0.07, 4.6, 5), rubber, [1.5, 4.3, -1.9], [-0.18, 0, -0.06]));
+    turret.push(part(box(0.06, 0.75, 1.5), 0xe8402c, [1.62, 5.9, -3.05], [-0.18, 0, 0]));
+    turret.push(part(box(3.5, 1.0, 1.3), dark, [0, 1.0, -3.7]));
     turret.push(part(box(1.3, 0.14, 1.7), sand, [1.05, 2.27, 0.2]));
-    for (const side of [-1, 1]) turret.push(part(box(0.12, 0.55, 2.4), sand, [side * 2.65, 0.9, -0.4], [0, side * 0.08, side * -0.33]));
+    for (const side of [-1, 1]) {
+      turret.push(part(box(0.12, 0.62, 2.4), sand, [side * 2.68, 0.9, -0.4], [0, side * 0.08, side * -0.43]));
+      if (low) continue;
+      // smoke dischargers, hand rails, and bedrolls on the bustle
+      for (let i = 0; i < 3; i++) turret.push(part(cyl(0.17, 0.17, 0.8, 8), steel, [side * (2.25 + i * 0.12), 1.15 + i * 0.3, 1.35 - i * 0.12], [1.0, side * 0.6, 0]));
+      turret.push(part(cyl(0.05, 0.05, 2.2, 5), steel, [side * 2.55, 1.72, -1.0], [Math.PI / 2, 0, 0]));
+      turret.push(part(cyl(0.42, 0.42, 1.5, 10), side > 0 ? 0xa08a5c : 0x5c6a4a, [side * 0.85, 1.8, -3.7], [0, 0, Math.PI / 2]));
+    }
+    if (!low) {
+      // roof gun by the hatch, periscopes
+      turret.push(part(box(0.3, 0.4, 1.3), 0x2a2c2e, [-0.95, 3.3, -0.1]), part(cyl(0.08, 0.08, 1.7, 6), 0x18191b, [-0.95, 3.35, 1.3], [Math.PI / 2, 0, 0]), part(cyl(0.1, 0.1, 0.7, 6), steel, [-0.95, 2.95, -0.2]));
+      for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; turret.push(part(box(0.24, 0.24, 0.16), 0x9fd0e0, [-0.95 + Math.sin(a) * 0.95, 2.5, -0.9 + Math.cos(a) * 0.95], [0, a, 0])); }
+    }
 
     const lights = [];
-    for (const side of [-1, 1]) lights.push(part(ball(0.3, 8, 6), 0xffffff, [side * 1.55, 3.5, 5.25], [0, 0, 0], [1, 0.8, 0.6]));
+    for (const side of [-1, 1]) lights.push(part(ball(0.36, 8, 6), 0xffffff, [side * 1.55, 3.5, 5.25], [0, 0, 0], [1, 0.85, 0.6]));
     return { hull: merge(hull), turret: merge(turret), lights: merge(lights) };
   });
 }
@@ -109,8 +155,8 @@ function tankGeometry() {
 export const TANK_SCALE = 1.12;
 
 /** Origin is at the vehicle's centre so it can be carried and spun; `halfHeight` sits it on the ground. */
-export function makeTank() {
-  const g = tankGeometry();
+export function makeTank(quality) {
+  const g = tankGeometry(quality === 'low');
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.position.y = -2.7;
@@ -127,56 +173,83 @@ export function makeTank() {
 }
 
 // ---- helicopter --------------------------------------------------------------------------------------
-function heliGeometry() {
-  return once('heli', () => {
+function heliGeometry(low) {
+  return once(low ? 'heli-low' : 'heli', () => {
     const body = [];
-    const slate = 0x55616f, dark = 0x343c46, black = 0x121417, orange = 0xff8a24, steel = 0x8d949c;
+    const slate = 0x5f7080, dark = 0x343c46, black = 0x121417, orange = 0xff8a24, steel = 0x9aa2aa, white = 0xf0f2f4;
     const outline = [[0.01, -4.6], [1.0, -4.2], [1.75, -2.4], [2.25, 0.2], [2.2, 2.2], [1.7, 4.2], [0.95, 5.5], [0.01, 6.1]]
       .map(([r, y]) => new THREE.Vector2(r, y));
-    body.push(part(new THREE.LatheGeometry(outline, 16), slate, [0, 0, 0], [Math.PI / 2, 0, 0], [0.92, 1, 1.08]));
-    body.push(part(box(3.0, 1.4, 4.6), dark, [0, 2.15, -0.6]));
-    body.push(part(cyl(0.72, 0.9, 4.2, 10), dark, [0, 2.5, -0.9], [Math.PI / 2, 0, 0]));
-    for (const side of [-1, 1]) body.push(part(cyl(0.42, 0.5, 1.2, 10), black, [side * 1.25, 2.45, -2.9], [Math.PI / 2, 0, 0]));
-    body.push(part(cyl(0.36, 0.95, 8.2, 10), slate, [0, 0.55, -8.1], [Math.PI / 2 - 0.06, 0, 0]));
-    body.push(part(box(0.24, 3.3, 1.5), dark, [0, 2.0, -12.0], [-0.45, 0, 0]));
-    body.push(part(box(0.3, 0.6, 1.5), orange, [0, 3.6, -12.78], [-0.45, 0, 0]));
-    body.push(part(box(4.4, 0.2, 1.1), dark, [0, 0.8, -10.3]));
+    body.push(part(new THREE.LatheGeometry(outline, low ? 12 : 16), slate, [0, 0, 0], [Math.PI / 2, 0, 0], [0.92, 1, 1.08]));
+    // engine housing with two intakes and exhausts
+    body.push(part(profile([[-3.2, -0.6], [2.2, -0.6], [1.3, 0.55], [0.2, 0.85], [-2.4, 0.75], [-3.4, 0.1]], 3.0, 0.3), dark, [0, 2.3, -0.4]));
+    for (const side of [-1, 1]) {
+      body.push(part(cyl(0.6, 0.66, 3.6, 10), slate, [side * 1.5, 2.35, -1.0], [Math.PI / 2, 0, 0]));
+      body.push(part(cyl(0.62, 0.5, 0.3, 10), black, [side * 1.5, 2.35, 0.92], [Math.PI / 2, 0, 0]));
+      body.push(part(cyl(0.42, 0.5, 1.2, 10), black, [side * 1.62, 2.4, -3.2], [Math.PI / 2, side * -0.25, 0]));
+    }
+    // tail boom with a hazard band, fin and tailplane with end plates
+    body.push(part(cyl(0.36, 0.95, 8.2, low ? 8 : 12), slate, [0, 0.55, -8.1], [Math.PI / 2 - 0.06, 0, 0]));
+    for (const [z, c, r] of [[-9.3, white, 0.66], [-10.0, orange, 0.6], [-10.7, white, 0.54]]) body.push(part(cyl(r - 0.05, r, 0.7, low ? 8 : 12), c, [0, 0.62 + (-z - 9.3) * 0.06, z], [Math.PI / 2 - 0.06, 0, 0]));
+    body.push(part(box(0.24, 3.5, 1.6), dark, [0, 2.0, -12.0], [-0.45, 0, 0]));
+    body.push(part(box(0.3, 0.8, 1.6), orange, [0, 3.7, -12.82], [-0.45, 0, 0]));
+    body.push(part(box(5.0, 0.2, 1.2), dark, [0, 0.8, -10.5]));
+    for (const side of [-1, 1]) body.push(part(box(0.18, 1.5, 1.5), orange, [side * 2.5, 1.0, -10.6]));
+    // stub wings with pods
     body.push(part(box(8.4, 0.3, 1.5), dark, [0, -0.35, -0.6]));
     for (const side of [-1, 1]) {
       body.push(part(cyl(0.68, 0.68, 3.0, 12), steel, [side * 3.5, -1.0, -0.4], [Math.PI / 2, 0, 0]));
       body.push(part(cyl(0.55, 0.55, 0.3, 12), 0xd8352b, [side * 3.5, -1.0, 1.2], [Math.PI / 2, 0, 0]));
       body.push(part(cyl(0.18, 0.18, 8.2, 8), black, [side * 2.0, -3.1, 0.4], [Math.PI / 2, 0, 0]));
+      body.push(part(cyl(0.18, 0.18, 1.2, 8), black, [side * 2.0, -2.82, 4.95], [Math.PI / 2 - 0.5, 0, 0]));
       for (const z of [-1.8, 2.2]) body.push(part(cyl(0.15, 0.15, 2.0, 6), black, [side * 1.55, -2.25, z], [0, 0, side * 0.55]));
       body.push(part(box(0.1, 0.62, 5.2), orange, [side * 2.06, -0.2, -0.2]));
+      if (low) continue;
+      for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI * 2; body.push(part(cyl(0.13, 0.13, 0.2, 6), black, [side * 3.5 + (i < 6 ? Math.sin(a) * 0.34 : 0), -1.0 + (i < 6 ? Math.cos(a) * 0.34 : 0), 1.36], [Math.PI / 2, 0, 0])); }
+      body.push(part(box(0.1, 0.24, 5.2), white, [side * 2.1, 0.28, -0.2]));
+      // sliding door outline and a step
+      for (const z of [-1.5, 1.3]) body.push(part(box(0.1, 2.0, 0.12), dark, [side * 2.06, 0.55, z]));
+      body.push(part(box(0.1, 0.12, 3.6), dark, [side * 1.9, 1.5, -0.4]), part(box(0.7, 0.1, 1.6), black, [side * 2.2, -2.0, 0.2]));
     }
-    body.push(part(cyl(0.22, 0.22, 2.0, 8), steel, [0, 3.6, 0]));
+    // mast, hub and swash plate
+    body.push(part(cyl(0.24, 0.42, 1.8, 8), steel, [0, 3.7, 0]));
     body.push(part(cyl(0.6, 0.6, 0.35, 10), black, [0, 4.55, 0]));
+    if (!low) body.push(part(cyl(0.7, 0.7, 0.14, 12), steel, [0, 3.7, 0]));
+    // chin turret and landing light housing
     body.push(part(ball(0.6, 10, 8), black, [0, -1.7, 4.4]));
     body.push(part(cyl(0.16, 0.16, 2.4, 6), black, [0, -1.75, 5.5], [Math.PI / 2, 0, 0]));
 
+    // bubble canopy with frames, and lit cabin windows
     const glass = [];
-    glass.push(part(ball(1.75, 18, 12), 0x0e2b45, [0, 0.72, 3.45], [0.16, 0, 0], [0.94, 0.82, 1.38]));
+    glass.push(part(ball(1.75, low ? 14 : 18, low ? 9 : 12), 0x1a4a70, [0, 0.72, 3.45], [0.16, 0, 0], [0.96, 0.84, 1.4]));
+    for (const side of [-1, 1]) for (const z of [-0.85, 0.6]) glass.push(part(box(0.12, 0.9, 1.1), 0x2a6a90, [side * 2.0, 0.86, z]));
+    if (!low) {
+      body.push(part(box(0.14, 0.12, 3.9), dark, [0, 2.2, 3.55], [0.16, 0, 0]));
+      for (const z of [2.6, 4.3]) body.push(part(new THREE.TorusGeometry(z > 3 ? 1.55 : 1.66, 0.07, 5, 18, Math.PI), dark, [0, 0.76, z], [0.05, 0, 0], [0.98, 0.94, 1]));
+    }
 
     const rotor = [];
     for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      rotor.push(part(box(0.75, 0.09, 9.4), black, [Math.sin(a) * 5.0, 0, Math.cos(a) * 5.0], [0, a, 0]));
-      rotor.push(part(box(0.77, 0.1, 1.0), 0xffc423, [Math.sin(a) * 9.2, 0, Math.cos(a) * 9.2], [0, a, 0]));
+      const a = (i * Math.PI) / 2, at = (d) => [Math.sin(a) * d, 0, Math.cos(a) * d];
+      rotor.push(part(box(0.3, 0.16, 1.6), steel, at(0.9), [0, a, 0]));
+      rotor.push(part(box(0.75, 0.09, 8.4), black, at(5.5), [0, a, 0]));
+      rotor.push(part(box(0.77, 0.1, 0.5), white, at(7.7), [0, a, 0]));
+      rotor.push(part(box(0.77, 0.1, 1.0), 0xffc423, at(9.2), [0, a, 0]));
     }
     const tail = [];
     for (let i = 0; i < 3; i++) {
       const a = (i * Math.PI * 2) / 3;
       tail.push(part(box(0.08, 2.0, 0.34), black, [0, Math.cos(a) * 1.0, Math.sin(a) * 1.0], [a, 0, 0]));
+      tail.push(part(box(0.09, 0.4, 0.36), 0xffc423, [0, Math.cos(a) * 1.8, Math.sin(a) * 1.8], [a, 0, 0]));
     }
     const red = merge([part(ball(0.3, 8, 6), 0xffffff, [-4.4, -0.35, -0.6])]);
     const green = merge([part(ball(0.3, 8, 6), 0xffffff, [4.4, -0.35, -0.6])]);
-    const beacon = merge([part(ball(0.34, 8, 6), 0xffffff, [0, 3.05, -3.0])]);
+    const beacon = merge([part(ball(0.34, 8, 6), 0xffffff, [0, 3.35, -3.0])]);
     return { body: merge(body), glass: merge(glass), rotor: merge(rotor), tail: merge(tail), red, green, beacon };
   });
 }
 
-export function makeHelicopter() {
-  const g = heliGeometry();
+export function makeHelicopter(quality) {
+  const g = heliGeometry(quality === 'low');
   const glassMat = once('mat-glass', () => new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.08, metalness: 0.85, emissive: 0x16466e, emissiveIntensity: 0.45,
   }));
@@ -383,6 +456,23 @@ export function makeCouch() {
   const mesh = new THREE.Mesh(geo, once('mat-couch', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, emissive: 0x300408 })));
   mesh.castShadow = true;
   return mesh;
+}
+
+// ---- warm-up -----------------------------------------------------------------------------------------
+/** One of everything that can turn up in the middle of a match, so its shaders are built while loading. */
+export function makeSpares(quality) {
+  return once(`spares-${quality}`, () => {
+    const g = new THREE.Group(), geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3));
+    g.name = 'spares';
+    const add = (o) => g.add(o.isObject3D ? o : o.group);
+    add(makeTank(quality)); add(makeHelicopter(quality)); add(makeCouch()); add(makeMark('ring')); add(makeMark('line'));
+    for (const type of Object.keys(PICKUP_COLORS)) add(makePickup(type));
+    // plain toys and props carried by the pets
+    for (const o of [{}, { side: THREE.DoubleSide }, { vertexColors: true }, { transparent: true }]) {
+      g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial(o)), new THREE.Mesh(geo, new THREE.MeshBasicMaterial(o)));
+    }
+    return g;
+  });
 }
 
 // ---- telegraphs --------------------------------------------------------------------------------------

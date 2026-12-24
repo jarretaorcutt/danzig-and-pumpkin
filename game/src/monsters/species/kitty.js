@@ -50,6 +50,7 @@ const look = {
 export default makeCat(look, {
   id: 'kitty',
   eyes: { irisInner: 0xd6e8a8, irisOuter: 0x6f9a62, sclera: 0x2c3a22, irisSize: 0.93, pupil: [0.24, 0.66], glow: 0.5, ring: 0x14200c },
+  fur: { length: 1.15, head: 0.55, body: (x, y, z) => (y > 13.5 && z > 1.2 ? 1.35 : y < 4 ? 0.6 : 1), face: 0.24, paw: 0.45, tail: 1.15, density: 1.05, root: 0.45, tip: 1.45, sheen: 0.9, through: 0.7, clump: 0.42 },
   material: { pattern: 'fur', bump: 0.07, rim: 0xffc890, rimStrength: 0.42, rimPower: 2.9, fill: 0x1c1822, ground: 0x0c0810 },
   stance: {
     // bladed kung fu guard: one paw out, one tucked
