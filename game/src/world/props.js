@@ -659,8 +659,10 @@ export class Props {
     }
     const k = this.kinds.get(p.kind);
     if (!k) return;
-    if (!p.alive) k.mesh.setMatrixAt(p.inst, ZERO);
-    else {
+    if (!p.alive) {
+      k.mesh.setMatrixAt(p.inst, ZERO);
+      this._lightsOut(p); // halos are sized in view space: a zero matrix leaves them shining at the city centre
+    } else {
       _m.compose(_p.set(p.x, p.y, p.z), p.q, _s.set(1, p.scaleY, 1));
       k.mesh.setMatrixAt(p.inst, _m);
     }

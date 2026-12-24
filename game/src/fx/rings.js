@@ -85,7 +85,7 @@ void main() {
       float left = vHeat * (1.0 - smoothstep(0.0, 0.45, t));
       col += fireRamp(left * smoothstep(0.5, 0.95, n3 * 0.65 + n2 * 0.35 + left * 0.3 - d * 0.35)) * 0.9;
     }
-  } else if (type > 5.5) {
+  } else if (type > 5.5 && type < 6.5) {
     // a travelling arc pointing along the angle carried in 'seed' (sound waves seen from above)
     float off = abs(mod(atan(q.y, q.x) - seed + 3.14159265, 6.2831853) - 3.14159265);
     float w = clamp(1.7 / max(vRadius, 1.0), 0.02, 0.2); // constant thickness in metres

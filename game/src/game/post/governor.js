@@ -36,7 +36,7 @@ function gpuTimer(gl) {
 export function createGovernor(gl, onChange) {
   const gpu = gpuTimer(gl);
   let scales = [1], level = 0, last = 0, span = 0, frames = 0, slow = 0;
-  let slowRun = 0, goodTime = 0, patience = 6000, raisedAt = -1e9, hold = 0, startLevel = 0, startAvg = 0;
+  let slowRun = 0, goodTime = 0, patience = 6000, raisedAt = -1e9, hold = 0, startLevel = 0, startAvg = 0, longRun = 0;
 
   const clear = () => { span = frames = slow = 0; };
   function go(next, now) {
@@ -44,7 +44,7 @@ export function createGovernor(gl, onChange) {
     clear();
     slowRun = goodTime = 0;
     if (next === level) return;
-    if (next < level) raisedAt = now;
+    raisedAt = next < level ? now : -1e9; // stepping down again means the last step up did not hold
     // the GPU average restarts from a guess for the new size
     if (gpu.ms) gpu.ms *= (scaleAt(next) / scaleAt(level)) ** 2;
     level = next;
@@ -77,9 +77,9 @@ export function createGovernor(gl, onChange) {
     if (goodTime > 4000) startAvg = 0;
     if (raisedAt > 0 && now - raisedAt > 8000) { patience = Math.max(6000, patience * 0.4); raisedAt = -1e9; } // the step up held
     if (level === 0) return;
-    if (gpu.ms > 0) {
+    if (gpu.ms > 0) { // the timer allows a quick step up, until one has failed: the CPU may be what is missing
       const guess = gpu.ms * (scaleAt(level - 1) / scaleAt(level)) ** 2 * (level === scales.length ? 1.25 : 1);
-      if (guess < ROOM && goodTime > Math.min(1500, patience)) go(level - 1, now);
+      if (guess < ROOM && goodTime > (patience > 6000 ? patience : 1500)) go(level - 1, now);
       else if (guess > 14.5) goodTime = 0;
     }
     if (goodTime > patience) go(level - 1, now);
@@ -109,7 +109,10 @@ export function createGovernor(gl, onChange) {
     frame(now) {
       const dt = now - last;
       last = now;
-      if (dt <= 0.5 || dt > 250) return; // loading, hidden tab, several draws in one frame
+      if (dt <= 0.5 || dt > 1500) return; // several draws in one frame, hidden tab
+      // one long frame is loading; a row of them is a machine below 4 fps, which needs the help most
+      if (dt <= 250) longRun = 0;
+      else if (++longRun < 4) return;
       span += dt; frames++;
       if (dt > SLOW) slow++;
       if (span >= WINDOW && frames >= 8) judge(now);
