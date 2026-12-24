@@ -105,9 +105,23 @@ export function createCameraDirector(camera) {
   }
 
   // ---- what the lens can see ----------------------------------------------------------------------
+  /** Top of whatever stands within r of here, pitched roofs included (the city's own query sees flat tops only). */
+  function roofAt(city, x, z, r) {
+    let top = city.supportHeight(x, z, r, SKY);
+    for (let i = 0; i < gables.length; i++) {
+      const o = gables[i], a = gableArray, dx = x - a[o + 12], dz = z - a[o + 14];
+      if (dx > 40 || dx < -40 || dz > 40 || dz < -40 || a[o + 5] < 3) continue; // far away, or knocked off
+      const w2 = a[o] * a[o] + a[o + 2] * a[o + 2], l2 = a[o + 8] * a[o + 8] + a[o + 10] * a[o + 10];
+      const u = Math.max(0, Math.abs(dx * a[o] + dz * a[o + 2]) - r * Math.sqrt(w2)) / w2; // 0 on the ridge, 0.5 at the eaves
+      const v = Math.max(0, Math.abs(dx * a[o + 8] + dz * a[o + 10]) - r * Math.sqrt(l2)) / l2;
+      if (u < 0.5 && v < 0.5) top = Math.max(top, a[o + 13] + a[o + 5] * (1 - 2 * u));
+    }
+    return top;
+  }
+
   /** Is this point inside (or about to touch) a building? */
   function inside(city, x, y, z, r = 8) {
-    const roof = city.supportHeight(x, z, r, SKY);
+    const roof = roofAt(city, x, z, r);
     return roof + 2.5 > y && roof > city.groundHeight(x, z) + 3;
   }
 
@@ -119,7 +133,7 @@ export function createCameraDirector(camera) {
     let heads = 0, lows = 0;
     for (let i = 0; i < 7; i++) {
       const u = near + (0.97 - near) * (i / 6);
-      const h = city.supportHeight(f.pos.x + dx * u, f.pos.z + dz * u, 3, SKY);
+      const h = roofAt(city, f.pos.x + dx * u, f.pos.z + dz * u, 3);
       if (h > head + (y - head) * u) heads++;
       else if (h > low + (y - low) * u) lows++;
     }
@@ -129,9 +143,16 @@ export function createCameraDirector(camera) {
   // Trees, lamps and rooftop signs are not part of the city's collision, but their matrices say where they stand.
   const clutter = []; // { array, count, half, room, sign }
   let clutterCity = null;
+  const gables = []; // offsets of the big pitched roofs in gableArray
+  let gableArray = null;
   function findClutter(city) {
     clutterCity = city;
-    clutter.length = 0;
+    clutter.length = gables.length = 0;
+    const roofs = city.group?.getObjectByName?.('world-trim-gable');
+    if (roofs?.isInstancedMesh) {
+      const a = gableArray = roofs.instanceMatrix.array;
+      for (let i = 0; i < roofs.count * 16; i += 16) if (a[i + 5] >= 3 && Math.hypot(a[i], a[i + 2]) > 9 && Math.hypot(a[i + 8], a[i + 10]) > 1) gables.push(i);
+    }
     for (const kind in CLUTTER) {
       const mesh = city.group?.getObjectByName?.(`world-prop-${kind}`);
       if (mesh?.isInstancedMesh) clutter.push({ array: mesh.instanceMatrix.array, count: mesh.count, half: CLUTTER[kind][0], room: CLUTTER[kind][1], sign: null });
@@ -141,7 +162,7 @@ export function createCameraDirector(camera) {
     city.group?.traverse?.((o) => {
       const box = o.isMesh && !o.isInstancedMesh && o.geometry.type === 'BoxGeometry' && o.geometry.parameters;
       if (!box || box.width < 8 || box.height < 4 || box.depth > 2) return;
-      const at = o.matrixWorld.elements, roof = city.supportHeight(at[12], at[14], 1.5, SKY);
+      const at = o.matrixWorld.elements, roof = roofAt(city, at[12], at[14], 1.5);
       if (roof < 40 && roof > city.groundHeight(at[12], at[14]) + 3 && at[13] + box.height / 2 > roof + 3) clutter.push({ array: at, count: 1, half: box.height / 2, room: box.width / 2, sign: o });
     });
   }
@@ -256,7 +277,7 @@ export function createCameraDirector(camera) {
     const y = Math.max(center.y + Math.sin(e) * d, m.city.groundHeight(x, z) + 6);
     let cost = Math.abs(TURNS[t]) * 0.9 + RISES[r] * 2.6 + near * 0.45 + Math.max(0, d / s.usual - 1) * 2.5
       + foliage(x, y, z, ax, az);
-    const roof = m.city.supportHeight(x, z, 14, SKY);
+    const roof = roofAt(m.city, x, z, 14);
     if (roof + 3 > y && roof > m.city.groundHeight(x, z) + 3) cost += 4 + Math.min(2, (roof - y) * 0.02);
     for (let i = 0; i < list.length; i++) cost += hidden(m.city, x, y, z, list[i]) * Math.min(1, 1.5 / list.length + 0.25);
     return cost;
@@ -428,7 +449,7 @@ export function createCameraDirector(camera) {
     if (free) y += clamp((WANT.y - lens.y) * k, -70 * dt, 110 * dt);
     if (y > lens.y || !inside(city, lens.x, y, lens.z)) lens.y = y;
     // whatever happened above, never end a frame inside
-    if (inside(city, lens.x, lens.y, lens.z, 3)) lens.y = Math.max(lens.y, city.supportHeight(lens.x, lens.z, 3, SKY) + 2.6);
+    if (inside(city, lens.x, lens.y, lens.z, 3)) lens.y = Math.max(lens.y, roofAt(city, lens.x, lens.z, 3) + 2.6);
     WANT.copy(lens);
   }
 
@@ -542,7 +563,7 @@ export function createCameraDirector(camera) {
     const city = m.city, o = shot || play;
     let needLift = 0;
     if (shot?.type === 'orbit') {
-      const roof = city.supportHeight(WANT.x, WANT.z, 7, SKY);
+      const roof = roofAt(city, WANT.x, WANT.z, 7);
       needLift = Math.max(0, roof + 11 - WANT.y);
       o.lift = damp(o.lift, needLift, needLift > o.lift ? 9 : 1.6, primed ? dt : 100);
       WANT.y += Math.max(o.lift, needLift > 0 ? needLift * 0.7 : 0);
@@ -559,7 +580,7 @@ export function createCameraDirector(camera) {
     o.arm = primed && o.arm ? damp(o.arm, goal, goal < o.arm ? 7 : 0.9, dt) : goal;
     if (now && o.arm > now) o.arm = now;
     WANT.lerpVectors(LOOK, WANT, o.arm);
-    if (inside(city, WANT.x, WANT.y, WANT.z)) needLift = Math.max(0, city.supportHeight(WANT.x, WANT.z, 8, SKY) + 5 - WANT.y);
+    if (inside(city, WANT.x, WANT.y, WANT.z)) needLift = Math.max(0, roofAt(city, WANT.x, WANT.z, 8) + 5 - WANT.y);
     const up = Math.max(needLift, overTrees(WANT.x + vx, WANT.y, WANT.z + vz), overTrees(WANT.x, WANT.y, WANT.z));
     o.lift = damp(o.lift, up, up > o.lift ? 5 : 1.4, primed ? dt : 100);
     WANT.y += Math.max(o.lift, needLift);
@@ -727,7 +748,7 @@ export function createCameraDirector(camera) {
         camera.position.y += thump.x;
         const c = camera.position;
         c.y = Math.max(c.y, m.city.groundHeight(pos.x, pos.z) + 1.4);
-        if (m.city.supportHeight(c.x, c.z, 4, SKY) + 1 > c.y && m.city.supportHeight(c.x, c.z, 4, SKY) > m.city.groundHeight(c.x, c.z) + 3) c.copy(pos);
+        if (roofAt(m.city, c.x, c.z, 4) + 1 > c.y && roofAt(m.city, c.x, c.z, 4) > m.city.groundHeight(c.x, c.z) + 3) c.copy(pos);
       }
       camera.updateMatrixWorld();
     },
