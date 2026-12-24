@@ -86,7 +86,7 @@ export function createWeather({ id, U, quality = 'high', theme }) {
         gl_FragColor = vec4(uColor, smoothstep(0.5, mix(0.1, 0.0, vSoft), d) * max(vA, 0.0));${END}
       }`,
     }, THREE.Points);
-    m.onBeforeRender = (renderer) => { uPx.value = renderer.getContext().drawingBufferHeight; };
+    m.onBeforeRender = (renderer) => { uPx.value = renderer.getRenderTarget()?.height ?? renderer.getContext().drawingBufferHeight; };
   }
 
   function rain() {
