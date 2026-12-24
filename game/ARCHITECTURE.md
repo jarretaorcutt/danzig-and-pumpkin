@@ -50,12 +50,12 @@ play(anim, { duration, fade = 0.12 } = {})  // anim from ANIMS. duration (s) = h
                                             // looping anims (LOOPING_ANIMS) ignore it. Calling the same looping
                                             // anim again must not restart it; calling a one-shot again restarts it.
 anim                                        // current animation name (getter)
-update(dt, { speed = 0, vy = 0, grounded = true } = {})   // speed = horizontal units/s, drives walk/run cadence
+update(dt, { speed = 0, vy = 0, grounded = true, real = dt } = {})   // speed = horizontal units/s, drives walk/run cadence
 getSocket(name, outVec3) -> outVec3 (WORLD space). names: mouth, eyes, head, chest, handL, handR, footL, footR,
                                             carry (above head), grab (where a held victim goes), tail
 flash(colorHex, seconds)                    // damage flash
 setRage(on)                                 // rage look: pulsing rim/emissive, eyes blaze
-setBlink(hidden)                            // invulnerability flicker
+setGuard(level)                             // 0..1 steady glow round the edge: immune after a knockdown. Never hides the body
 dispose()
 ```
 - The engine owns `root.position` (feet on the floor) and `root.rotation.y` (model faces **+Z** at yaw 0; the

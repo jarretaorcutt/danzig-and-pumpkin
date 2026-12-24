@@ -150,10 +150,10 @@ window.verify = () => {
     m.setRage(false);
     run(m, 1.2, {});
     check(m.bodyMat.userData.uniforms.uRage.value < 0.01, `${id}: rage did not clear`);
-    m.setBlink(true);
-    check(m.inner.visible === false && m.root.visible, `${id}: setBlink(true)`);
-    m.setBlink(false);
-    check(m.inner.visible === true, `${id}: setBlink(false)`);
+    m.setGuard(1);
+    check(m.inner.visible && m.root.visible && m.materials.every((x) => (x.userData.uniforms.uGuard?.value ?? 1) === 1), `${id}: setGuard(1)`);
+    m.setGuard(0);
+    check(m.bodyMat.userData.uniforms.uGuard.value === 0, `${id}: setGuard(0)`);
 
     // cost of one update
     m.play('run');

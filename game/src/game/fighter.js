@@ -17,6 +17,7 @@ const PRIORITY = { ultimate: 6, special: 5, grab: 4, heavy: 3, jump: 2, dash: 2,
 const EDGES = ['light', 'heavy', 'grab', 'jump', 'dash', 'special', 'ultimate'];
 const BOWL = { dmg: 46, kb: 70, lift: 32, stun: 0.5, hitstop: 0.08, shake: 2, knockdown: true, sfx: 'heavy', heavyFx: true };
 const THROW_HIT = { dmg: 112, kb: 0, lift: 0, stun: 0.6, hitstop: 0.1, shake: 2, sfx: 'throw', unblockable: true };
+const GUARD_RISE = 0.18, GUARD_FADE = 0.35; // seconds the get-up glow takes to come and go
 const PUMMEL = { dmg: 22, hitstop: 0.05, shake: 0.8 };
 
 export function emptyCommand() {
@@ -56,7 +57,7 @@ export class Fighter {
     this.vel = new THREE.Vector3();
     this.hitSet = new Set();
     this.cmd = emptyCommand();
-    this.modelState = { speed: 0, vy: 0, grounded: true };
+    this.modelState = { speed: 0, vy: 0, grounded: true, real: 0 };
     this.stats = { dealt: 0, hits: 0, maxCombo: 0, buildings: 0, throws: 0, ultimates: 0 };
     this.wins = 0;
     this.yaw = 0;
@@ -87,7 +88,9 @@ export class Fighter {
     this.rage = 0;
     this.grounded = true;
     this.invuln = 0;
-    this.blinkT = 0;
+    this.guarded = false; // immune because of a knockdown, not just a dash
+    this.guard = 0;
+    this.guardEnding = false;
     this.blockStun = 0;
     this.blocking = false;
     this.dashCd = 0;
@@ -118,7 +121,7 @@ export class Fighter {
     this.stepPhase = 0;
     this.stun = 0;
     this.model.root.visible = true;
-    this.model.setBlink(false);
+    this.model.setGuard(0);
     this.play('idle', undefined, 0);
     this.syncModel(0);
   }
@@ -818,7 +821,6 @@ export class Fighter {
     if (this.t >= 0.55) {
       this.setState('free');
       this.invuln = 1.0;
-      this.blinkT = 1.0;
       this.juggle = 0;
     }
   }
@@ -1206,7 +1208,6 @@ export class Fighter {
 
   tickTimers(dt) {
     if (this.invuln > 0) this.invuln -= dt;
-    if (this.blinkT > 0) this.blinkT -= dt;
     if (this.dashCd > 0) this.dashCd -= dt;
     if (this.climbCd > 0) this.climbCd -= dt;
     if (this.comboT > 0) {
@@ -1335,7 +1336,26 @@ export class Fighter {
     }
   }
 
-  syncModel(dt) {
+  /**
+   * Show the immunity after a knockdown, straight from the rule that grants it: on from the moment the monster starts
+   * to rise, steady while it holds, fading over the last GUARD_FADE seconds and gone when it can be hit again.
+   */
+  updateGuard(real) {
+    if (this.state === 'getup') {
+      if (!this.guarded) this.guardEnding = false;
+      this.guarded = true;
+    } else if (!(this.invuln > 0)) this.guarded = false;
+    if (this.guarded) {
+      const left = this.state === 'getup' ? 1 : Math.min(1, this.invuln / GUARD_FADE);
+      if (left < 1) this.guardEnding = true;
+      // a dash near the end adds a moment of immunity: keep the glow as it is rather than lighting it up again
+      this.guard = this.guardEnding ? Math.min(this.guard, left) : Math.min(1, this.guard + real / GUARD_RISE);
+    } else this.guard = this.invuln > 0 ? Math.max(0, this.guard - real / GUARD_FADE) : 0;
+    this.model.setGuard(this.guard);
+  }
+
+  /** `dt` is game time; `real` is the player's time, which does not stop for hit-stop or slow down for a K.O. */
+  syncModel(dt, real = dt) {
     const root = this.model.root;
     root.position.copy(this.pos);
     if (this.jitter > 0) {
@@ -1344,8 +1364,9 @@ export class Fighter {
       root.position.z += (Math.random() - 0.5) * a * 2;
     }
     root.rotation.y = this.yaw;
-    this.model.setBlink(this.blinkT > 0 && Math.floor(this.blinkT * 14) % 2 === 0);
+    this.updateGuard(real);
     const ms = this.modelState;
+    ms.real = real;
     ms.speed = Math.hypot(this.vel.x, this.vel.z);
     ms.vy = this.vel.y;
     ms.grounded = this.grounded;

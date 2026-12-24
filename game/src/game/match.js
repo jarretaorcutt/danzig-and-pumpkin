@@ -498,6 +498,7 @@ export class Match {
     for (const f of this.fighters) {
       f.setRaging(false);
       f.invuln = 99;
+      f.guarded = false; // nobody can be hit now, so there is nothing to show
     }
     const lead = winners.find((f) => !f.ally) || winners[0];
     if (lead) {
@@ -667,6 +668,7 @@ export class Match {
         if (f.hp <= 0) continue;
         f.setState('cine');
         f.invuln = 99;
+        f.guarded = false;
         f.yaw = yawOf(this.camera.position.x - f.pos.x, this.camera.position.z - f.pos.z);
         f.cine('victory');
       }
@@ -844,7 +846,7 @@ export class Match {
     for (const f of this.fighters) {
       if (f.jitter > 0) f.jitter -= frameDt;
       if (this.superT > 0 && f === this.superF) continue;
-      f.syncModel(dt);
+      f.syncModel(dt, frameDt);
       if (f.carried) f.placeCarried();
     }
     this.marks.update(dt);
@@ -890,7 +892,6 @@ export class Match {
           f.setState('getup');
           f.play('getup', 0.55);
           f.invuln = 2.5;
-          f.blinkT = 2.5;
           this.ui.popup(`${f.def.name} IS BACK!`);
           this.audio.sfx('heal');
         }

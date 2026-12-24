@@ -166,7 +166,8 @@ export class Monster {
     this.fadeT = 0;
   }
 
-  update(dt, { speed = 0, vy = 0, grounded = true } = {}) {
+  /** `real`: seconds on the player's clock, which runs on through hit-stop and slow motion. */
+  update(dt, { speed = 0, vy = 0, grounded = true, real = dt } = {}) {
     dt = Math.min(dt, 0.1);
     const st = this.state, ctx = this.ctx;
     st.speed += (speed - st.speed) * Math.min(1, dt * 12);
@@ -247,7 +248,7 @@ export class Monster {
     if (this.furMat) this._swayFur(dt, ctx.time);
 
     // materials: flash, rage and glow
-    this.flashLeft = Math.max(0, this.flashLeft - dt);
+    this.flashLeft = Math.max(0, this.flashLeft - real);
     const flash = this.flashLeft > 0 ? Math.min(1, (this.flashLeft / this.flashDur) * 1.4) : 0;
     this.rageAmt += ((this.rage ? 1 : 0) - this.rageAmt) * Math.min(1, dt * 6);
     const pulse = this.rageAmt * (0.68 + 0.32 * Math.sin(ctx.time * 9));
@@ -335,7 +336,11 @@ export class Monster {
 
   setRage(on) { this.rage = !!on; }
 
-  setBlink(hidden) { this.inner.visible = !hidden; }
+  /** Immune after a knockdown: a steady glow round the edge of the body, 0..1. The coat's shells share the uniform. */
+  setGuard(level) {
+    this.bodyMat.userData.uniforms.uGuard.value = level;
+    if (this.glassMat) this.glassMat.userData.uniforms.uGuard.value = level;
+  }
 
   dispose() {
     this.root.removeFromParent();
