@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { Geo, makeCanvas, canvasTexture } from './util.js';
 import { waterMaterial, waterMesh, samples, GROUND_EXTENT } from './ground.js';
 import { mountainRing } from './sky.js';
-import { patchParts } from './parts.js';
+import { patchParts, SIDES, piece, eachWall, crown, belt, ribs, shops, escapes, balconies, rooftop, edges, band, strut, dress, refineProps } from './parts.js';
+import { massing, tier } from './structures.js';
 import { neonText, signPanel, tagPart } from './decor.js';
 import {
-  STYLE, ANIM, faceCells, facePos, wallSign, cornerNeon, floorBand, bulbRow, marquee,
+  STYLE, ANIM, faceCells, facePos, wallSign, floorBand, bulbRow, marquee,
   photoBoard, rooftopSign, roofClutter, parapet, lamps, car, backdrop, searchlight, PHOTOS,
 } from './kit.js';
 
@@ -137,10 +138,22 @@ function buildArch(C) {
       }
     }
     pillarTop.push(made[7]);
-    // gold cap and finial
-    C.sys.trim('box', { x: px, y: 36.6, z: ARCH_Z, sx: 8, sy: 1.2, sz: 8, color: 0xd9a23a, cell: made[7][0] });
-    C.sys.trim('pyramid', { x: px, y: 45.5, z: ARCH_Z, sx: 4.5, sy: 5, sz: 4.5, color: 0xd9a23a, cell: made[7][1] });
-    C.sys.trim('bulb', { x: px, y: 48.8, z: ARCH_Z, sx: 2.2, sy: 2.2, sz: 2.2, color: 0xfff0b0, boost: 1.4, cell: made[7][1], anim: [ANIM.PULSE, 0, 0.8] });
+    // stepped gold cap, urn and finial
+    const top = made[7][1], gold = 0xd9a23a;
+    for (const [y, w, h, col] of [[36.6, 8, 1.2, gold], [38.4, 6.4, 2.4, 0x1a2c74], [39.9, 7, 0.7, gold], [41.2, 4.8, 2, 0x1a2c74], [42.5, 5.4, 0.7, gold]]) {
+      C.sys.trim('box', { x: px, y, z: ARCH_Z, sx: w, sy: h, sz: w, color: col, cell: top });
+    }
+    C.sys.trim('pyramid', { x: px, y: 45.8, z: ARCH_Z, sx: 4.2, sy: 6, sz: 4.2, color: gold, cell: top });
+    C.sys.trim('bulb', { x: px, y: 49.6, z: ARCH_Z, sx: 2.2, sy: 2.2, sz: 2.2, color: 0xfff0b0, boost: 1.4, cell: top, anim: [ANIM.PULSE, 0, 0.8] });
+    // stone plinth, and fins that step in towards the top on the outer side
+    const out = Math.sign(px), foot = made[0][out > 0 ? 2 : 0];
+    C.sys.trim('box', { x: px, y: 1.1, z: ARCH_Z, sx: 8.2, sy: 2.2, sz: 8.2, color: 0x8c8290, cell: foot });
+    C.sys.trim('box', { x: px, y: 2.7, z: ARCH_Z, sx: 7.4, sy: 1, sz: 7.4, color: gold, cell: foot });
+    for (let j = 1; j < 7; j++) {
+      const c = made[j][out > 0 ? 2 : 0], w = [0, 2.7, 2.4, 2.1, 1.7, 1.3, 0.9][j];
+      C.sys.trim('box', { x: px + out * (3 + w / 2), y: c.y, z: ARCH_Z, sx: w, sy: H, sz: 2.2, color: 0x141c4a, cell: c });
+      C.sys.trim('neon', { x: px + out * (3.15 + w), y: c.y, z: ARCH_Z, sx: 0.36, sy: H * 0.96, sz: 0.36, color: CYAN, boost: 1.4, cell: c, anim: [ANIM.CHASE, -j * 0.1, 0.7] });
+    }
   }
   // the span between the pillars
   const span = [];
@@ -170,6 +183,23 @@ function buildArch(C) {
       C.sys.trim('neon', { x: c.x, y: 40.6, z: fz, sx: c.sx, sy: 0.3, sz: 0.2, color: CYAN, boost: 1.4, cell: c });
       C.sys.trim('neon', { x: c.x, y: 37.4, z: fz, sx: c.sx, sy: 0.3, sz: 0.2, color: CYAN, boost: 1.4, cell: c });
     }
+  }
+
+  // the arch proper: two bowed tubes with a lattice between them, springing from the pillar caps
+  {
+    const n = C.low ? 10 : 18;
+    const bow = (t, a, h) => [-Math.cos(t * Math.PI) * a, 41.6 + Math.sin(t * Math.PI) * h, ARCH_Z - 0.4];
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n, t1 = (i + 1) / n, mid = Math.cos(((i + 0.5) / n) * Math.PI) * -24;
+      const cell = span[Math.max(0, Math.min(7, Math.floor((mid + 25) / 6.25)))];
+      const o0 = bow(t0, 25.4, 22.4), o1 = bow(t1, 25.4, 22.4), i0 = bow(t0, 22.8, 19.2), i1 = bow(t1, 22.8, 19.2);
+      strut(C, 'neon', o0, o1, 0.62, { color: GOLD, boost: 1.45, cell, anim: [ANIM.CHASE, t0 * 1.6, 0.8] });
+      strut(C, 'neon', i0, i1, 0.5, { color: PINK, boost: 1.45, cell, anim: [ANIM.CHASE, -t0 * 1.6, 0.8] });
+      strut(C, 'box', i % 2 ? o0 : i0, i % 2 ? i1 : o1, 0.42, { color: 0xb8862c, cell });
+      if (!C.low) C.sys.trim('bulb', { x: o0[0], y: o0[1] + 0.7, z: ARCH_Z - 0.4, sx: 1, sy: 1, sz: 1, color: 0xfff0c0, boost: 1.9, cell, anim: [ANIM.CHASE, t0 * 3, 1.4] });
+    }
+    // steel joists under the span
+    for (const c of span) C.sys.trim('box', { x: c.x, y: 36.1, z: ARCH_Z, sx: 0.7, sy: 0.9, sz: 4.4, color: 0xb8862c, cell: c });
   }
 
   // RENO, on a sunburst
@@ -335,6 +365,18 @@ function buildClown(C) {
   C.sys.trim('cone', { x: fx, y: 9.6 + 5.5, z: fz, sx: 28, sy: 11, sz: 24, color: red, cell: mid });
   C.sys.trim('cone', { x: fx, y: 9.6 + 8.4, z: fz, sx: 14.6, sy: 5.8, sz: 12.6, color: cream, cell: mid });
   C.sys.trim('bulb', { x: fx, y: 22, z: fz, sx: 2.4, sy: 2.4, sz: 2.4, color: GOLD, boost: 1.4, cell: mid, anim: [ANIM.BLINK, 0, 1] });
+  // little towers with witch hats at the corners, pennants on top
+  for (const [i, k, sx, sz] of [[0, 3, -1, 1], [4, 3, 1, 1], [0, 0, -1, -1], [4, 0, 1, -1]]) {
+    const cell = fun.g.at(i, 1, k), x = fx + sx * 14, z = fz + sz * 11;
+    C.sys.trim('cyl', { x, y: 6.8, z, sx: 5, sy: 13.6, sz: 5, color: cream, cell });
+    C.sys.trim('cyl', { x, y: 13.4, z, sx: 5.8, sy: 0.9, sz: 5.8, color: 0xd9a23a, cell });
+    C.sys.trim('cone', { x, y: 17, z, sx: 6.4, sy: 6.8, sz: 6.4, color: 0x7a2ad8, cell });
+    C.sys.trim('box', { x: x + 1.1, y: 21.6, z, sx: 2.2, sy: 1.1, sz: 0.14, color: GOLD, cell });
+    C.sys.trim('cyl', { x, y: 21, z, sx: 0.24, sy: 3, sz: 0.24, color: 0xe8e0d0, cell });
+  }
+  eachWall(fun.g, ['+z'], 0, 0, (c, w) => {
+    if (w.i > 0 && w.i < 4) piece(C, 'awning', { x: w.x, y: 3.3, z: w.z, sx: w.w * 0.94, color: w.i % 2 ? GOLD : 0x18a8b8, cell: c });
+  });
   bulbRow(C, faceCells(fun.g, '+z', 1, 1), '+z', facePos(fun.g, '+z'), 9.9, GOLD);
   bulbRow(C, faceCells(fun.g, '-x', 1, 1), '-x', facePos(fun.g, '-x'), 9.9, PINK);
 }
@@ -343,43 +385,42 @@ function buildDome(C) {
   const X = -66, Z = -184, R = 26;
   const s = C.sys.create('silver-dome', { x: X, z: Z, climbable: false, collapseFrac: 0.5, levelFrac: 0.4, maxCant: 1 });
   const ring = s.ring({ x: X, z: Z, radius: R + 0.5, segments: 20, levels: 2, depth: 5, style: STYLE.STUCCO, color: 0x8d8898, coreColor: 0x45424e, hp: 26 });
-  const baseY = 9;
-  const bands = 7;
+  const baseY = 9, bands = 7;
   const silver = new THREE.Color(0xaab2c4);
-  let prev = ring.seg[1];
-  const dLat = (Math.PI / 2 - 0.12) / bands;
-  for (let b = 0; b < bands; b++) {
-    const lat = (b + 0.5) * dLat;
-    const n = Math.max(6, Math.round((2 * Math.PI * R * Math.cos(lat)) / 7.6));
-    const row = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const rr = R - 1;
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-lat, a, 0, 'YXZ'));
-      const w = (2 * Math.PI * rr * Math.cos(lat)) / n * 1.08;
-      const c = s.cell(X + Math.sin(a) * Math.cos(lat) * rr, baseY + Math.sin(lat) * rr, Z + Math.cos(a) * Math.cos(lat) * rr,
-        w, rr * dLat * 1.08, 2.2, { q, level: 2 + b, col: `d${b}_${i}`, color: silver, style: STYLE.DOME, faces: 63, hp: 24, grounded: false, u: i * w, w: 0 });
-      // held up by the nearest panel below
-      let best = prev[0], bd = 1e9;
-      for (const p of prev) {
-        const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2;
-        if (d < bd) { bd = d; best = p; }
-      }
-      c.down.push(best.i);
-      row.push(c);
-    }
-    row.forEach((c, i) => c.lat.push(row[(i + 1) % n].i, row[(i + n - 1) % n].i));
-    prev = row;
-  }
+  const rows = s.dome({ x: X, z: Z, radius: R, y: baseY, bands, size: 7.6, prev: ring.seg[1], level: 2, style: STYLE.DOME, color: silver, hp: 24 });
+  const prev = rows[bands - 1];
   const cap = s.cell(X, baseY + R - 1.2, Z, 9, 2.2, 9, { level: 2 + bands, col: 'cap', color: silver, style: STYLE.DOME, hp: 24, grounded: false });
   cap.down.push(...prev.map((c) => c.i));
-  C.sys.trim('cyl', { x: X, y: baseY + R + 3, z: Z, sx: 1, sy: 7, sz: 1, color: 0xc8c8d8, cell: cap });
-  C.sys.trim('bulb', { x: X, y: baseY + R + 7, z: Z, sx: 2.6, sy: 2.6, sz: 2.6, color: RED, boost: 1.4, cell: cap, anim: [ANIM.BLINK, 0, 0.7] });
+  // a lantern on the crown
+  C.sys.trim('cyl', { x: X, y: baseY + R + 1.7, z: Z, sx: 7, sy: 3.6, sz: 7, color: 0x8d94a8, cell: cap });
+  C.sys.trim('neon', { x: X, y: baseY + R + 2, z: Z, sx: 5.4, sy: 1.6, sz: 5.4, color: 0xffd8a0, boost: 1.1, cell: cap });
+  C.sys.trim('cone', { x: X, y: baseY + R + 5, z: Z, sx: 8.4, sy: 3, sz: 8.4, color: 0xc8ccdc, cell: cap });
+  C.sys.trim('cyl', { x: X, y: baseY + R + 8, z: Z, sx: 0.6, sy: 5, sz: 0.6, color: 0xc8c8d8, cell: cap });
+  C.sys.trim('bulb', { x: X, y: baseY + R + 11, z: Z, sx: 2.6, sy: 2.6, sz: 2.6, color: RED, boost: 1.4, cell: cap, anim: [ANIM.BLINK, 0, 0.7] });
   // ring of light where the dome meets the drum
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
     const c = ring.seg[1][i];
     C.sys.trim('neon', { x: X + Math.sin(a) * (R + 0.7), y: baseY + 0.2, z: Z + Math.cos(a) * (R + 0.7), yaw: a, sx: 8.4, sy: 0.55, sz: 0.55, color: i % 2 ? CYAN : PURPLE, boost: 1.5, cell: c, anim: [ANIM.PULSE, i / 10, 0.5] });
+    // buttresses round the drum
+    const b = a + Math.PI / 20, lo = ring.seg[0][i];
+    C.sys.trim('box', { x: X + Math.sin(b) * (R + 1.1), y: 3.6, z: Z + Math.cos(b) * (R + 1.1), yaw: b, sx: 1.5, sy: 7.2, sz: 2.2, color: 0xb4b0c0, cell: lo });
+  }
+  if (!C.low) {
+    // steel ribs running up the panels
+    rows.forEach((row, n) => row.forEach((c) => {
+      const w = c.sx / 1.08;
+      const o = new THREE.Vector3(-w / 2, 0, c.sz / 2 + 0.1).applyQuaternion(c.q);
+      if (n < bands - 1) C.sys.trim('box', { x: c.x + o.x, y: c.y + o.y, z: c.z + o.z, q: c.q, sx: 0.36, sy: c.sy * 0.94, sz: 0.36, color: 0xc4c8da, cell: c });
+    }));
+  }
+  // a columned porch over the doors
+  {
+    const c = ring.seg[1][0], z = Z + R + 5.4;
+    for (const x of [-9, -3, 3, 9]) C.sys.trim('cyl', { x: X + x, y: 4, z, sx: 1.5, sy: 8, sz: 1.5, color: 0xe4e0ec, cell: ring.seg[0][x < -6 ? 19 : x > 6 ? 1 : 0] });
+    C.sys.trim('box', { x: X, y: 8.5, z: z - 2, sx: 22, sy: 1.2, sz: 7, color: 0xc8c4d4, cell: c });
+    C.sys.trim('gable', { x: X, y: 9.1, z: z - 2, sx: 22.6, sy: 3.4, sz: 7.4, color: 0x9a96aa, cell: c });
+    C.sys.trim('neon', { x: X, y: 8.5, z: z + 1.7, sx: 21.6, sy: 0.4, sz: 0.3, color: CYAN, boost: 1.4, cell: c });
   }
   const rect = C.atlas.rect(640, 128, (ctx, W, H) => {
     ctx.fillStyle = '#0b0a18';
@@ -389,7 +430,7 @@ function buildDome(C) {
     ctx.strokeRect(5, 5, W - 10, H - 10);
     neonText(ctx, 'THE SILVER DOME', W / 2, H / 2 + 4, { size: 80, color: '#9fc4ff', maxWidth: W - 30 });
   });
-  wallSign(C, s, ring.seg[1].slice(0, 2).concat(ring.seg[1].slice(-2)), rect, { x: X, y: 6, z: Z + R + 1.4, w: 26, h: 5.2, color: 0x9fc4ff, anim: [ANIM.FLICKER, 0.4, 0] });
+  wallSign(C, s, ring.seg[1].slice(0, 2).concat(ring.seg[1].slice(-2)), rect, { x: X, y: 15.4, z: Z + R + 6.6, w: 22, h: 4.4, color: 0x9fc4ff, anim: [ANIM.FLICKER, 0.4, 0] });
   C.painter.glow(X, Z + R + 6, 34, 0x8aa0ff, 0.55, 1.3, 0.8);
 }
 
@@ -442,45 +483,79 @@ export function buildReno(C) {
   buildDome(C);
   buildBridges(C);
 
+  refineProps(C, ['watertower', 'pickup']);
+
   // --- Lucky Paws: the warm gold-windowed tower west of the arch
   {
-    const { s, g } = tower(C, 'lucky-paws', { x: -53, z: -92, w: 42, d: 42, nx: 7, nz: 7, levels: 20, style: STYLE.CASINO, color: 0x4a2a38 });
-    parapet(C, s, g, 0xd9a23a);
-    cornerNeon(C, s, g, PINK);
-    floorBand(C, s, g, 19, PINK);
-    floorBand(C, s, g, 2, GOLD);
-    floorBand(C, s, g, 13, PINK, { boost: 1.8, faces: ['+z', '+x'] });
+    const { s, g } = tower(C, 'lucky-paws', {
+      x: -53, z: -92, w: 42, d: 42, nx: 7, nz: 7, levels: 22, style: STYLE.CASINO, color: 0x4a2a38,
+      setback: massing(7, 7, [[15, { z: [0, 2] }], [19, { x: 2, z: [0, 2] }]]),
+    });
+    const gold = 0xd9a23a, terrace = tier(g, { levels: 15 }), top = tier(g, { x: 2, z: [0, 2] });
+    crown(C, g, gold);
+    belt(C, g, [7, 11, 17], gold);
+    ribs(C, terrace, 0x7a4a30, { from: 3, every: 2 });
+    edges(C, g, PINK);
+    band(C, g, 21, PINK);
+    band(C, g, 14, PINK);
+    band(C, g, 2, GOLD);
+    band(C, g, 11, PINK, { boost: 1.8, faces: ['+z', '+x'], y: 0.36 });
+    // gilded urns on the shoulders
+    for (const [i, k] of [[0, 0], [6, 0], [0, 4], [6, 4]]) {
+      const c = g.at(i, 18, k), y = c.y + c.hy;
+      C.sys.trim('cyl', { x: c.x, y: y + 1, z: c.z, sx: 2.2, sy: 2, sz: 2.2, color: gold, cell: c });
+      C.sys.trim('cone', { x: c.x, y: y + 3.2, z: c.z, rx: Math.PI, sx: 4.4, sy: 3, sz: 4.4, color: gold, cell: c });
+      C.sys.trim('bulb', { x: c.x, y: y + 5.2, z: c.z, sx: 2.8, sy: 3.4, sz: 2.8, color: 0xff9a30, boost: 1.5, cell: c, anim: [ANIM.PULSE, i * 0.1 + k * 0.05, 1.1] });
+    }
+    // a gold pyramid with a mast finishes the top
+    const cap = g.at(3, 21, 2), H = g.height;
+    C.sys.trim('pyramid', { x: g.x, y: H + 5.9, z: top.z, sx: 15, sy: 10, sz: 24, color: gold, cell: cap });
+    C.sys.trim('cyl', { x: g.x, y: H + 14, z: top.z, sx: 0.6, sy: 11, sz: 0.6, color: 0xe8d8b0, cell: cap });
+    C.sys.trim('bulb', { x: g.x, y: H + 20, z: top.z, sx: 2, sy: 2, sz: 2, color: RED, boost: 2, cell: cap, anim: [ANIM.BLINK, 0.2, 0.7] });
     marquee(C, s, g, '+z', { text: 'LUCKY PAWS', sub: '777  LOOSEST SLOTS IN TOWN', color: '#ff3fb4', glowKey: 'paws' });
     marquee(C, s, g, '+x', { text: 'LUCKY PAWS', color: '#ff3fb4', glowKey: 'paws' });
-    rooftopSign(C, s, g, '+z', { text: 'LUCKY PAWS', sub: 'CASINO  &  HOTEL', color: '#ff3fb4', w: 38, h: 12 });
-    roofClutter(C, g, ['ac', 'ac', 'dish', 'watertower']);
-    searchlight(C, s, -66, 91, -104, PINK, 0.3);
+    rooftopSign(C, s, terrace, '+z', { text: 'LUCKY PAWS', sub: 'CASINO  &  HOTEL', color: '#ff3fb4', w: 38, h: 12 });
+    roofClutter(C, tier(g, { z: [5, 0], levels: 15, open: true }), ['ac', 'dish', 'ac']);
+    searchlight(C, s, -61, 91, -100, PINK, 0.3);
   }
   // --- Comstock Crown: blue glass with a jewelled crown
   {
-    const { s, g } = tower(C, 'comstock-crown', { x: 52, z: -92, w: 39, d: 39, nx: 6, nz: 6, levels: 23, style: STYLE.GLASS, color: 0x22406e, hp: 19 });
-    parapet(C, s, g, 0x8fd8ff, { h: 1.6 });
-    cornerNeon(C, s, g, CYAN, { thick: 0.9 });
-    floorBand(C, s, g, 22, CYAN, { yOff: 0.5, thick: 0.7 });
-    floorBand(C, s, g, 21, PURPLE);
-    for (const face of ['+z', '-z', '+x', '-x']) {
-      const p = facePos(g, face);
-      faceCells(g, face, 22, 22).forEach((c, i) => {
-        const h = i === 2 || i === 3 ? 9 : i % 2 ? 4 : 6.5;
-        C.sys.trim('pyramid', { x: p.nz ? c.x : p.x - p.nx * 1.2, y: g.height + h / 2 + 1.4, z: p.nz ? p.z - p.nz * 1.2 : c.z, sx: 3.2, sy: h, sz: 3.2, color: 0xd9a23a, cell: c });
-        C.sys.trim('bulb', { x: p.nz ? c.x : p.x - p.nx * 1.2, y: g.height + h + 2.3, z: p.nz ? p.z - p.nz * 1.2 : c.z, sx: 1.8, sy: 1.8, sz: 1.8, color: i % 2 ? CYAN : 0xffffff, boost: 2.0, cell: c, anim: [ANIM.PULSE, i * 0.2, 0.8] });
-      });
-    }
+    const { s, g } = tower(C, 'comstock-crown', {
+      x: 52, z: -92, w: 39, d: 39, nx: 6, nz: 6, levels: 24, style: STYLE.GLASS, color: 0x22406e, hp: 19,
+      setback: massing(6, 6, [[13, { cut: 2 }]]),
+    });
+    crown(C, g, 0x8fd8ff, { h: 1.4, size: 0.9 });
+    ribs(C, g, 0x9ab8d8, { from: 3, w: 0.5, out: 0.7 });
+    belt(C, g, [2, 12], 0x9ab8d8, { h: 0.7, out: 0.8 });
+    edges(C, g, CYAN, { thick: 0.85 });
+    band(C, g, 18, CYAN, { y: 0.4, thick: 0.6 });
+    band(C, g, 17, PURPLE);
+    band(C, g, 22, PURPLE);
+    // the crown: gold points all round the cross-shaped top, jewels on their tips
+    eachWall(g, SIDES, 23, 23, (c, w) => {
+      const h = Math.hypot(w.x - g.x, w.z - g.z) > 16 ? 11 : 7;
+      const x = w.x - w.nx * 1.3, z = w.z - w.nz * 1.3;
+      C.sys.trim('pyramid', { x, y: w.top + h / 2 + 1.2, z, sx: 3.8, sy: h, sz: 3.8, color: 0xd9a23a, cell: c });
+      C.sys.trim('bulb', { x, y: w.top + h + 2, z, sx: 1.9, sy: 1.9, sz: 1.9, color: w.i % 2 ? CYAN : 0xffffff, boost: 2.0, cell: c, anim: [ANIM.PULSE, w.i * 0.2, 0.8] });
+    });
+    const cap = g.at(2, 23, 2), H = g.height;
+    C.sys.trim('pyramid', { x: g.x, y: H + 8, z: g.z, sx: 12, sy: 14, sz: 12, color: 0xd9a23a, cell: cap });
+    C.sys.trim('bulb', { x: g.x, y: H + 16.4, z: g.z, sx: 3.6, sy: 3.6, sz: 3.6, color: 0xd8f4ff, boost: 1.5, cell: cap, anim: [ANIM.PULSE, 0, 0.5] });
     marquee(C, s, g, '+z', { text: 'COMSTOCK CROWN', sub: 'EAT LIKE A SILVER BARON', color: '#2fe6ff', glowKey: 'crown' });
     marquee(C, s, g, '-x', { text: 'THE CROWN', color: '#2fe6ff', glowKey: 'crown' });
-    searchlight(C, s, 64, 104, -104, CYAN, 2.2);
-    searchlight(C, s, 40, 104, -82, 0xffffff, 4.1);
+    searchlight(C, s, 67, 60, -107, CYAN, 2.2);
+    searchlight(C, s, 37, 60, -77, 0xffffff, 4.1);
   }
   // --- flanking hotels behind the two front towers
   {
-    const { s, g } = tower(C, 'high-sierra', { x: -93, z: -92, w: 24, d: 32, nx: 4, nz: 5, levels: 13, style: STYLE.OFFICE, color: 0x6a5874 });
-    parapet(C, s, g, 0x9a8aa8);
-    floorBand(C, s, g, 12, PURPLE);
+    const { s, g } = tower(C, 'high-sierra', {
+      x: -93, z: -92, w: 24, d: 32, nx: 4, nz: 5, levels: 15, style: STYLE.OFFICE, color: 0x6a5874, setback: massing(4, 5, [[11, { z: [0, 2] }], [13, { x: [2, 0], z: [0, 2] }]]),
+    });
+    crown(C, g, 0xa898b8);
+    belt(C, g, [1, 5, 9], 0x9a8aa8);
+    balconies(C, g, ['+z'], 0xb8a8c8, { from: 2, to: 10, pattern: (i) => i < 2, style: STYLE.OFFICE });
+    balconies(C, g, ['-x', '-z'], 0xb8a8c8, { from: 2, to: 10, pattern: (i, j) => (i + j) % 2 === 0, style: STYLE.OFFICE });
+    band(C, g, 12, PURPLE);
     const rect = C.atlas.rect(110, 560, (ctx, W, H) => {
       ctx.fillStyle = '#12061e';
       ctx.fillRect(0, 0, W, H);
@@ -490,79 +565,145 @@ export function buildReno(C) {
       'HOTEL'.split('').forEach((ch, i) => neonText(ctx, ch, W / 2, 66 + i * 106, { size: 96, color: '#c07aff' }));
     });
     wallSign(C, s, faceCells(g, '+z', 4, 9).filter((c) => c.x > -92), rect, { x: -85, y: 34, z: -75.6, w: 5.4, h: 27, anim: [ANIM.FLICKER, 0.15, 0], color: PURPLE });
-    roofClutter(C, g, ['watertower', 'ac', 'dish']);
+    roofClutter(C, tier(g, { levels: 13, open: true }), ['watertower', 'ac', 'dish']);
+    rooftop(C, g, [['mast', 17], 'stairhead'], { seed: 2 });
   }
   {
-    const { s, g } = tower(C, 'sagebrush', { x: 93, z: -92, w: 24, d: 32, nx: 4, nz: 5, levels: 10, style: STYLE.BRICK, color: 0x7c3b2c });
-    parapet(C, s, g, 0xb89a7a);
-    rooftopSign(C, s, g, '+z', { text: 'SAGEBRUSH', sub: 'SUITES', color: '#36ff8a', w: 22, h: 8 });
-    floorBand(C, s, g, 1, GREEN, { faces: ['+z', '-x'] });
+    const { s, g } = tower(C, 'sagebrush', {
+      x: 93, z: -92, w: 24, d: 32, nx: 4, nz: 5, levels: 11, style: STYLE.BRICK, color: 0x7c3b2c, setback: massing(4, 5, [[9, { z: [0, 2] }]]),
+    });
+    crown(C, g, 0xc8a684, { size: 1.15 });
+    belt(C, g, [0, 5], 0xb89a7a, { h: 0.7 });
+    shops(C, g, ['+z', '-x'], { color: 0x3a5a4a, seed: 3 });
+    escapes(C, g, '+z', 1, { to: 8 });
+    escapes(C, g, '-x', 1, { to: 8 });
+    escapes(C, g, '+x', 2, { to: 8 });
+    rooftopSign(C, s, tier(g, { levels: 9 }), '+z', { text: 'SAGEBRUSH', sub: 'SUITES', color: '#36ff8a', w: 22, h: 8 });
+    band(C, g, 1, GREEN, { faces: ['+z', '-x'] });
     roofClutter(C, g, ['watertower', 'ac', 'ac']);
+    rooftop(C, g, ['stairhead'], { color: 0x8a5a48, seed: 3 });
   }
   // --- the two casinos that frame the plaza, one for each star
   {
-    const { s, g } = tower(C, 'catnip-palace', { x: -86, z: -12, w: 36, d: 54, nx: 6, nz: 8, levels: 11, style: STYLE.CASINO, color: 0x46205e });
-    parapet(C, s, g, 0xb060e0);
-    cornerNeon(C, s, g, PURPLE);
-    floorBand(C, s, g, 10, PINK);
-    floorBand(C, s, g, 6, PURPLE, { faces: ['+x', '+z'] });
+    const { s, g } = tower(C, 'catnip-palace', {
+      x: -86, z: -12, w: 36, d: 54, nx: 6, nz: 8, levels: 12, style: STYLE.CASINO, color: 0x46205e, setback: massing(6, 8, [[9, { x: [0, 2] }]]),
+    });
+    const front = tier(g, { levels: 9 }), top = tier(g, { x: [0, 2] });
+    crown(C, g, 0xb060e0);
+    belt(C, g, [2, 4], 0x8a48b0);
+    ribs(C, front, 0x6a3a88, { from: 3 });
+    edges(C, g, PURPLE);
+    band(C, g, 11, PINK);
+    band(C, g, 8, PINK);
+    band(C, g, 6, PURPLE, { faces: ['+x', '+z'] });
+    balconies(C, g, ['+x', '+z'], 0xc890e8, { from: 7, to: 8, pattern: (i, j) => (i + j) % 2 === 0, style: STYLE.CASINO });
+    balconies(C, g, ['-x', '-z'], 0xc890e8, { from: 3, to: 8, pattern: (i, j) => (i + j) % 2 === 0, style: STYLE.CASINO });
+    // the roofline wears a pair of cat ears
+    for (const [k, side] of [[1, -1], [6, 1]]) {
+      const c = g.at(3, 11, k), y = c.y + c.hy, z = g.z + side * 17;
+      C.sys.trim('pyramid', { x: c.x - 2, y: y + 7, z, rx: side * 0.12, sx: 9, sy: 14, sz: 11, color: 0x6a2f92, cell: c });
+      C.sys.trim('pyramid', { x: c.x + 0.6, y: y + 5.4, z, rx: side * 0.12, sx: 5.4, sy: 9.4, sz: 6.6, color: 0xff7ac8, cell: c });
+      C.sys.trim('bulb', { x: c.x - 2, y: y + 14.4, z: z + side * 0.9, sx: 1.7, sy: 1.7, sz: 1.7, color: PINK, boost: 2, cell: c, anim: [ANIM.PULSE, k * 0.1, 0.8] });
+    }
     marquee(C, s, g, '+x', { text: 'CATNIP PALACE', sub: 'ONE NIGHT ONLY: DANZIG', color: '#d860ff', photo: 'danzig', glowKey: 'catnip' });
     marquee(C, s, g, '+z', { text: 'CATNIP PALACE', color: '#d860ff', glowKey: 'catnip' });
-    rooftopSign(C, s, g, '+x', { text: 'CATNIP PALACE', color: '#d860ff', w: 40, h: 9 });
-    roofClutter(C, g, ['ac', 'ac', 'dish']);
+    rooftopSign(C, s, front, '+x', { text: 'CATNIP PALACE', color: '#d860ff', w: 40, h: 9 });
+    roofClutter(C, tier(g, { x: [4, 0], z: [2, 2], levels: 9, open: true }), ['ac', 'ac']);
+    rooftop(C, tier(top, { x: [0, 2] }), ['plant', 'plant'], { seed: 5 });
   }
   {
-    const { s, g } = tower(C, 'golden-bone', { x: 86, z: -12, w: 36, d: 54, nx: 6, nz: 8, levels: 13, style: STYLE.CASINO, color: 0x5c4016 });
-    parapet(C, s, g, 0xffd060);
-    cornerNeon(C, s, g, GOLD);
-    floorBand(C, s, g, 12, GOLD);
-    floorBand(C, s, g, 8, RED, { faces: ['-x', '+z'] });
+    const { s, g } = tower(C, 'golden-bone', {
+      x: 86, z: -12, w: 36, d: 54, nx: 6, nz: 8, levels: 13, style: STYLE.CASINO, color: 0x5c4016, setback: massing(6, 8, [[8, { x: [2, 0] }], [11, { x: [2, 0], z: 2 }]]),
+    });
+    const front = tier(g, { levels: 8 }), top = tier(g, { x: [2, 0], z: 2 });
+    crown(C, g, 0xffd060);
+    belt(C, g, [2, 7], 0xd8a040);
+    ribs(C, front, 0x8a6424, { from: 3 });
+    edges(C, g, GOLD);
+    band(C, g, 12, GOLD);
+    band(C, g, 10, GOLD);
+    band(C, g, 7, GOLD);
+    band(C, g, 6, RED, { faces: ['-x', '+z'], y: 0.36 });
+    balconies(C, g, ['+x', '-z'], 0xf0c870, { from: 3, to: 9, pattern: (i, j) => (i + j) % 2 === 0, style: STYLE.CASINO });
+    // the bone itself, up on the roof
+    const roof = faceCells(top, '-x', 12, 12), y = g.height + 5.4;
+    if (C.low) {
+      C.sys.trim('cyl', { x: top.x, y, z: g.z, rx: Math.PI / 2, sx: 4.6, sy: 20, sz: 4.6, color: 0xffc040, cell: roof[1] });
+      for (const [oy, oz] of [[2.1, 10], [-2.1, 10], [2.1, -10], [-2.1, -10]]) C.sys.trim('bulb', { x: top.x, y: y + oy, z: g.z + oz, sx: 7, sy: 7, sz: 7, color: 0xffb030, boost: 0.8, cell: roof[oz > 0 ? 3 : 0] });
+    } else {
+      C.riders.add(s, roof, 0.6, (part) => {
+        const b = new Geo(true), gold = 0xffc848, warm = { glow: 0xff9a20, k: 0.32 };
+        b.cyl(2.3, 2.3, 20, 18, gold, { rx: Math.PI / 2, ...warm });
+        for (const [oy, oz] of [[2.2, 10], [-2.2, 10], [2.2, -10], [-2.2, -10]]) b.sphere(3.6, 18, 14, gold, { y: oy, z: oz, ...warm });
+        for (const oz of [-5, 5]) { b.box(3, 4, 1.4, 0x3a2a14, { y: -3.6, z: oz }); b.torus(2.45, 0.3, 6, 20, 0xfff0c0, { z: oz * 1.1, glow: 0xffe0a0, k: 1.6 }); }
+        const mesh = new THREE.Mesh(tagPart(b.build(), part), patchParts(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }), C.U, { glow: true }));
+        mesh.position.set(top.x, y, g.z);
+        mesh.castShadow = true;
+        return mesh;
+      }, { halfH: 3.4, color: GOLD });
+    }
     marquee(C, s, g, '-x', { text: 'THE GOLDEN BONE', sub: 'ALL YOU CAN FETCH BUFFET', color: '#ffb52a', photo: 'pumpkin', glowKey: 'bone' });
     marquee(C, s, g, '+z', { text: 'THE GOLDEN BONE', color: '#ffb52a', glowKey: 'bone' });
-    rooftopSign(C, s, g, '-x', { text: 'GOLDEN BONE', color: '#ffb52a', w: 36, h: 9 });
-    roofClutter(C, g, ['watertower', 'ac', 'dish']);
+    rooftopSign(C, s, front, '-x', { text: 'GOLDEN BONE', color: '#ffb52a', w: 36, h: 9 });
+    roofClutter(C, tier(g, { x: [2, 0], levels: 11, open: true }), ['watertower', 'ac', 'dish']);
   }
   // --- Pumpkin's diner, west of the arch
   {
     const { s, g } = tower(C, 'pumpkins-diner', { x: -52, z: -57, w: 24, d: 16, nx: 4, nz: 3, levels: 2, style: STYLE.OFFICE, color: 0xa02838, hp: 18 });
-    parapet(C, s, g, 0xe8e4da);
+    crown(C, g, 0xe8e4da, { size: 0.8 });
     floorBand(C, s, g, 0, CYAN, { yOff: 0.5 });
-    floorBand(C, s, g, 1, PINK, { yOff: 0.5 });
+    floorBand(C, s, g, 1, PINK, { yOff: 0.3 });
+    eachWall(g, ['+z', '+x', '-x'], 0, 0, (c, w) => {
+      piece(C, 'awning', { x: w.x, y: 2.9, z: w.z, yaw: w.yaw, sx: w.w * 0.92, color: w.i % 2 ? 0xd8283c : 0x1f9ab0, cell: c });
+    });
     photoBoard(C, s, faceCells(g, '+z', 1, 1), PHOTOS.pumpkin, { x: -52, y: 17.2, z: -51, w: 13, h: 13, border: '#2fe6ff', caption: "PUMPKIN'S DINER" });
+    rooftop(C, tier(g, { z: [0, 2] }), ['plant', 'stairhead'], { color: 0xb8a8a0, seed: 6 });
     C.painter.glow(-52, -45, 16, CYAN, 0.45, 1.3, 0.8);
   }
   // --- north row
   {
-    const { s, g } = tower(C, 'midnight-ace', { x: 60, z: -184, w: 32, d: 32, nx: 5, nz: 5, levels: 18, style: STYLE.GLASS, color: 0x2a2438, hp: 19 });
-    cornerNeon(C, s, g, 0xdfe8ff, { chase: true });
-    floorBand(C, s, g, 17, RED);
-    rooftopSign(C, s, g, '+z', { text: 'MIDNIGHT ACE', color: '#ff3048', w: 30, h: 8 });
-    searchlight(C, s, 72, 81, -196, RED, 5.3);
-    roofClutter(C, g, ['dish', 'ac']);
+    const { s, g } = tower(C, 'midnight-ace', {
+      x: 60, z: -184, w: 32, d: 32, nx: 5, nz: 5, levels: 20, style: STYLE.GLASS, color: 0x2a2438, hp: 19, setback: massing(5, 5, [[12, { z: [0, 2] }], [16, { x: [0, 2], z: [0, 2] }]]),
+    });
+    crown(C, g, 0x9aa0b8, { size: 0.8 });
+    ribs(C, g, 0x5a5a78, { w: 0.45, out: 0.6 });
+    edges(C, g, 0xdfe8ff, { chase: true });
+    band(C, g, 19, RED);
+    band(C, g, 15, RED);
+    band(C, g, 11, RED);
+    // an ace of diamonds on a spike
+    const top = tier(g, { x: [0, 2], z: [0, 2] }), cap = top.at(1, 19, 1), H = g.height;
+    C.sys.trim('cyl', { x: top.x, y: H + 5, z: top.z, sx: 1, sy: 10, sz: 1, color: 0xc8ccd8, cell: cap });
+    for (const flip of [0, Math.PI]) C.sys.trim('pyramid', { x: top.x, y: H + 13 + (flip ? -2.6 : 2.6), z: top.z, rx: flip, sx: 6, sy: 5.2, sz: 6, color: 0xe02038, cell: cap });
+    C.sys.trim('bulb', { x: top.x, y: H + 19.4, z: top.z, sx: 1.8, sy: 1.8, sz: 1.8, color: RED, boost: 2, cell: cap, anim: [ANIM.BLINK, 0, 0.8] });
+    rooftopSign(C, s, tier(g, { levels: 12 }), '+z', { text: 'MIDNIGHT ACE', color: '#ff3048', w: 30, h: 8 });
+    searchlight(C, s, 70, 72, -194, RED, 5.3);
+    roofClutter(C, tier(g, { x: [3, 0], levels: 16, z: [0, 2], open: true }), ['dish', 'ac']);
   }
 
+  // the outer blocks: old brick walk-ups with fire escapes, stepped offices, a small casino
   const outer = [
-    // x, z, w, d, levels, style, color, neon, sign
-    [-183, -183, 40, 40, 8, STYLE.BRICK, 0x6e3428, null, 'BUFFET'],
-    [183, -183, 38, 38, 12, STYLE.OFFICE, 0x5a6478, CYAN, null],
-    [-183, -88, 40, 38, 10, STYLE.CASINO, 0x3a2a50, PINK, 'KENO'],
-    [183, -88, 40, 38, 8, STYLE.BRICK, 0x7a5236, null, 'PAWN'],
-    [-183, -6, 38, 46, 6, STYLE.BRICK, 0x6a2e34, null, 'TACOS'],
-    [183, -6, 38, 46, 9, STYLE.OFFICE, 0x6c6258, GOLD, null],
-    [-214, -183, 16, 40, 5, STYLE.OFFICE, 0x4a4458, null, null],
-    [214, -88, 16, 36, 6, STYLE.BRICK, 0x5a3a30, null, null],
-    [-214, 172, 18, 36, 4, STYLE.BRICK, 0x744030, null, null],
-    [-176, 172, 40, 40, 8, STYLE.OFFICE, 0x5a586a, PURPLE, null],
-    [178, 172, 40, 40, 5, STYLE.BRICK, 0x66402e, null, 'BOWL'],
-    [-176, 215, 36, 24, 4, STYLE.OFFICE, 0x705a50, null, null],
-    [-66, 214, 40, 28, 5, STYLE.BRICK, 0x5c3040, null, 'LOANS'],
-    [66, 214, 40, 28, 6, STYLE.OFFICE, 0x44526a, CYAN, null],
-    [178, 215, 40, 26, 5, STYLE.GARAGE, 0x75717c, null, null],
+    // x, z, w, d, levels, style, color, neon, sign, setback steps, faces towards the arena
+    [-183, -183, 40, 40, 9, STYLE.BRICK, 0x6e3428, null, 'BUFFET', [[7, { x: [2, 0], z: [2, 0] }]], ['+z', '+x']],
+    [183, -183, 38, 38, 14, STYLE.OFFICE, 0x5a6478, CYAN, null, [[8, { x: [2, 0] }], [11, { x: [2, 0], z: [0, 2] }]], ['+z', '-x']],
+    [-183, -88, 40, 38, 12, STYLE.CASINO, 0x3a2a50, PINK, 'KENO', [[7, { x: [0, 2] }], [10, { x: [0, 2], z: [0, 2] }]], ['+z', '+x']],
+    [183, -88, 40, 38, 9, STYLE.BRICK, 0x7a5236, null, 'PAWN', [[6, { x: [0, 2] }]], ['+z', '-x']],
+    [-183, -6, 38, 46, 7, STYLE.BRICK, 0x6a2e34, null, 'TACOS', [[5, { z: [3, 0] }]], ['+z', '+x']],
+    [183, -6, 38, 46, 11, STYLE.OFFICE, 0x6c6258, GOLD, null, [[7, { x: [2, 0] }], [9, { x: [2, 0], z: 2 }]], ['+z', '-x']],
+    [-214, -183, 16, 40, 5, STYLE.OFFICE, 0x4a4458, null, null, null, ['+z']],
+    [214, -88, 16, 36, 6, STYLE.BRICK, 0x5a3a30, null, null, null, ['+z']],
+    [-214, 172, 18, 36, 4, STYLE.BRICK, 0x744030, null, null, null, ['-z']],
+    [-176, 172, 40, 40, 10, STYLE.OFFICE, 0x5a586a, PURPLE, null, [[6, { x: [0, 2] }], [8, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
+    [178, 172, 40, 40, 6, STYLE.BRICK, 0x66402e, null, 'BOWL', [[4, { z: [0, 3] }]], ['-z', '-x']],
+    [-176, 215, 36, 24, 4, STYLE.OFFICE, 0x705a50, null, null, null, ['+x']],
+    [-66, 214, 40, 28, 6, STYLE.BRICK, 0x5c3040, null, 'LOANS', [[4, { x: [3, 0] }]], ['+x', '-z']],
+    [66, 214, 40, 28, 8, STYLE.OFFICE, 0x44526a, CYAN, null, [[5, { x: [2, 0] }], [7, { x: 2 }]], ['-x', '-z']],
+    [178, 215, 40, 26, 5, STYLE.GARAGE, 0x75717c, null, null, null, ['-x']],
   ];
-  outer.forEach(([x, z, w, d, levels, style, color, neon, sign], n) => {
-    const { s, g } = tower(C, `block-${n}`, { x, z, w, d, nx: Math.max(2, Math.round(w / 7)), nz: Math.max(2, Math.round(d / 7)), levels, style, color });
-    parapet(C, s, g, new THREE.Color(color).multiplyScalar(1.7).getHex());
-    if (neon) floorBand(C, s, g, levels - 1, neon);
+  outer.forEach(([x, z, w, d, levels, style, color, neon, sign, steps, view], n) => {
+    const nx = Math.max(2, Math.round(w / 7)), nz = Math.max(2, Math.round(d / 7));
+    const { s, g } = tower(C, `block-${n}`, { x, z, w, d, nx, nz, levels, style, color, setback: steps ? massing(nx, nz, steps) : undefined });
+    if (neon && steps) band(C, g, steps[0][0] - 1, neon);
     if (sign) {
       const colors = ['#ff3fb4', '#2fe6ff', '#ffd24a', '#7dff6a'];
       const col = colors[n % colors.length];
@@ -577,24 +718,40 @@ export function buildReno(C) {
       wallSign(C, s, faceCells(g, '+z', 1, 2), rect, { x, y: 9.6, z: z + d / 2 + 0.25, w: Math.min(18, w - 6), h: Math.min(18, w - 6) * 0.344, anim: [ANIM.FLICKER, n * 0.17, 0], color: new THREE.Color(col).getHex() });
       C.painter.glow(x, z + d / 2 + 6, 17, new THREE.Color(col).getHex(), 0.5, 1.4, 0.8);
     }
-    roofClutter(C, g, n % 3 === 0 ? ['watertower', 'ac'] : ['ac', 'dish']);
+    const low = steps ? tier(g, { levels: steps[0][0], open: true }) : g;
+    roofClutter(C, low, n % 3 === 0 ? ['watertower', 'ac'] : ['ac', 'dish']);
+    dress(C, g, { style, light: new THREE.Color(color).multiplyScalar(1.7).getHex(), view, n, sign: !!sign, neon });
   });
 
   // --- south bank
   {
     const { s, g } = tower(C, 'jackrabbit-motel', { x: -66, z: 164, w: 60, d: 16, nx: 9, nz: 2, levels: 2, style: STYLE.BRICK, color: 0x1f6670, hp: 16 });
-    parapet(C, s, g, 0xf0d8a0);
-    floorBand(C, s, g, 1, GOLD, { yOff: 0.5, faces: ['-z', '+z'] });
+    crown(C, g, 0xf0d8a0, { size: 0.9 });
+    // the upstairs walkway runs right round, with posts down to the parking lot
+    balconies(C, g, ['-z', '+z'], 0xf0d8a0, { from: 1, to: 1, style: STYLE.BRICK });
+    eachWall(g, ['-z', '+z'], 0, 0, (c, w) => {
+      C.sys.trim('box', { x: w.x, y: w.top + 0.3, z: w.z + w.nz * 0.8, sx: w.w, sy: 0.35, sz: 1.6, color: 0xf0d8a0, cell: c });
+      if (!C.low) for (const y of [0.9, 1.5]) C.sys.trim('box', { x: w.x, y: w.top + y, z: w.z + w.nz * 1.44, sx: w.w, sy: 0.14, sz: 0.14, color: 0xf0d8a0, cell: c });
+      C.sys.trim('cyl', { x: w.x - w.w / 2, y: 2.4, z: w.z + w.nz * 1.4, sx: 0.35, sy: 4.8, sz: 0.35, color: 0xf0d8a0, cell: c });
+    });
+    floorBand(C, s, g, 1, GOLD, { yOff: 0.3, faces: ['-z', '+z'] });
     rooftopSign(C, s, g, '-z', { text: 'JACKRABBIT MOTEL', sub: 'VACANCY', color: '#7dff6a', w: 32, h: 9 });
   }
   {
-    const { s, g } = tower(C, 'silver-spurs', { x: 64, z: 166, w: 36, d: 32, nx: 5, nz: 5, levels: 9, style: STYLE.CASINO, color: 0x42424e });
-    parapet(C, s, g, 0xcfd4e0);
-    cornerNeon(C, s, g, RED);
-    floorBand(C, s, g, 8, RED);
-    rooftopSign(C, s, g, '-z', { text: 'SILVER SPURS', color: '#ff3048', w: 32, h: 8.5 });
+    const { s, g } = tower(C, 'silver-spurs', {
+      x: 64, z: 166, w: 36, d: 32, nx: 5, nz: 5, levels: 11, style: STYLE.CASINO, color: 0x42424e, setback: massing(5, 5, [[8, { z: [2, 0] }], [10, { x: [0, 2], z: [2, 0] }]]),
+    });
+    crown(C, g, 0xcfd4e0);
+    belt(C, g, [2, 6], 0x9a9eb0);
+    ribs(C, g, 0x6a6a7a, { from: 3 });
+    edges(C, g, RED);
+    band(C, g, 9, RED);
+    band(C, g, 7, RED);
+    balconies(C, g, ['-x', '+x'], 0xcfd4e0, { from: 3, pattern: (i, j) => (i + j) % 2 === 0, style: STYLE.CASINO });
+    rooftopSign(C, s, tier(g, { levels: 8 }), '-z', { text: 'SILVER SPURS', color: '#ff3048', w: 32, h: 8.5 });
     marquee(C, s, g, '-z', { text: 'SILVER SPURS', sub: 'BOOTS WELCOME', color: '#ff4058', glowKey: 'spurs' });
     roofClutter(C, g, ['watertower', 'ac']);
+    rooftop(C, g, ['plant'], { seed: 8 });
   }
 
   // --- street furniture

@@ -37,7 +37,7 @@ export function createMilitary(m) {
   }
 
   function spawn(kind, at) {
-    const model = modelPool[kind].pop() || (kind === 'tank' ? makeTank() : makeHelicopter());
+    const model = modelPool[kind].pop() || (kind === 'tank' ? makeTank(m.quality) : makeHelicopter(m.quality));
     const s = STATS[kind];
     const u = {
       kind, alive: true, model, hp: s.hp, radius: s.radius, height: s.height, score: s.score,
