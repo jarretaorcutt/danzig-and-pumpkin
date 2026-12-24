@@ -113,7 +113,8 @@ export function createWeather({ id, U, quality = 'high', theme }) {
       fragmentShader: /* glsl */`
       varying vec2 vUv; varying float vA;
       void main() {
-        float a = (1.0 - abs(vUv.x * 2.0 - 1.0)) * smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+        // multisampling reads vUv a little outside these thin quads: without the max a drop would take light away
+        float a = max(0.0, 1.0 - abs(vUv.x * 2.0 - 1.0)) * smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
         gl_FragColor = vec4(vec3(0.62, 0.72, 1.0), a * vA * 0.5);${END}
       }`,
     });
