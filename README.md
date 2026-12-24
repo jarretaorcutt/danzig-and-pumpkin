@@ -11,13 +11,13 @@ Free, nothing to install, no account, no ads. The whole game is one HTML file, s
 | | |
 |---|---|
 | ![Pumpkin blasts Danzig across a Reno street with a bark](docs/media/versus.jpg) | ![Pumpkin wrapped in fire in San Francisco, about to charge](docs/media/zoomies.jpg) |
-| ![Pumpkin stands in rubble as a casino comes down](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
+| ![Pumpkin on a rainy Reno street as a casino blows up behind her](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
 
 There is also a [Christmas reel on YouTube](https://youtu.be/1t6jSyU3uJ4).
 
 ## The stars are real pets
 
-![The six family pets on the character screen, with Shiloh and Kitty picked](docs/media/family.jpg)
+![The six family pets on the character screen, with Danzig facing Pumpkin](docs/media/family.jpg)
 
 | Pet | Special | Ultimate |
 |---|---|---|
@@ -41,9 +41,9 @@ The four villains are nobody's pet.
 
 ![Shiloh and Kyla face off at the North Pole under the northern lights](docs/media/northpole.jpg)
 
-The graphics have been rebuilt.
+The graphics and the sound have been rebuilt.
 
-- **Fur you can see.** Coats are built from up to 18 thin layers of strands that catch the light, stir in the wind and
+- **Fur you can see.** Coats are built from up to 14 thin layers of strands that catch the light, stir in the wind and
   lag behind when a pet takes off running.
 - **Wet neon streets.** Reno's puddles reflect the signs, the buildings and the fight. So do the North Pole's ice and
   San Francisco Bay.
@@ -52,6 +52,11 @@ The graphics have been rebuilt.
 - **Rooms behind the windows.** Look into a building and there is furniture in there.
 - **Explosions in stages.** A flash, a fireball, a rolling cloud, then burning bits trailing smoke. The shock wave bends
   the picture as it passes.
+- **A real announcer.** The robot voice is gone. A recorded ring announcer calls the rounds, the knockouts and every pet
+  by name.
+- **Real sounds.** Punches, explosions and falling buildings use professional recordings, and each city has its own
+  background sound.
+- **A camera with nerve.** It drops low, keeps both fighters in view, and swings round in slow motion for the knockout.
 - **It adjusts to your computer.** The game times its own frames. If they get slow it draws the scene at a lower
   resolution, then sharpens up again when there is room.
 
@@ -95,9 +100,11 @@ browsers have had less testing, so please
 
 ## How it was made
 
-Built and directed by **Jarret Orcutt** with Claude, from Anthropic. The monsters, cities, effects, sounds and music are
+Built and directed by **Jarret Orcutt** with Claude, from Anthropic. The monsters, cities, visual effects and music are
 all made by code, with [three.js](https://threejs.org) and Web Audio. The only pictures in the game are the six pets'
-photos. The North Pole music is a rock medley of traditional, public-domain carols. The trailer was filmed in the game and cut to its title song.
+photos. Many of the sound effects are professional recordings from the
+[Sonniss GameAudioGDC Bundle](https://sonniss.com), layered and mixed for this game. The announcer is an AI voice that was
+designed from a written description; it does not copy a real person. The North Pole music is a rock medley of traditional, public-domain carols. The trailer was filmed in the game and cut to its title song.
 
 ## I teach AI
 
@@ -129,7 +136,7 @@ Chrome; set `CHROME_PATH` if it can't find yours.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos of the pets are not: please don't reuse them.
+The code is under the [MIT license](LICENSE). The photos of the pets and the [recorded sound effects](game/assets/sfx/NOTICE.md) are not: please don't reuse them.
 three.js keeps its own MIT license, included in the built game.
 
 This is an original fan-of-the-genre game. It isn't affiliated with or endorsed by the makers of *Rampage*, *Godzilla* or
