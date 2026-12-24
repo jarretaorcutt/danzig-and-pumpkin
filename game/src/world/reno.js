@@ -693,11 +693,11 @@ export function buildReno(C) {
     [-214, -183, 16, 40, 5, STYLE.OFFICE, 0x4a4458, null, null, null, ['+z']],
     [214, -88, 16, 36, 6, STYLE.BRICK, 0x5a3a30, null, null, null, ['+z']],
     [-214, 172, 18, 36, 4, STYLE.BRICK, 0x744030, null, null, null, ['-z']],
-    [-176, 172, 40, 40, 10, STYLE.OFFICE, 0x5a586a, PURPLE, null, [[6, { x: [0, 2] }], [8, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
-    [178, 172, 40, 40, 6, STYLE.BRICK, 0x66402e, null, 'BOWL', [[4, { z: [0, 3] }]], ['-z', '-x']],
+    [-176, 172, 40, 40, 8, STYLE.OFFICE, 0x5a586a, PURPLE, null, [[4, { x: [0, 2] }], [6, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
+    [178, 172, 40, 40, 5, STYLE.BRICK, 0x66402e, null, 'BOWL', [[3, { z: [0, 3] }]], ['-z', '-x']],
     [-176, 215, 36, 24, 4, STYLE.OFFICE, 0x705a50, null, null, null, ['+x']],
-    [-66, 214, 40, 28, 6, STYLE.BRICK, 0x5c3040, null, 'LOANS', [[4, { x: [3, 0] }]], ['+x', '-z']],
-    [66, 214, 40, 28, 8, STYLE.OFFICE, 0x44526a, CYAN, null, [[5, { x: [2, 0] }], [7, { x: 2 }]], ['-x', '-z']],
+    [-66, 214, 40, 28, 5, STYLE.BRICK, 0x5c3040, null, 'LOANS', [[3, { x: [3, 0] }]], ['+x', '-z']],
+    [66, 214, 40, 28, 6, STYLE.OFFICE, 0x44526a, CYAN, null, [[4, { x: [2, 0] }]], ['-x', '-z']],
     [178, 215, 40, 26, 5, STYLE.GARAGE, 0x75717c, null, null, null, ['-x']],
   ];
   outer.forEach(([x, z, w, d, levels, style, color, neon, sign, steps, view], n) => {
@@ -739,16 +739,16 @@ export function buildReno(C) {
   }
   {
     const { s, g } = tower(C, 'silver-spurs', {
-      x: 64, z: 166, w: 36, d: 32, nx: 5, nz: 5, levels: 11, style: STYLE.CASINO, color: 0x42424e, setback: massing(5, 5, [[8, { z: [2, 0] }], [10, { x: [0, 2], z: [2, 0] }]]),
+      x: 64, z: 166, w: 36, d: 32, nx: 5, nz: 5, levels: 9, style: STYLE.CASINO, color: 0x42424e, setback: massing(5, 5, [[7, { z: [2, 0] }]]),
     });
     crown(C, g, 0xcfd4e0);
-    belt(C, g, [2, 6], 0x9a9eb0);
+    belt(C, g, [2, 5], 0x9a9eb0);
     ribs(C, g, 0x6a6a7a, { from: 3 });
     edges(C, g, RED);
-    band(C, g, 9, RED);
-    band(C, g, 7, RED);
+    band(C, g, 8, RED);
+    band(C, g, 6, RED);
     balconies(C, g, ['-x', '+x'], 0xcfd4e0, { from: 3, pattern: (i, j) => (i + j) % 2 === 0, style: STYLE.CASINO });
-    rooftopSign(C, s, tier(g, { levels: 8 }), '-z', { text: 'SILVER SPURS', color: '#ff3048', w: 32, h: 8.5 });
+    rooftopSign(C, s, tier(g, { levels: 7 }), '-z', { text: 'SILVER SPURS', color: '#ff3048', w: 32, h: 8.5 });
     marquee(C, s, g, '-z', { text: 'SILVER SPURS', sub: 'BOOTS WELCOME', color: '#ff4058', glowKey: 'spurs' });
     roofClutter(C, g, ['watertower', 'ac']);
     rooftop(C, g, ['plant'], { seed: 8 });

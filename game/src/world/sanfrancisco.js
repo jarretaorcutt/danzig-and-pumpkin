@@ -963,25 +963,25 @@ export function buildSanFrancisco(C) {
   // --- downtown blocks
   {
     const { s, g } = tower(C, 'sutter-building', {
-      x: -58, z: 98, w: 40, d: 36, nx: 6, nz: 5, levels: 11, style: STYLE.OFFICE, color: 0xc79a78, setback: massing(6, 5, [[9, { x: [2, 0] }]]),
+      x: -58, z: 98, w: 40, d: 36, nx: 6, nz: 5, levels: 9, style: STYLE.OFFICE, color: 0xc79a78, setback: massing(6, 5, [[6, { x: [2, 0] }]]),
     });
     crown(C, g, 0xf0d8b8, { size: 1.2 });
-    belt(C, g, [2, 7], 0xf0d8b8, { h: 0.7 });
-    ribs(C, tier(g, { levels: 9 }), 0xd8b090, { from: 3 });
+    belt(C, g, [2, 5], 0xf0d8b8, { h: 0.7 });
+    ribs(C, g, 0xd8b090, { from: 3 });
     shops(C, g, ['+x', '-x', '+z'], { color: 0x4a3a34, seed: 31 });
-    photoBoard(C, s, faceCells(g, '-z', 7, 8), PHOTOS.danzig, { x: -58, y: 50.5, z: 81.5, w: 18, h: 18, yaw: Math.PI, caption: 'DANZIG FOR MAYOR' });
+    photoBoard(C, s, faceCells(g, '-z', 7, 8), PHOTOS.danzig, { x: -51.3, y: 50.5, z: 81.5, w: 18, h: 18, yaw: Math.PI, caption: 'DANZIG FOR MAYOR' });
     marquee(C, s, g, '-z', { text: 'NAPS FOR ALL', color: '#ffb020' });
     roofClutter(C, g, ['watertower', 'ac', 'dish']);
     rooftop(C, g, ['stairhead', 'plant'], { color: 0xc79a78, seed: 31 });
   }
   {
     const { s, g } = tower(C, 'market-glass', {
-      x: 58, z: 98, w: 38, d: 36, nx: 5, nz: 5, levels: 17, style: STYLE.GLASS, color: 0x5c7c9c, hp: 19, setback: massing(5, 5, [[9, { x: [0, 2] }], [13, { x: [0, 2], z: [2, 0] }]]),
+      x: 58, z: 98, w: 38, d: 36, nx: 5, nz: 5, levels: 13, style: STYLE.GLASS, color: 0x5c7c9c, hp: 19, setback: massing(5, 5, [[9, { x: [0, 2] }]]),
     });
     crown(C, g, 0xc8d8e8, { size: 0.7 });
     ribs(C, g, 0xc8d8e8, { w: 0.4, out: 0.7 });
     belt(C, g, [0, 8], 0xc8d8e8, { h: 0.8, out: 0.9 });
-    rooftop(C, g, [['mast', 20]], { seed: 32 });
+    rooftop(C, tier(g, { x: [3, 0], levels: 9 }), ['plant', 'stairhead'], { seed: 32 });
     photoBoard(C, s, faceCells(g, '-z', 11, 12), PHOTOS.pumpkin, { x: 50.4, y: 69, z: 81.5, w: 18, h: 18, yaw: Math.PI, caption: 'PUMPKIN FOR PARKS' });
     roofClutter(C, tier(g, { levels: 13, open: true }), ['ac', 'ac', 'dish']);
   }
@@ -994,10 +994,10 @@ export function buildSanFrancisco(C) {
     [2 + 92, -122, 20, 40, 11, STYLE.OFFICE, 0xb0a4a8, [[8, { z: [2, 0] }]], ['+z', '+x']],
     [186, -34, 36, 26, 5, STYLE.STUCCO, 0xe8c8b0, [[4, { x: [0, 2] }]], ['-x', '+z', '-z']],
     [-206, -116 + 0, 0, 0, 0],
-    [-58, 188, 40, 40, 19, STYLE.GLASS, 0x47637e, [[8, { z: [2, 0] }], [14, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
-    [58, 188, 38, 38, 24, STYLE.OFFICE, 0x9a8a8c, [[10, { x: [2, 0] }], [17, { x: [2, 0], z: [2, 0] }]], ['-z', '-x']],
-    [-176, 190, 44, 40, 13, STYLE.OFFICE, 0xd0b898, [[8, { x: [0, 2] }], [11, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
-    [180, 190, 40, 40, 16, STYLE.GLASS, 0x4e6478, [[9, { x: [2, 0] }], [13, { x: [2, 0], z: [2, 0] }]], ['-z', '-x']],
+    [-58, 188, 40, 40, 17, STYLE.GLASS, 0x47637e, [[8, { z: [2, 0] }], [13, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
+    [58, 188, 38, 38, 21, STYLE.OFFICE, 0x9a8a8c, [[10, { x: [2, 0] }], [16, { x: [2, 0], z: [2, 0] }]], ['-z', '-x']],
+    [-176, 190, 44, 40, 11, STYLE.OFFICE, 0xd0b898, [[6, { x: [0, 2] }], [9, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
+    [180, 190, 40, 40, 14, STYLE.GLASS, 0x4e6478, [[8, { x: [2, 0] }], [11, { x: [2, 0], z: [2, 0] }]], ['-z', '-x']],
     [-214, -62 - 58, 0, 0, 0],
     [-214, -110, 16, 36, 5, STYLE.BRICK, 0x8a4a3a, null, ['+z']],
     [214, -26, 0, 0, 0],

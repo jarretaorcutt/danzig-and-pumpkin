@@ -647,7 +647,7 @@ export function buildNorthPole(C) {
   }
   const flats = [
     // n, x, z, levels, color, neon, setback steps (none: a steep roof instead)
-    [1, -186, 82, 10, 0x6a3a5a, RED, [[8, { x: [2, 0], z: 0 }]]], [2, 186, 82, 12, 0x3a4a7a, ICE, [[7, { x: [2, 0] }], [10, { x: [2, 0], z: [2, 0] }]]],
+    [1, -186, 82, 9, 0x6a3a5a, RED, [[7, { x: [2, 0], z: 0 }]]], [2, 186, 82, 10, 0x3a4a7a, ICE, [[6, { x: [2, 0] }], [8, { x: [2, 0], z: [2, 0] }]]],
     [3, -70, -186, 11, 0x7a3434, GOLD, [[8, { x: [0, 2] }]]], [4, 0, -190, 6, 0x2c5a4a, RED, null],
     [5, 74, -186, 14, 0x33457a, GREEN, [[9, { z: [0, 2] }], [12, { x: [0, 2], z: [0, 2] }]]], [6, -186, -186, 6, 0x4a3a6a, ICE, null], [7, 186, -186, 9, 0x6a4a34, GOLD, [[6, { x: [0, 3] }]]],
   ];
