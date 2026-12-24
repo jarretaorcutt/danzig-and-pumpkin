@@ -77,9 +77,9 @@ export function createGovernor(gl, onChange) {
     if (goodTime > 4000) startAvg = 0;
     if (raisedAt > 0 && now - raisedAt > 8000) { patience = Math.max(6000, patience * 0.4); raisedAt = -1e9; } // the step up held
     if (level === 0) return;
-    if (gpu.ms > 0) {
+    if (gpu.ms > 0) { // the timer allows a quick step up, until one has failed: the CPU may be what is missing
       const guess = gpu.ms * (scaleAt(level - 1) / scaleAt(level)) ** 2 * (level === scales.length ? 1.25 : 1);
-      if (guess < ROOM && goodTime > Math.min(1500, patience)) go(level - 1, now);
+      if (guess < ROOM && goodTime > (patience > 6000 ? patience : 1500)) go(level - 1, now);
       else if (guess > 14.5) goodTime = 0;
     }
     if (goodTime > patience) go(level - 1, now);
