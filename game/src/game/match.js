@@ -38,6 +38,10 @@ const WIN_LINES = {
   sucktron: 'Suck-O-Tron 9000: floor is now clean.',
 };
 
+const KO_SLOW = 0.18; // slow motion at the knock-out; eases back up while the camera circles
+/** An ultimate without a shot of its own: from the street, looking up. */
+const HERO_SHOT = { angle: 0.55, distance: 50, low: 2.6, aim: 0.6, push: 7, pushTime: 0.8, blend: 0.16, fov: 52 };
+
 const ATTRACT = [['danzig', 'pumpkin'], ['kitty', 'kyla'], ['shiloh', 'atreyu'], ['danzig', 'kitty'], ['pumpkin', 'shiloh'], ['atreyu', 'kyla']];
 let attractTurn = 0;
 
@@ -101,6 +105,7 @@ export class Match {
     this.cameraOverride = null;
     this.winners = [];
     this.koVictim = null;
+    this.landing = []; // pets on their way down in the round intro
 
     this.focus = [];
     this.focusPool = Array.from({ length: 6 }, () => new THREE.Vector3());
@@ -223,7 +228,11 @@ export class Match {
     return clamp(((e[0] * dx + e[1] * dy + e[2] * dz) / len) * 1.6, -1, 1);
   }
 
-  stop(t) { if (t > this.stopT) this.stopT = Math.min(0.2, t); }
+  stop(t) {
+    if (t > this.stopT) this.stopT = Math.min(0.2, t);
+    // Heavy blows push the lens in a touch while time stands still.
+    if (t >= 0.085 && this.phase === 'fight') this.cameraDir.punch((t - 0.04) * 7, this.game.settings.shake);
+  }
 
   shake(amount, duration) {
     if (this.game.settings.shake) this.fx.shake(amount, duration);
@@ -241,9 +250,9 @@ export class Match {
 
   superFreeze(f) {
     if (this.mode === 'attract' || this.phase !== 'fight') return;
-    this.superT = 0.62;
+    this.superT = 0.8;
     this.superF = f;
-    this.cameraDir.closeup(f, { angle: 0.55, distance: 66, rise: 0.36, aim: 0.62, push: 14, blend: 0.18, base: f.yaw });
+    this.cameraDir.closeup(f, f.action?.shot || HERO_SHOT);
     this.game.pulse(0.3);
   }
 
@@ -337,7 +346,10 @@ export class Match {
     this.introEach = this.introQueue.length > 2 ? 0.8 : 1.15;
     for (const f of this.fighters) f.cine('idle');
     if (this.mode === 'attract') { this.startFight(); return; }
-    if (!this.introQueue.length) this.readyCall();
+    if (!this.introQueue.length) {
+      for (const f of this.fighters) this.dropIn(f);
+      this.readyCall();
+    }
     else this.nextIntro();
   }
 
@@ -347,13 +359,41 @@ export class Match {
     if (!f) { this.readyCall(); return; }
     this.introT = this.introEach;
     f.cine('intro', this.introEach);
+    this.dropIn(f);
     this.cameraDir.closeup(f, {
-      angle: this.introStep % 2 ? -0.45 : 0.45, distance: 72, rise: 0.42, aim: 0.6, push: 12,
-      blend: this.introStep ? 0.35 : 0, base: f.yaw,
+      angle: this.introStep % 2 ? -0.5 : 0.5, distance: 40, low: 2.4, aim: 0.62, push: -5, blend: 0, fov: 56, base: f.yaw,
     });
     this.ui.announce(f.def.name, { sub: f.def.title, duration: this.introEach, style: 'name' });
     this.audio.sfx(`roar_${f.id}`, { pan: 0 });
-    this.shake(1.6, 0.5);
+  }
+
+  /** Round intro: the pet falls out of the sky and hits the street in the crouch its intro starts with. */
+  dropIn(f) {
+    f.pos.y += 62;
+    f.vel.y = -170;
+    f.grounded = false;
+    this.landing.push(f);
+  }
+
+  /** Touchdown: dust, a ring and a thud. `settle` puts anybody still in the air on the ground first. */
+  touchDown(settle = false) {
+    for (let i = this.landing.length - 1; i >= 0; i--) {
+      const f = this.landing[i];
+      if (settle && !f.grounded) {
+        f.pos.y = this.city.supportHeight(f.pos.x, f.pos.z, f.radius * 0.55, f.pos.y);
+        f.vel.y = 0;
+        f.grounded = true;
+      }
+      if (!f.grounded) continue;
+      this.landing.splice(i, 1);
+      if (settle) continue;
+      P.set(f.pos.x, f.pos.y + 0.6, f.pos.z);
+      this.fx.dust(P, 1.1 * f.weight);
+      this.fx.shockwave(P, { radius: 24 + f.weight * 8, color: 0xfff0c0, duration: 0.45 });
+      this.fx.debris(P, { count: 10, color: 0x6a6670, size: 0.8 });
+      this.audio.sfx('land', { pan: this.pan(P) });
+      this.shake(2 * f.weight, 0.45);
+    }
   }
 
   readyCall() {
@@ -369,6 +409,7 @@ export class Match {
   }
 
   startFight() {
+    this.touchDown(true);
     this.setPhase('fight');
     this.cameraDir.release(0.6);
     for (const f of this.fighters) {
@@ -393,6 +434,7 @@ export class Match {
   }
 
   updateIntro(dt) {
+    if (this.landing.length) this.touchDown();
     this.introT -= dt;
     if (this.introQueue.length) {
       if (this.phaseT > 0.35 && this.anyHumanPressed()) this.readyCall();
@@ -432,10 +474,12 @@ export class Match {
       this.koVictim = f;
       this.setPhase('ko');
       for (const other of this.fighters) if (!other.human) other.command(IDLE);
-      this.timeScale = 0.3;
-      let base = f.yaw;
-      if (f.lastAttacker) base = yawOf(f.lastAttacker.pos.x - f.pos.x, f.lastAttacker.pos.z - f.pos.z);
-      this.cameraDir.closeup(f, { angle: 1.15, distance: 92, rise: 0.7, aim: 0.35, spin: 0.28, push: 14, blend: 0.3, base });
+      this.timeScale = KO_SLOW;
+      // Slow orbit from wherever the camera already is, with the winner in the background.
+      this.cameraDir.closeup(f, {
+        angle: 0, distance: 70, low: 9, crane: 0.3, aim: 0.7, spin: 0.42, push: 12, pushTime: 1.8, blend: 0.4, fov: 48,
+        base: yawOf(this.camera.position.x - f.pos.x, this.camera.position.z - f.pos.z), partner: f.lastAttacker || null,
+      });
     } else {
       this.ui.announce('OUT!', { sub: f.def.name, duration: 1.3, style: 'ko' });
       this.audio.announce(`${f.def.name} is out!`);
@@ -463,7 +507,10 @@ export class Match {
         w.grounded = true;
         w.cine('victory');
       }
-      this.cameraDir.closeup(lead, { angle: 0.3, distance: 88, rise: 0.8, aim: 0.8, spin: 0.2, push: 14, blend: 0.8, base: yawOf(this.camera.position.x - lead.pos.x, this.camera.position.z - lead.pos.z) });
+      this.cameraDir.closeup(lead, {
+        angle: 0.3, distance: 62, low: 3, crane: 0.4, aim: 0.62, spin: 0.2, push: 6, pushTime: 2.4, blend: 0.8, fov: 48,
+        base: yawOf(this.camera.position.x - lead.pos.x, this.camera.position.z - lead.pos.z),
+      });
       lead.yaw = yawOf(this.camera.position.x - lead.pos.x, this.camera.position.z - lead.pos.z);
       this.audio.sfx(`roar_${lead.id}`);
       this.ui.announce(`${lead.def.name} WINS`, { sub: reason || (this.mode === 'versus' ? `${lead.wins} of ${this.roundsToWin}` : ''), duration: 2, style: 'win' });
@@ -624,7 +671,7 @@ export class Match {
         f.cine('victory');
       }
       const lead = this.fighters.find((f) => f.hp > 0) || this.fighters[0];
-      this.cameraDir.closeup(lead, { angle: 0.25, distance: 100, rise: 0.55, aim: 0.55, spin: 0.12, push: 10, blend: 1, base: lead.yaw });
+      this.cameraDir.closeup(lead, { angle: 0.25, distance: 78, low: 4, crane: 0.3, aim: 0.6, spin: 0.12, push: 8, blend: 1, base: lead.yaw, fov: 46 });
       if (this.results.newRecord) this.audio.announce('New record!');
     }
     this.game.showResults(this.results);
@@ -766,7 +813,7 @@ export class Match {
       this.superT -= frameDt;
       dt = 0;
       this.superF.syncModel(frameDt * 0.8);
-      if (this.superT <= 0) this.cameraDir.release(0.3);
+      if (this.superT <= 0) this.cameraDir.release(0.4);
     } else if (this.stopT > 0) {
       this.stopT -= frameDt;
       dt = 0;
@@ -774,6 +821,7 @@ export class Match {
 
     if (this.phase === 'intro') this.updateIntro(frameDt);
     else if (this.phase === 'ko') {
+      this.timeScale = KO_SLOW + 0.32 * clamp((this.phaseT - 0.5) / 1.2, 0, 1);
       if (this.phaseT > 1.8) {
         const team = this.fighters.filter((f) => f.hp > 0);
         const winners = this.mode === 'story' && this.koVictim.team === 0 ? this.fighters.filter((f) => f.team === 1) : team;
@@ -800,15 +848,18 @@ export class Match {
       if (f.carried) f.placeCarried();
     }
     this.marks.update(dt);
-    if (this.cameraOverride) this.cameraOverride(this.camera);
-    else this.cameraDir.update(this, dt, frameDt, this.phase === 'fight' || this.phase === 'intro' ? input.get(0).camX : 0, this.game.settings.shake);
+    if (this.cameraOverride) {
+      this.cameraDir.yield();
+      this.cameraOverride(this.camera);
+    } else this.cameraDir.update(this, dt, frameDt, this.phase === 'fight' || this.phase === 'intro' ? input.get(0).camX : 0, this.game.settings.shake);
 
     let n = 0;
     this.focus.length = 0;
     for (const f of this.fighters) {
       if (f.removed || n >= this.focusPool.length || this.cameraOverride) continue;
       if (f.hp <= 0 && f.koTime > 2) continue;
-      this.focus.push(this.focusPool[n++].set(f.pos.x, f.pos.y + f.height * 0.55, f.pos.z));
+      // Low on the body: the city looks through whatever covers 4 m and 16 m above this, and the lens is near the street.
+      this.focus.push(this.focusPool[n++].set(f.pos.x, f.pos.y + f.height * 0.25, f.pos.z));
     }
     this.cityInfo.time += dt;
     this.city.update(dt, this.cityInfo);
