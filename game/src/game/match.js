@@ -14,6 +14,9 @@ import { createPickups } from './pickups.js';
 import { createJackpot } from './jackpot.js';
 import { createReboot } from './reboot.js';
 import { createSlides } from './avalanche.js';
+import { createNews } from './news.js';
+import { createNewsChopper } from './newschopper.js';
+import { dollars } from '../core/money.js';
 
 const P = new THREE.Vector3();
 const D = new THREE.Vector3();
@@ -76,7 +79,8 @@ export class Match {
     this.fighters = [];
     this.bodies = [];
     this.counts = { tanks: 0, helis: 0, ground: 0, bosses: 0, jackpots: 0, collapses: 0, blocks: 0 };
-    this.score = 0;
+    this.score = 0; // rampage points, with multipliers
+    this.bill = 0; // every other mode: plain points of destruction, for the damage bill
     this.destroyCombo = 0;
     this.destroyComboT = 0;
     this.maxDestroyCombo = 0;
@@ -130,6 +134,8 @@ export class Match {
     this.setupFighters();
     this.reboot = this.stageDef?.reboot ? createReboot(this, this.fighters[1]) : null; // Clawdius, at half health
     this.slides = createSlides(this, this.cityId === 'mountrose' || this.fighters.some((f) => f.def.ultimate.type === 'avalanche'));
+    this.news = this.mode === 'attract' ? null : createNews(this, seed);
+    this.chopper = this.mode === 'attract' ? null : createNewsChopper(this);
     this.cameraDir.reset(0);
     if (this.fighters.length >= 2) this.cameraDir.frame(this.fighters[0].pos, this.fighters[1].pos);
     else if (this.fighters[0]) this.cameraDir.yaw = this.fighters[0].yaw + Math.PI;
@@ -217,6 +223,8 @@ export class Match {
   dispose() {
     for (const off of this.unsubscribe) off();
     this.reboot?.dispose();
+    this.news?.dispose();
+    this.chopper?.dispose();
     this.military.clear();
     this.projectiles.clear();
     this.pickups.clear();
@@ -284,6 +292,7 @@ export class Match {
     this.reboot?.strike(attacker, center, radius);
     if (!r) return r;
     if (attacker) attacker.stats.buildings += r.collapsed || 0;
+    this.bill += r.score || 0;
     if (r.score > 0 && this.mode === 'rampage' && this.phase === 'fight') {
       if (r.collapsed > 0) this.bumpCombo(r.collapsed * 3);
       else if (r.blocks > 0) this.bumpCombo(1);
@@ -294,6 +303,9 @@ export class Match {
     }
     return r;
   }
+
+  /** The damage bill in points: the score where there is one. core/money.js turns it into dollars. */
+  damagePoints() { return this.mode === 'rampage' ? this.score : this.bill + this.counts.collapses * 750 + this.counts.tanks * 500 + this.counts.helis * 900; }
 
   multiplier() { return Math.min(5, 1 + Math.floor(this.destroyCombo / 6) * 0.5); }
 
@@ -332,7 +344,7 @@ export class Match {
     this.score += gained;
     if (at && label) {
       P.set(at.x, at.y + 10, at.z);
-      this.fx.text(P, `+${gained}`, { color: 0x7dffb0, size: 1.4 });
+      this.fx.text(P, `+${dollars(gained)}`, { color: 0x7dffb0, size: 1.4 });
     }
   }
 
@@ -647,7 +659,7 @@ export class Match {
       sub = `${this.hud.cityName} will be rebuilding for a while.`;
       won = true;
       stats.push(
-        { label: 'Score', value: this.score },
+        { label: 'Damage bill', value: dollars(this.score) },
         { label: 'Destroyed', value: `${Math.round(this.city.destructionPercent())}%` },
         { label: 'Buildings flattened', value: this.counts.collapses },
         { label: this.military.response.flavor.stats.ground, value: this.counts.ground },
@@ -678,6 +690,7 @@ export class Match {
         { label: 'Throws', value: main.stats.throws },
         { label: 'City destroyed', value: `${Math.round(this.city.destructionPercent())}%` },
       );
+      stats.splice(4, 0, { label: 'Damage bill', value: dollars(this.damagePoints()) });
       if (this.mode === 'versus') stats.unshift({ label: 'Rounds', value: this.fighters.map((f) => f.wins).join(' - ') });
     }
     return {
@@ -689,6 +702,7 @@ export class Match {
   finish(winner) {
     this.results = this.buildResults(winner);
     this.game.recordProgress?.(this, this.results, winner);
+    this.results.page = this.news?.frontPage(this.results) || null;
     this.setPhase('ended');
     this.timeScale = 1;
     this.military.silence();
@@ -825,7 +839,7 @@ export class Match {
     }
     this.pendingScoreT -= dt;
     if (this.pendingScore > 0 && this.pendingScoreT <= 0) {
-      this.fx.text(this.pendingScorePos, `+${this.pendingScore}`, { color: 0x7dffb0, size: 1 });
+      this.fx.text(this.pendingScorePos, `+${dollars(this.pendingScore)}`, { color: 0x7dffb0, size: 1 });
       this.pendingScore = 0;
       this.pendingScoreT = 0.4;
     }
@@ -895,6 +909,8 @@ export class Match {
     this.cityInfo.time += dt;
     this.city.update(dt, this.cityInfo);
     this.fx.update(dt > 0 ? dt : frameDt * 0.12);
+    this.chopper?.update(dt, frameDt);
+    this.news?.update(frameDt);
     return dt;
   }
 
@@ -954,6 +970,7 @@ export class Match {
     hud.timer = this.timer === null ? null : Math.ceil(this.timer);
     hud.round = this.round;
     hud.score = this.score;
+    hud.bill = this.damagePoints();
     hud.hiScore = Math.max(this.hiScore, this.score);
     hud.destruction = this.city.destructionPercent();
     for (let i = 0; i < this.fighters.length; i++) {

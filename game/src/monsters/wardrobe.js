@@ -3,6 +3,7 @@
 import { ROSTER, rosterById } from './roster.js';
 import { CITIES, cityById } from '../world/cities.js';
 import { STORY, DIFFICULTIES } from '../core/constants.js';
+import { moneyWords } from '../core/money.js';
 
 /**
  * monster id -> costumes, in the order the select screen shows them. No `goal` = open from the start.
@@ -77,7 +78,7 @@ export function goalText(goal) {
   if (goal.buildings) return `Topple ${goal.buildings} buildings`;
   if (goal.throws) return `Throw ${goal.throws} things`;
   if (goal.ultimates) return `Use ${goal.ultimates} ultimates`;
-  if (goal.score) return `Score ${goal.score.toLocaleString('en-US')} in one Rampage`;
+  if (goal.score) return `Do ${moneyWords(goal.score)} of damage in one Rampage`;
   return '';
 }
 
@@ -87,7 +88,7 @@ const COUNTS = ['buildings', 'throws', 'ultimates', 'score'];
 export function goalProgress(goal, progress) {
   const key = COUNTS.find((k) => goal?.[k]);
   if (!key) return '';
-  const f = (n) => Math.floor(n).toLocaleString('en-US');
+  const f = key === 'score' ? moneyWords : (n) => Math.floor(n).toLocaleString('en-US'); // points are shown in dollars
   return `${f(Math.min(progress?.[key] || 0, goal[key]))} / ${f(goal[key])}`;
 }
 

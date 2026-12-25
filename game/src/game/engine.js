@@ -458,7 +458,10 @@ export class Engine {
 
   draw() {
     if (this.view === 'preview') this.render.render(this.stage.scene, this.stage.camera);
-    else this.render.render(this.scene, this.render.camera);
+    else {
+      this.render.render(this.scene, this.render.camera);
+      this.match?.news?.shoot(this.render.renderer.domElement);
+    }
   }
 
   loop(now) {

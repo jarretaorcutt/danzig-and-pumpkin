@@ -1,6 +1,7 @@
 // In-match HUD: health with damage trail, meters, round pips, timer, combos, rampage score.
 // update() is called every frame, so it only touches the DOM when something actually changed.
-import { h, setText, pulse, clamp, fmtScore, esc } from './dom.js';
+import { h, setText, pulse, clamp, esc } from './dom.js';
+import { dollars } from '../core/money.js';
 import { pawIcon, burstPath } from './art.js';
 import { rosterById } from '../monsters/roster.js';
 
@@ -23,6 +24,7 @@ export function createHUD(ctx) {
   let shownScore = 0;
   let lastScore = 0;
   let scoreKick = 0;
+  let gain = 0; // damage that has not floated up yet
 
   function side(hud, f, i) {
     if (hud.mode === 'story' && typeof f.team === 'number') return f.team === 0 ? 'left' : 'right';
@@ -85,23 +87,27 @@ export function createHUD(ctx) {
     if (rampage) {
       top = h('div', 'dp-rampage', `
         <div class="dp-rp-time"><b></b></div>
-        <div class="dp-rp-score"><small>SCORE</small><b>0</b></div>
+        <div class="dp-rp-score"><small>DAMAGE</small><b>$0</b><em></em></div>
         <div class="dp-destro"><i></i><span></span></div>
         <div class="dp-rp-hi"></div>`);
     } else {
-      top = h('div', 'dp-clock', `<div class="dp-timer"><b></b></div><div class="dp-round"></div><div class="dp-wrecked"></div>`);
+      top = h('div', 'dp-clock', `<div class="dp-timer"><b></b></div><div class="dp-round"></div><div class="dp-wrecked"></div><div class="dp-bill"></div>`);
     }
     el.appendChild(top);
 
     const humans = (hud.fighters || []).filter((f) => f.control === 'p1' || f.control === 'p2');
     hintEl = null;
+    el.classList.remove('has-hint', 'has-hint2');
     if (!ctx.isTouch() && hintClock < HINT_TIME) {
       const line = (who, keys, move) => `<div><span class="dp-chip dp-chip-${who}">${who.toUpperCase()}</span><kbd>${move}</kbd><em>MOVE</em>${keys.map(([k, a]) => `<kbd>${k}</kbd><em>${a}</em>`).join('')}</div>`;
       hintEl = h('div', 'dp-keyhint', line('p1', KEYS_P1, 'WASD') + (humans.length > 1 ? line('p2', KEYS_P2, 'ARROWS') : ''));
       el.appendChild(hintEl);
+      el.classList.add(humans.length > 1 ? 'has-hint2' : 'has-hint'); // the reporter's window makes room
     }
-    shownScore = hud.score || 0;
+    gain = 0;
+    shownScore = (rampage ? hud.score : hud.bill) || 0;
     lastScore = shownScore;
+    setText(rampage ? top.children[1].children[1] : top.children[3], rampage || shownScore ? dollars(shownScore) : '');
   }
 
   const sig = (hud) => `${hud.mode}|${(hud.fighters || []).map((f) => `${f.slot}:${f.id}:${f.control}:${f.team ?? ''}`).join(',')}`;
@@ -188,7 +194,9 @@ export function createHUD(ctx) {
       const secs = t === null || t === undefined ? null : Math.max(0, Math.ceil(t));
       setText(time, secs === null ? '' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
       top.classList.toggle('is-urgent', secs !== null && secs <= 15);
-      lastScore = hud.score || 0;
+      const next = hud.score || 0;
+      if (next > lastScore) gain += next - lastScore;
+      lastScore = next;
       if (lastScore < shownScore) shownScore = lastScore;
       const pct = Math.round(clamp(hud.destruction || 0, 0, 100));
       const destro = top.querySelector('.dp-destro');
@@ -197,8 +205,10 @@ export function createHUD(ctx) {
         destro.style.setProperty('--v', pct / 100);
         setText(destro.lastElementChild, `DESTRUCTION ${pct}%`);
       }
-      setText(top.querySelector('.dp-rp-hi'), `HIGH SCORE ${fmtScore(Math.max(hud.hiScore || 0, hud.score || 0))}`);
+      setText(top.querySelector('.dp-rp-hi'), `RECORD ${dollars(Math.max(hud.hiScore || 0, hud.score || 0))}`);
     } else {
+      lastScore = hud.bill || 0;
+      if (lastScore < shownScore) shownScore = lastScore;
       const timer = top.firstElementChild;
       const t = hud.timer;
       const secs = t === null || t === undefined ? null : Math.max(0, Math.ceil(t));
@@ -235,20 +245,28 @@ export function createHUD(ctx) {
         if (v.linger <= 0) v.combo.classList.remove('is-on');
       }
     }
-    if (rampage && top && shownScore !== lastScore) {
-      // A big jump gives the score a kick, at most about four times a second.
+    if (top && shownScore !== lastScore) {
+      // A big jump gives the bill a kick, at most about four times a second.
+      const bill = top.children[rampage ? 1 : 3];
       if (lastScore - shownScore > 400 && scoreKick <= 0) {
         scoreKick = 0.26;
-        pulse(top.children[1], 'is-kick');
+        pulse(bill, 'is-kick');
+        // ... and what it cost floats up beside it
+        if (gain > 0) {
+          const tag = bill.lastElementChild;
+          setText(tag, `+${dollars(gain)}`);
+          pulse(tag, 'is-up');
+          gain = 0;
+        }
       }
       shownScore = Math.min(lastScore, shownScore + Math.max(1, (lastScore - shownScore) * Math.min(1, dt * 9)));
-      const node = top.children[1].lastElementChild;
-      setText(node, fmtScore(shownScore));
+      setText(rampage ? bill.children[1] : bill, dollars(shownScore));
     }
     if (scoreKick > 0) scoreKick -= dt;
     if (dt > 0) hintClock += dt;
     if (hintEl && hintClock >= HINT_TIME) {
       hintEl.classList.add('is-gone');
+      el.classList.remove('has-hint', 'has-hint2');
       hintEl = null;
     }
   }

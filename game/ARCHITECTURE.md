@@ -145,7 +145,9 @@ unlock()                                  // first user gesture
 sfx(name, { volume=1, pitch=1, pan=0 })   // names: SFX
 loop(name, { volume }) -> { stop() }      // beam_loop, vacuum_loop, heli_loop
 music(trackName | null)                   // names: MUSIC, crossfades, loops forever
-announce(text)                            // big announcer voice (speechSynthesis, fail silently)
+announce(text)                            // big announcer voice (recorded lines, fail silently)
+report(text | null) -> bool               // the chopper reporter, read by a voice on the device; false = caption only
+announcing()  reporting()                 // who is talking; the announcer always cuts the reporter off
 setVolumes({ music, sfx, voice })  pause(bool)  update(dt)
 ```
 All synthesized with WebAudio. Must never throw if called before unlock() or if audio is unavailable.
@@ -157,11 +159,12 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
 `root` is `#ui` (pointer-events none; make panels `pointer-events:auto`). `portraits(monsterId)` returns a data
 URL (real photo for the six pets, a 3D render for the villains; may return null early on).
 `settings` = `{ music: 0..1, sfx: 0..1, voice: 0..1, quality: 'high'|'medium'|'low', difficulty, shake: bool,
-progress, wear }`; `progress` = what has been won so far, `wear` = `{ monsterId: costumeId }`, the last choice.
+progress, wear, reporter: 'voice'|'text'|'off' }`; `progress` = what has been won so far, `wear` = `{ monsterId: costumeId }`, the last choice.
 `saveSettings(partial)` persists and applies.
 ```
 show(screen, data)   updateHUD(hud)   announce(text, { sub, duration=1.4, style })   damageFlash(slot)
 popup(text)          update(dt)       screen (getter: current screen name)
+report({ text, mood, cps, city, night } | null)    reportJolt(power)    // the reporter's TV window (ui/news.js)
 ```
 Screens: `loading`, `title`, `menu`, `select`, `city`, `storyIntro`, `howto`, `options`, `hud`, `pause`, `results`.
 **The UI owns the menu flow** (title -> menu -> mode -> monster select -> city select) and tells the engine what to
@@ -196,18 +199,32 @@ hud:
 ```
 { mode, cityName, timer (seconds left | null), round, roundsToWin,
   fighters: [{ slot, id, name, color, hp, maxHp, energy 0..1, rage 0..1, raging, wins, control, combo, out, team }],
-  score, hiScore, destruction 0..100, stage, stageTotal }
+  score, hiScore, bill, destruction 0..100, stage, stageTotal }   // score, hiScore and bill in points
 ```
 `show('results', data)`:
 ```
 { mode, title, sub, winnerId | null, won (did a human win), stats: [{ label, value, kind: 'unlock' for a new costume }],
-  canContinue (story has a next stage), canRetry, score, hiScore, newRecord, unlocked: [{ monster, id, name }] }
+  canContinue (story has a next stage), canRetry, score, hiScore, newRecord, unlocked: [{ monster, id, name }],
+  page: the newspaper from game/frontpage.js, or null }
 ```
 `show('storyIntro', { title, text, stage, stageTotal, playerId, foeId, allyId | null, city })` -> player presses
 continue -> emit `ui:next`. `show('pause', { mode })`.
 
 Touch devices: the UI draws a virtual stick and buttons on the HUD and feeds
 `input.setVirtual(0, { x, y, held: { light: true, ... } })` every change.
+
+## The news (`game/news.js`)
+One news desk per match (not behind the menus). It compares the fighters with the last frame and emits the fight events
+as `news` on the bus, listens to every `news` event and to `building:collapse`, and decides what the reporter says.
+- **To get something on the air**: `bus.emit('news', { type, who, position, value })`. Add lines for a new `type` to
+  `SCRIPT` in `news-script.js` (its header explains the keys) and give it a `WEIGHT` in `news.js`; 8 and up cuts in.
+- A `landmark` event's `value` is a structure name or words that can be said. New landmarks go in `LANDMARKS`.
+- The desk, the chopper (`newschopper.js`) and the front page (`frontpage.js`) only read the match and have their own
+  random numbers. `node test/news-match.mjs --compare` prints every line with its time and cause and fails if a fight
+  differs with the reporter off. `node test/news-look.mjs` photographs the chopper and the front page.
+- The window's place on every screen size is at the top of `ui/news.css`; `node test/ui-shots.mjs news` checks that it
+  covers no bar, timer, combo or touch control.
+- **Money**: the simulation and the saved high scores count points; `core/money.js` turns them into dollars when shown.
 
 ## core/input.js 
 ```js
