@@ -256,6 +256,21 @@ export function createProjectiles(shared, textures, particles, Q = 1) {
       };
     },
 
+    /** Clawdius 2.0: the same bubble with a lamp and a gyroscope inside. */
+    laserbubble() {
+      const make = builders.bubble();
+      const core = keep(new THREE.IcosahedronGeometry(0.85, 1)), hoop = keep(new THREE.TorusGeometry(1.45, 0.13, 6, 22));
+      const hot = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 3.2, 3.4) })), rim = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.7, 2.0) }));
+      const halo = glowSprite(0x28f0ff, 1.1, 10, 0.4);
+      return () => {
+        const g = make(), ring = new THREE.Mesh(hoop, rim), phase = Math.random() * 6.3;
+        ring.add(new THREE.Mesh(core, hot));
+        animate(ring, shared.time, (o, t) => o.rotation.set(t * 7 + phase, t * 5, 0));
+        g.add(ring, halo());
+        return g;
+      };
+    },
+
     boulder() {
       const rock = keep(lumpy(3.1, 4, 0.2, 5)); // icosahedra are already unshared per face
       const pos = rock.attributes.position, nor = rock.attributes.normal;

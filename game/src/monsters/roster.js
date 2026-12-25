@@ -59,12 +59,12 @@ export const ROSTER = [
     ultimate: { type: 'nova', name: 'Deep Water Surge', color: 0x1e90ff },
   },
   {
-    id: 'clawdius', name: 'CLAWDIUS', title: 'Emperor of the Wharf',
-    blurb: 'A Dungeness crab with imperial ambitions.', color: '#ff4b3e', photo: false,
+    id: 'clawdius', name: 'CLAWDIUS', title: 'Emperor of Compute',
+    blurb: 'Half crab, half cloud. The update could not be declined.', color: '#ff5a3c', photo: false,
     stats: { hp: 1200, speed: 0.92, power: 1.1, weight: 1.3, jump: 0.85, reach: 1.2 },
     height: 21, radius: 9,
-    special: { type: 'projectile', name: 'Bubble Barrage', color: 0x9fe8ff, projectile: 'bubble', from: 'mouth' },
-    ultimate: { type: 'charge', name: 'Sideways Stampede', color: 0xff3020 },
+    special: { type: 'projectile', name: 'Laser Bubbles', color: 0x4dfff0, projectile: 'laserbubble', from: 'mouth' },
+    ultimate: { type: 'charge', name: 'Overclocked Stampede', color: 0x2ae8ff },
   },
   {
     id: 'yeti', name: 'MOUNT ROSE YETI', title: 'The Cold Snap',

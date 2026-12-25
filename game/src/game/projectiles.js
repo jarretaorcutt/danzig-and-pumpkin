@@ -84,8 +84,9 @@ export function createProjectiles(m) {
     if (p.splash && p.hit) strikeRadius(m, owner, at, p.splash, p.hit, p.hitSet, p.team);
     if (p.cityPower) m.damageCity(owner, at, p.cityR, p.cityPower * (owner ? owner.powerMul() : 1), D.copy(p.vel).normalize());
     switch (p.type) {
-      case 'bubble':
-        m.fx.splash(at, 0.55);
+      case 'laserbubble':
+        m.fx.splash(at, 0.45);
+        m.fx.sparks(at, D, 0x4dfff0, 7);
         break;
       case 'hairball':
         m.fx.debris(at, { count: 12, color: 0x2a1c14, size: 0.8 });

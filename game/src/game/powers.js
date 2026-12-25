@@ -29,7 +29,7 @@ export function createSpecial(f) {
     case 'kiss': return kisses(f, sp);
     case 'fetch': return fetchToy(f, sp);
     case 'pounce': return pounce(f, sp);
-    case 'projectile': return sp.projectile === 'bubble' ? bubbles(f, sp) : boulders(f, sp);
+    case 'projectile': return sp.projectile === 'laserbubble' ? bubbles(f, sp) : boulders(f, sp);
     default: return beam(f, {
       anim: 'special', dur: 1.55, color: sp.color, radius: 2.1, socket: sp.from, dmg: 17, tick: 0.1,
       turn: 1.5, range: 170, cityR: 6, cityPower: 17,
@@ -192,7 +192,7 @@ function beam(f, o) {
 }
 
 /** Distance a beam travels before something solid stops it. */
-function trace(m, f, from, dir, range, radius) {
+export function trace(m, f, from, dir, range, radius) {
   let length = range;
   const flat = Math.hypot(dir.x, dir.z) || 1;
   const nx = dir.x / flat, nz = dir.z / flat;
@@ -266,7 +266,7 @@ function sonic(f, sp) {
   };
 }
 
-// ---- bubble barrage --------------------------------------------------------------------------------
+// ---- laser bubbles --------------------------------------------------------------------------------
 function bubbles(f, sp) {
   const m = f.m;
   const dur = 1.8, start = dur * CHARGE_T, stop = dur * FIRE_END_T;
@@ -292,7 +292,7 @@ function bubbles(f, sp) {
         const speed = 96;
         DIR.set(Math.sin(yaw) * speed, vy * speed + Math.sin(n * 1.7) * 6, Math.cos(yaw) * speed);
         m.projectiles.spawn({
-          type: 'bubble', owner: f, pos: FROM, vel: DIR, radius: 2.6, ttl: 2.1, homing: 1.5,
+          type: sp.projectile, owner: f, pos: FROM, vel: DIR, radius: 2.6, ttl: 2.1, homing: 1.5,
           hit: { dmg: 11.5, kb: next >= stop ? 90 : 22, lift: next >= stop ? 36 : 4, stun: 0.3, hitstop: 0.02, shake: 0.6, knockdown: next >= stop, sfx: 'splash' },
           cityR: 5, cityPower: 14,
         });
@@ -565,6 +565,7 @@ function charge(f, ult) {
           P.set(f.pos.x + Math.sin(heading) * f.radius, f.pos.y + f.height * 0.35, f.pos.z + Math.cos(heading) * f.radius);
           DIR.set(Math.sin(heading), 0, Math.cos(heading));
           const r = m.damageCity(f, P, f.radius + 5, 120, DIR);
+          if (sideways) { m.fx.sparks(P, DIR, ult.color, 6); m.fx.sparks(f.pos, DIR, 0xffb040, 4); } // he runs hot, and scrapes
           if (r && r.blocks) { m.shake(2.2, 0.2); m.audio.sfx('crumble', { pan: m.pan(P), volume: 0.7 }); }
         }
         if (loopT <= 0) {
