@@ -302,7 +302,7 @@
 .dp-select .dp-hints, .dp-city .dp-hints { top: 22px; bottom: auto; }
 /* Kept slim on purpose: the 3D preview models stand near 25% and 75% of the width. */
 .dp-panel {
-  position: absolute; top: 88px; bottom: 272px; width: 232px; padding: 9px 11px; overflow: hidden; pointer-events: auto;
+  position: absolute; top: 78px; bottom: 266px; width: 232px; padding: 7px 11px; overflow: hidden; pointer-events: auto;
   display: flex; flex-direction: column; gap: 6px;
   background:
     radial-gradient(circle, color-mix(in srgb, var(--c) 34%, transparent) 1.7px, transparent 2.3px) 0 0 / 11px 11px,
@@ -343,8 +343,27 @@
 .dp-panel h2.is-long { font-size: 23px; }
 .dp-panel h3 { margin-top: 2px; font-size: 13px; line-height: 1.12; letter-spacing: .02em; text-transform: uppercase; font-weight: 600; opacity: .9; }
 .dp-blurb { font-size: 14px; line-height: 1.22; opacity: .92; }
+.dp-panel .dp-blurb { min-height: 34px; }
+.dp-blurb.is-goal { display: flex; align-items: center; gap: 8px; color: var(--acid); opacity: 1; }
+.dp-blurb.is-goal b { display: block; font-family: var(--disp); font-weight: 400; font-size: 13px; line-height: 1.1; letter-spacing: .1em; color: var(--paper, #f7eedb); }
+.dp-blurb.is-goal em { font-style: normal; color: #6dff8a; white-space: nowrap; margin-left: 4px; }
+.dp-padlock { width: 24px; height: 28px; flex: none; color: var(--acid); }
+/* the costume row: two arrows around the name, with a pip for every look */
+.dp-wear { position: relative; display: flex; align-items: stretch; height: 32px; background: rgba(13,7,20,.72); border: 2px solid color-mix(in srgb, var(--c) 70%, transparent); }
+.dp-root .dp-wear-btn { width: 34px; flex: none; font-size: 15px; line-height: 1; color: var(--ink); background: var(--c); pointer-events: auto; cursor: pointer; }
+.dp-root .dp-wear-btn:hover { background: #fff; }
+.dp-root .dp-wear-btn:active { scale: .92; }
+.dp-wear-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.dp-wear-mid strong { max-width: 100%; font-family: var(--disp); font-weight: 400; font-size: 16px; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+.dp-wear.is-shut .dp-wear-mid strong { color: var(--acid); }
+.dp-wear-pips { display: flex; gap: 5px; }
+.dp-wear-pips i { width: 7px; height: 7px; border-radius: 50%; background: rgba(247,238,219,.55); }
+.dp-wear-pips i.is-shut { background: none; box-shadow: inset 0 0 0 1.5px rgba(247,238,219,.5); }
+.dp-wear-pips i.is-on { background: #fff; scale: 1.45; }
+.dp-wear-pips i.is-shut.is-on { background: var(--acid); }
+.dp-wear.is-new::after, .dp-card.has-new .dp-card-name::after { content: 'NEW'; position: absolute; right: -4px; top: -9px; padding: 1px 6px 0; font-family: var(--disp); font-size: 12px; line-height: 1.2; letter-spacing: .06em; color: var(--ink); background: #6dff8a; transform: rotate(5deg); }
 .dp-stats { display: grid; gap: 2px; margin-top: 2px; }
-.dp-stat { display: flex; align-items: center; gap: 7px; font-size: 13px; line-height: 15px; letter-spacing: .05em; font-weight: 700; }
+.dp-stat { display: flex; align-items: center; gap: 7px; font-size: 13px; line-height: 14px; letter-spacing: .05em; font-weight: 700; }
 .dp-stat span { width: 58px; opacity: .85; }
 .dp-stat em { width: 17px; font-family: var(--disp); font-weight: 400; font-style: normal; font-size: 15px; letter-spacing: 0; text-align: right; color: color-mix(in srgb, var(--c) 45%, #fff); }
 .dp-stat b { position: relative; flex: 1; height: 11px; overflow: hidden; background: rgba(247,238,219,.16); transform: skewX(-20deg); }
@@ -459,13 +478,18 @@
 .dp-sel-vs b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--disp); font-weight: 400; font-size: 50px; color: var(--ink); transform: rotate(-8deg) skewX(-6deg); }
 .dp-compact .dp-sel-vs { top: 218px; width: 108px; height: 108px; margin: -54px 0 0 -54px; }
 
-.dp-compact .dp-panel { top: 70px; bottom: 214px; width: 232px; padding: 7px 10px; gap: 4px; }
+.dp-compact .dp-panel { top: 62px; bottom: 206px; width: 232px; padding: 7px 10px; gap: 4px; }
 .dp-compact .dp-blurb { display: none; }
-.dp-compact .dp-panel-face { width: 52px; height: 52px; }
+.dp-compact .dp-panel .dp-blurb.is-goal { display: flex; min-height: 0; font-size: 16px; line-height: 1.1; }
+.dp-compact .dp-panel .dp-blurb.is-goal ~ .dp-moves { display: none; }
+.dp-compact .dp-wear { height: 50px; }
+.dp-root.dp-compact .dp-wear-btn { width: 54px; font-size: 22px; }
+.dp-compact .dp-wear-mid strong { font-size: 17px; line-height: 1; white-space: normal; text-align: center; }
+.dp-compact .dp-panel-face { width: 44px; height: 44px; }
 .dp-compact .dp-panel h2 { font-size: 31px; }
 .dp-compact .dp-panel h2.is-long { font-size: 22px; }
 .dp-compact .dp-panel h3 { font-size: 15px; }
-.dp-compact .dp-stat { font-size: 16px; line-height: 18px; letter-spacing: .02em; }
+.dp-compact .dp-stat { font-size: 16px; line-height: 16px; letter-spacing: .02em; }
 .dp-compact .dp-stat span { width: 68px; }
 .dp-compact .dp-stat em { font-size: 18px; width: 20px; }
 .dp-compact .dp-stats { gap: 1px; }
@@ -793,6 +817,8 @@
 .dp-result-stats > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 14px 5px; background: linear-gradient(90deg, rgba(52,25,90,.92), rgba(13,7,20,.9) 70%); border-left: 6px solid var(--c); animation: dp-row-in .35s cubic-bezier(.2,1.2,.4,1) both; animation-delay: calc(var(--i) * 90ms + .15s); }
 .dp-result-stats dt { font-size: 15px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; opacity: .82; }
 .dp-result-stats dd { font-family: var(--disp); font-size: 27px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dp-result-stats > .is-unlock { grid-column: 1 / -1; border-left-color: #6dff8a; background: linear-gradient(90deg, rgba(28,110,60,.95), rgba(13,7,20,.9) 80%); }
+.dp-result-stats > .is-unlock dd { color: #6dff8a; }
 .dp-result-stats dd.is-done { animation: dp-done .3s cubic-bezier(.2,1.6,.4,1); transform-origin: 100% 50%; }
 .dp-results-buttons { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 14px; padding-left: 6px; }
 .dp-root .dp-results-buttons .dp-btn { font-size: 26px; padding-left: 26px; padding-right: 26px; }

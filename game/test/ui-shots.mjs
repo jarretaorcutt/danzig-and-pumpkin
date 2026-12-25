@@ -58,6 +58,11 @@ const STEPS = [
       await press(p, 'right');
     }
   }, 700],
+  ['select-costume', async (p) => {
+    await hud(p, `Object.assign(window.__t.settings, { progress: { cities: [], stages: [1], as: [], story: 0, buildings: 12, throws: 0, ultimates: 0, score: 0, fresh: ['pumpkin:showgirl', 'tessie:luau'] }, wear: {} }); window.__t.ui.show('menu')`);
+    await sleep(100); await press(p, 'down confirm start:1 up up:1');
+  }, 700],
+  ['select-costume-locked', async (p) => { await press(p, 'up up up:1 up:1'); }, 500],
   ['story-intro', async (p) => hud(p, `window.__t.ui.show('storyIntro', { title:'Stage 2: Fisherman\\u2019s Wharf', text:'The Emperor of the Wharf has claimed San Francisco. He did not ask nicely.', stage:2, stageTotal:5, playerId:'danzig', foeId:'clawdius', allyId:null, city:'sanfrancisco' })`), 1100],
   ['story-finale', async (p) => hud(p, `window.__t.ui.show('storyIntro', { title:'Finale: The Biggest Little Battle', text:'The vacuum is back, and it upgraded. This time cat and dog fight side by side.', stage:5, stageTotal:5, playerId:'pumpkin', foeId:'sucktron', allyId:'danzig', city:'reno' })`), 1100],
   ['howto', async (p) => { await hud(p, `window.__t.attract(); window.__t.ui.show('menu')`); await sleep(100); await hud(p, `window.__t.ui.show('howto')`); }, 600],

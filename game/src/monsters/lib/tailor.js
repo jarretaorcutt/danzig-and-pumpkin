@@ -5,7 +5,7 @@ import { MeshBuilder } from './builder.js';
 import { clamp, lerp, smooth } from './noise.js';
 
 const FAR = 1e3;
-const GROUPS = { arm: /^(ua|fa|ha|cl)[LR]/, leg: /^(th|sh|mt|ft)[LR]/, tail: /^tail/, head: /^(head|jaw|tongue|ear|lid)/, neck: /^neck/ };
+const GROUPS = { arm: /^(ua|fa|ha|cl)[LR]/, leg: /^(th|sh|mt|ft)[LR]/, tail: /^tail/, head: /^(head|jaw|tongue|ear|lid)/, neck: /^neck/, ear: /^ear/ };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _hit = new THREE.Vector3();
 const _color = new THREE.Color();
 
@@ -61,7 +61,7 @@ export class Tailor extends MeshBuilder {
     v.i = i;
     v.x = P[i * 3]; v.y = P[i * 3 + 1]; v.z = P[i * 3 + 2];
     v.nx = N[i * 3]; v.ny = N[i * 3 + 1]; v.nz = N[i * 3 + 2];
-    v.arm = w.arm[i]; v.leg = w.leg[i]; v.tail = w.tail[i]; v.head = w.head[i]; v.neck = w.neck[i];
+    v.arm = w.arm[i]; v.leg = w.leg[i]; v.tail = w.tail[i]; v.head = w.head[i]; v.neck = w.neck[i]; v.ear = w.ear[i];
     v.s = v.arm > 0.02 ? this.armLength(v) : 0;
     return v;
   }
@@ -223,7 +223,7 @@ export class Tailor extends MeshBuilder {
    */
   shell({ inside, pad = 0.3, color = 0xffffff, surf = [0.85, 0, 0], trim = null, cull = true, round = typeof pad === 'function' }) {
     const { P, N, I, tag } = this.body, nv = this.count0, D = new Float32Array(nv).fill(-9);
-    for (let i = 0; i < nv; i++) if (tag[i] === 1 || tag[i] === -1) D[i] = inside(this.read(i));
+    for (let i = 0; i < nv; i++) if ((tag[i] === 1 || tag[i] === -1) && this.weights.ear[i] < 0.3) D[i] = inside(this.read(i));
     if (cull) this.under(D);
     const map = new Int32Array(nv).fill(-1), cuts = new Map(), skins = new Map(), inner = [], first = this.count, firstI = this.I.length;
     const make = (v, skin) => {
@@ -362,9 +362,9 @@ export class Tailor extends MeshBuilder {
   }
 
   /** Flatten the coat under a stiff thing such as a hat, without cutting cloth. inside(v) as for shell. */
-  cover(inside) {
+  cover(inside) { // (ears stay whole: they poke out beside hats and bands)
     const D = new Float32Array(this.count0).fill(-9), { tag } = this.body;
-    for (let i = 0; i < D.length; i++) if (tag[i] === 1 || tag[i] === -1) D[i] = inside(this.read(i));
+    for (let i = 0; i < D.length; i++) if ((tag[i] === 1 || tag[i] === -1) && this.weights.ear[i] < 0.3) D[i] = inside(this.read(i));
     this.under(D, 1e9);
   }
 

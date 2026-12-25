@@ -71,8 +71,8 @@ function beanie(t, { y, z = 0.8, tilt = 18, color, cuff = null, cuffH = 1.2, pom
 }
 
 /** A tall knitted hat with a turned-up cuff, for heads too bumpy for a close cap. */
-function knitHat(t, { r, high, tilt = 0, color, stripe, cuff }) {
-  const at = t.seat(r, { tilt }), H = Math.max(high, at.rise + 0.5), m = at.matrix, a = C(color), b = C(stripe);
+function knitHat(t, { r, high, tilt = 0, z = 0.4, slide = true, color, stripe, cuff }) {
+  const at = t.seat(r, { tilt, z, slide }), H = Math.max(high, at.rise + 0.5), m = at.matrix, a = C(color), b = C(stripe);
   t.with({ ink: [INK.knit, 0.5] }, () => {
     t.lathe([[r * 0.95, -at.skirt], [r, 0.2], [r * 1.02, H * 0.4], [r * 0.9, H * 0.7], [r * 0.6, H * 0.93], [r * 0.25, H], [0, H]].flatMap((p, i, l) => (i && i < 5 ? [p, [(p[0] + l[i + 1][0]) / 2 + 0.03, (p[1] + l[i + 1][1]) / 2]] : [p])), { seg: 30, matrix: m, surf: WOOL, colorFn: (p, n, c, x, y) => c.copy(y > H * 0.48 && y < H * 0.72 ? b : a) });
     t.lathe([[r * 0.98, -0.12], [r * 1.16, -0.08], [r * 1.22, 0.4], [r * 1.16, 0.92], [r * 1.0, 0.98]], { seg: 30, matrix: m, color: cuff, surf: WOOL });
@@ -92,8 +92,8 @@ function pompom(t, pos, r, color, { bone = 'head', flap = 0 } = {}) {
 // ------------------------------------------------------------------ hats
 
 function cowboy(t, { r = 2.4, brim = 5, high = 2.9, z = 0.4, tilt = -6, roll = 0, color = 0x9a6234, band = BLACK, curl = 1.5, seat = null, bone = 'head', star = true }) {
-  const at = seat || t.seat(r, { z, tilt, roll }), H = Math.max(high, at.rise + 0.7), m = at.matrix;
-  t.with({ ink: [INK.leather, 0.22] }, () => t.lathe([[r * 0.92, -(at.skirt || 0)], [r * 0.95, -0.02], [brim * 0.98, 0], [brim, 0.09], [brim * 0.98, 0.2], [r * 1.12, 0.22], [r * 1.03, 0.4], [r, H * 0.35], [r * 0.93, H * 0.7], [r * 0.8, H * 0.92], [r * 0.52, H], [0, H * 0.99]], {
+  const at = seat || t.seat(r, { z, tilt, roll }), H = Math.max(high, at.rise + 0.7), m = at.matrix, steps = [0.12, 0.4, 0.7, 0.98]; // the same above and below, or the bent brim cuts itself
+  t.with({ ink: [INK.leather, 0.22] }, () => t.lathe([[r * 0.92, -(at.skirt || 0)], [r * 0.95, -0.02], ...steps.map((k) => [lerp(r, brim, k), 0]), [brim, 0.09], ...steps.map((k) => [lerp(r, brim, k), 0.2]).reverse(), [r * 1.06, 0.24], [r * 1.03, 0.4], [r, H * 0.35], [r * 0.93, H * 0.7], [r * 0.8, H * 0.92], [r * 0.52, H], [0, H * 0.99]], {
     seg: 40, matrix: m, color, surf: [0.75, 0, 0], bone,
     warp: (p) => {
       const rad = Math.hypot(p.x, p.z), k = clamp((rad - r) / (brim - r));
@@ -152,7 +152,7 @@ function bell(t, pos, r, bone, skin = null) {
 
 function straw(t, { r = 2.4, brim = 5.2, high = 2, z = 0.4, tilt = -8, roll = 0, color = 0xe2bd6c, band = 0xd8325a, seat = null, droop = 0.7 }) {
   const at = seat || t.seat(r, { z, tilt, roll }), H = Math.max(high, at.rise + 0.5), m = at.matrix, c = C(color);
-  t.with({ ink: [INK.weave, 0.4] }, () => t.lathe([[r * 0.92, -(at.skirt || 0)], [r * 0.95, -0.02], [lerp(r, brim, 0.5), 0], [brim, 0.02], [brim * 1.01, 0.12], [brim * 0.98, 0.2], [lerp(r, brim, 0.5), 0.2], [r * 1.05, 0.24], [r, 0.5], [r * 0.96, H * 0.7], [r * 0.8, H * 0.93], [r * 0.4, H], [0, H * 1.02]], {
+  t.with({ ink: [INK.weave, 0.4] }, () => t.lathe([[r * 0.92, -(at.skirt || 0)], [r * 0.95, -0.02], [lerp(r, brim, 0.5), 0], [brim, 0.02], [brim * 1.01, 0.12], [brim * 0.98, 0.2], [lerp(r, brim, 0.5), 0.2], [r * 1.05, 0.26], [r, 0.5], [r * 0.96, H * 0.7], [r * 0.8, H * 0.93], [r * 0.4, H], [0, H * 1.02]], {
     seg: 40, matrix: m, surf: [0.8, 0, 0], colorFn: (p, n, col, x, y, z2) => col.copy(c).multiplyScalar(0.9 + 0.14 * Math.sin(Math.hypot(x, z2) * 9)),
     warp: (p) => { const rad = Math.hypot(p.x, p.z), k = clamp((rad - r) / (brim - r)); if (p.y < 0.3) p.y -= droop * k * k - 0.13 * k * Math.sin(Math.atan2(p.z, p.x) * 5); },
   }));
@@ -162,7 +162,7 @@ function straw(t, { r = 2.4, brim = 5.2, high = 2, z = 0.4, tilt = -8, roll = 0,
 
 function captain(t, { r = 2.3, z = 0.4, tilt = -8, roll = 0, crown = WHITE, band = NAVY, high = 1.9, slide = true, flare = 1.34 }) {
   const at = t.seat(r, { z, tilt, roll, slide }), H = Math.max(high, at.rise + 0.45), m = at.matrix;
-  t.lathe([[r * 0.95, -at.skirt], [r * 1.03, 0], [r * 1.02, 0.85], [r * 1.0, 0.9]], { seg: 32, matrix: m, color: band, surf: CLOTH });
+  t.lathe([[r * 0.95, -Math.min(at.skirt, 0.6)], [r * 1.03, 0], [r * 1.02, 0.85], [r * 1.0, 0.9]], { seg: 32, matrix: m, color: band, surf: CLOTH });
   t.lathe([[r * 0.98, 0.85], [r * 1.12, H * 0.62], [r * flare, H * 0.85], [r * flare, H * 0.95], [r * 1.1, H * 1.06], [0, H * 1.1]], { seg: 36, matrix: m, color: crown, surf: CLOTH, warp: (p) => { p.y += 0.12 * p.z / r; } });
   for (const [y, c] of [[0.12, GOLDEN], [0.8, GOLDEN]]) t.lathe([[r * 1.02, y - 0.08], [r * 1.07, y], [r * 1.02, y + 0.08]], { seg: 32, matrix: m, color: c, surf: GOLD });
   peak(t, m, r * 1.02, { color: BLACK });
@@ -509,7 +509,7 @@ const OUTFITS = {
       t.shell({ inside: cuffBand(4.35, 4.75), pad: 0.4, color: GOLDEN, surf: GOLD, cull: false });
       for (const s of SIDES) buttons(t, [[s * 1.35, 12.2], [s * 1.35, 11.1], [s * 1.35, 10.0]], { r: 0.27, pad: 0.42 });
       kerchief(t, { y: 14.75, z: 0.55, tilt: 15, depth: 2.3, color: RED, ink: null, r: 0.36, out: 0.24 });
-      captain(t, { r: 1.5, z: 2.75, tilt: 8, slide: false, flare: 1.22 });
+      captain(t, { r: 1.55, z: 2.2, tilt: 15, slide: false, flare: 1.22 });
     },
   },
 
@@ -555,7 +555,7 @@ const OUTFITS = {
     trail(t) {
       noCollar(t);
       backpack(t, { y: 13.2, color: 0x2f7d5b, dark: 0x1d5a40, w: 4.4, h: 3.8, d: 1.5, roll: 0xe07a2c });
-      kerchief(t, { y: 14.75, z: 0.55, tilt: 15, depth: 3.4, color: 0xe85a1c });
+      kerchief(t, { y: 14.75, z: 0.55, tilt: 15, depth: 3.4, color: 0xe85a1c, out: 0.62 });
       // a ranger's hat: flat brim, four dents in the crown
       const r = 2.4, at = t.seat(r, { z: 0.4, tilt: -10 }), H = Math.max(2.7, at.rise + 0.8);
       t.with({ ink: [INK.twill, 0.7] }, () => t.lathe([[r * 0.92, -at.skirt], [r * 0.95, -0.02], [4.5, 0], [4.6, 0.1], [4.5, 0.2], [r * 1.06, 0.24], [r * 1.0, 0.5], [r * 0.9, H * 0.55], [r * 0.55, H * 0.86], [r * 0.16, H], [0, H]], { seg: 40, matrix: at.matrix, color: 0xb59a64, surf: CLOTH, warp: (p) => { const u = smooth(H * 0.35, H * 0.8, p.y) * smooth(H * 1.02, H * 0.85, p.y), a = Math.atan2(p.x, p.z), k = 1 - 0.24 * u * Math.max(0, Math.cos(a * 4 + PI)); p.x *= k; p.z *= k; } }));
@@ -589,7 +589,7 @@ const OUTFITS = {
 
   tessie: {
     ski(t) {
-      knitHat(t, { r: 2.05, high: 2.7, tilt: -8, color: 0xe8432e, stripe: 0xfff0dc, cuff: 0xfff0dc });
+      knitHat(t, { r: 1.85, high: 2.6, tilt: -6, z: 1.7, slide: false, color: 0xe8432e, stripe: 0xfff0dc, cuff: 0xfff0dc });
       scarf(t, [t.ring({ y: 18.7, z: 0.9, tilt: 8, ease: 3 }), t.ring({ y: 17.5, z: 0.7, tilt: 12, ease: 3 })], { r: 0.72, colors: [0xe8432e, 0xe8432e, 0xfff0dc], stripe: 0.2, tails: [{ x: 1.0, y0: 17.6, y1: 12.7, w: 1.9, out: 0.75, slant: 0.4 }, { x: -0.7, y0: 17.4, y1: 13.8, w: 1.8, out: 0.6, slant: -0.4 }] });
     },
     luau(t) {

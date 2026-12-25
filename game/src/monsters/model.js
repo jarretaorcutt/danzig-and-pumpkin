@@ -43,6 +43,7 @@ export class Monster {
     this.wardrobe = wardrobe; // costume id -> its pieces
     this.outfit = null;
     this.costume = null;
+    this.hatRise = 0; // how far a hat stands out above the normal height: loads are carried above it
 
     this.root = new THREE.Group();
     this.root.name = `monster:${species.id}`;
@@ -316,6 +317,7 @@ export class Monster {
       if (old) releaseOutfit(old);
     }
     this.costume = next ? id : null;
+    this.hatRise = next ? Math.max(0, next.top - Math.max(this.geo.body.boundingBox.max.y, this.species.height * 1.08)) * (this.height / this.species.height) : 0;
     if (this.clothMat) this.clothMat.userData.uniforms.uMask.value = locked ? 1 : 0;
   }
 
@@ -339,6 +341,7 @@ export class Monster {
   getSocket(name, out = new THREE.Vector3()) {
     const s = this.species.sockets;
     if (name === 'carry') {
+      const hat = this.hatRise * this.root.scale.y;
       const carrying = this._anim === 'carryIdle' || this._anim === 'carryWalk'
         || (this._anim === 'carryThrow' && this.animTime / this.dur <= RELEASE_T + 0.02);
       if (carrying) {
@@ -347,7 +350,7 @@ export class Monster {
         out.add(_w).multiplyScalar(0.5);
         // rest the load just clear of the head, even for short-armed monsters
         this.root.updateWorldMatrix(true, false);
-        out.y = Math.max(out.y + this.height * 0.1, this.root.matrixWorld.elements[13] + this.height * 1.1);
+        out.y = Math.max(out.y + this.height * 0.1, this.root.matrixWorld.elements[13] + this.height * 1.1 + hat);
         return out;
       }
       this.root.updateWorldMatrix(true, false);

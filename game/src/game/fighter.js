@@ -28,7 +28,7 @@ export function emptyCommand() {
 }
 
 export class Fighter {
-  constructor(m, { slot, id, control = 'cpu', team = slot, variant = 0, hpMul = 1, powerScale = 1, scale = 1 }) {
+  constructor(m, { slot, id, control = 'cpu', team = slot, variant = 0, hpMul = 1, powerScale = 1, scale = 1, costume = null }) {
     this.m = m;
     this.slot = slot;
     this.id = id;
@@ -39,7 +39,7 @@ export class Fighter {
     this.team = team;
     this.variant = variant;
     this.powerScale = powerScale;
-    this.model = createMonster(id, { variant, quality: m.quality });
+    this.model = createMonster(id, { variant, quality: m.quality, costume });
     this.model.root.scale.setScalar(scale);
     this.scale = scale;
     this.height = this.def.height * scale;

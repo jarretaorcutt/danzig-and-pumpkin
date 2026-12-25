@@ -4,7 +4,8 @@ import { createUI } from '../ui/index.js';
 import { createFX } from '../fx/index.js';
 import { createAudio } from '../audio/index.js';
 import { prewarmMonster } from '../monsters/index.js';
-import { ROSTER } from '../monsters/roster.js';
+import { ROSTER, rosterById } from '../monsters/roster.js';
+import { cpuCostume, recordMatch } from '../monsters/wardrobe.js';
 import { CITIES, cityById } from '../world/cities.js';
 import { STORY } from '../core/constants.js';
 import { createBus } from '../core/events.js';
@@ -104,7 +105,7 @@ export class Engine {
     on('ui:next', () => this.next());
     on('ui:quit', () => this.quit());
     on('ui:screen', (e) => this.onScreen(e?.name));
-    on('ui:preview', (e) => this.setPreview(e?.slots || null, e?.frame));
+    on('ui:preview', (e) => this.setPreview(e?.slots || null, e?.frame, e?.costumes));
     on('ui:previewCity', (e) => this.setPreviewCity(e?.cityId || null, !!e?.night));
     on('input:menu', () => this.unlockAudio());
   }
@@ -233,7 +234,8 @@ export class Engine {
     this.warm();
   }
 
-  setPreview(slots, area) {
+  /** costumes: per slot null or { id, locked }; a locked one shows as a dark shape. */
+  setPreview(slots, area, costumes) {
     if (this.liveMatch()) return;
     if (!slots || !slots.length) {
       this.stage.clear();
@@ -241,7 +243,7 @@ export class Engine {
       return;
     }
     this.stage.setQuality(this.settings.quality); // may have changed since the last visit
-    this.stage.set(slots, area);
+    this.stage.set(slots, area, costumes);
     this.view = 'preview';
     this.warm(this.stage.scene, this.stage.camera);
   }
@@ -386,6 +388,25 @@ export class Engine {
     this.playMusic('title');
     // The UI normally switches screens itself; this covers it staying on an in-game screen.
     if (['pause', 'results', 'hud', 'storyIntro'].includes(this.ui.screen)) this.ui.show('menu');
+  }
+
+  /** What a computer player that nobody dressed turns up in. Automatic tests always get the normal look. */
+  cpuCostume(id) { return this.autotest ? null : cpuCostume(id, this.settings.progress); }
+
+  /** A finished match counts towards the costumes; the results say what it unlocked. */
+  recordProgress(match, results, winner) {
+    const humans = match.fighters.filter((f) => f.human);
+    if (match.mode === 'attract' || !humans.length) return;
+    const sum = (key) => humans.reduce((n, f) => n + (f.stats[key] || 0), 0);
+    results.unlocked = recordMatch(this.settings.progress, {
+      mode: match.mode, city: match.cityId, stage: match.stage + 1, won: results.won, difficulty: match.difficulty, score: match.score,
+      winners: results.won ? humans.filter((f) => match.mode === 'story' || f === winner).map((f) => f.id) : [],
+      buildings: sum('buildings'), throws: sum('throws'), ultimates: sum('ultimates'),
+    });
+    this.saveSettings({ progress: this.settings.progress });
+    const list = results.unlocked, shown = list.length > 3 ? 2 : 3;
+    for (const u of list.slice(0, shown)) results.stats.push({ label: `New costume for ${rosterById(u.monster).name}`, value: u.name, kind: 'unlock' });
+    if (list.length > shown) results.stats.push({ label: 'More new costumes', value: list.length - shown, kind: 'unlock' });
   }
 
   showResults(results) {

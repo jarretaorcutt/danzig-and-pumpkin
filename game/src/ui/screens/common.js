@@ -8,6 +8,8 @@ export function hintBar(ctx, hints, onBack) {
   const touch = ctx.isTouch();
   const keys = {
     move: '<kbd>&#9650;</kbd><kbd>&#9660;</kbd><kbd>&#9664;</kbd><kbd>&#9654;</kbd>',
+    side: '<kbd>&#9664;</kbd><kbd>&#9654;</kbd>',
+    up: '<kbd>&#9650;</kbd>',
     ok: '<kbd>ENTER</kbd><kbd class="dp-pad dp-pad-a">A</kbd>',
     back: '<kbd>ESC</kbd><kbd class="dp-pad dp-pad-b">B</kbd>',
     start: '<kbd>START</kbd>',

@@ -71,7 +71,7 @@ export function cityScreen(ctx) {
     ctx.sfx('ui_select');
     const config = {
       mode,
-      players: players.map((p) => ({ monster: p.monster, control: p.control })),
+      players: players.map((p) => ({ monster: p.monster, control: p.control, ...(p.costume ? { costume: p.costume } : {}) })),
       city: story() ? STORY[0].city : CITIES[city].id,
       ...(hasDay() && night ? { night: true } : {}),
       difficulty: difficulty(),
