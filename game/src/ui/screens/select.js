@@ -1,7 +1,8 @@
 // Monster select: fighting-game card strip, player panels, CPU / P2 slots.
 import { h, clickable, button, esc, pulse } from '../dom.js';
-import { burstPath, pawIcon } from '../art.js';
+import { burstPath, pawIcon, padlock } from '../art.js';
 import { ROSTER, PETS, SIDEKICK, rosterById } from '../../monsters/roster.js';
+import { costumesOf, costumeOf, isUnlocked, goalText, goalProgress, cpuCostume } from '../../monsters/wardrobe.js';
 import { hintBar, statBars, moveList } from './common.js';
 
 const ORDER = [...ROSTER.map((m) => m.id), 'random'];
@@ -30,7 +31,7 @@ export function selectScreen(ctx) {
   const p2Slot = () => slots.find((s) => s.control === 'p2') || null;
   const allowed = (id) => mode !== 'story' || PETS.includes(id);
   const options = () => (mode === 'story' ? ['next'] : mode === 'ffa' ? ['p2', 'count', 'next'] : ['p2', 'next']);
-  const slot = (control, monster) => ({ control, monster, locked: false });
+  const slot = (control, monster) => ({ control, monster, locked: false, costume: null, worn: null, dressed: '' });
 
   function label(s) {
     if (s.control !== 'cpu') return s.control.toUpperCase();
@@ -60,6 +61,64 @@ export function selectScreen(ctx) {
     ].slice(0, ctx.prefs.ffaCount);
   }
 
+  // ------------------------------------------------------------ costumes
+  // slot.costume is what the podium shows (null = the normal look); slot.worn is the last one that may really be worn.
+
+  const progress = () => ctx.settings.get('progress');
+  const open = (s) => isUnlocked(s.monster, s.costume, progress());
+
+  /** People find their monster the way they last dressed it; computer players sometimes dress up. */
+  function dress(s) {
+    const key = `${s.control === 'cpu'}|${s.monster}`;
+    if (s.dressed === key) return;
+    s.dressed = key;
+    s.costume = null;
+    if (s.monster !== 'random') {
+      if (s.control === 'cpu') s.costume = (s.rolls ||= {})[s.monster] ??= cpuCostume(s.monster, progress()) || '';
+      else s.costume = ctx.settings.get('wear')?.[s.monster];
+      if (!s.costume || !open(s)) s.costume = null;
+    }
+    s.worn = s.costume;
+  }
+
+  /** The pick counts: back to an outfit that is won already, and remember what a person chose. */
+  function settle(s) {
+    dress(s);
+    s.costume = s.worn;
+    if (s.control === 'cpu' || s.monster === 'random') return;
+    const wear = ctx.settings.get('wear') || {};
+    if ((wear[s.monster] || null) === s.costume) return;
+    const saved = { ...wear };
+    if (s.costume) saved[s.monster] = s.costume;
+    else delete saved[s.monster];
+    ctx.settings.set('wear', saved);
+  }
+
+  function changeCostume(s, d) {
+    if (!s || s.monster === 'random') return;
+    dress(s);
+    const looks = [null, ...costumesOf(s.monster).map((c) => c.id)];
+    s.costume = looks[(looks.indexOf(s.costume) + d + looks.length) % looks.length];
+    if (open(s)) {
+      s.worn = s.costume;
+      if (s.locked) settle(s);
+    }
+    // seen now, so no longer marked as new
+    const p = progress(), key = `${s.monster}:${s.costume}`;
+    if (p?.fresh?.includes(key)) {
+      p.fresh = p.fresh.filter((k) => k !== key);
+      ctx.settings.set('progress', p);
+    }
+    ctx.sfx('ui_move');
+  }
+
+  /** Whose clothes `up` changes: the monster being chosen, or when all are chosen the player's own. */
+  function dressing(who) {
+    return target(who) || slots.find((s) => s.control === (who === 1 ? 'p2' : 'p1'));
+  }
+
+  const isNew = (monster) => !!progress()?.fresh?.some((k) => k.startsWith(`${monster}:`));
+
   /** Keep not-yet-locked CPU picks from copying a monster somebody already has. */
   function spreadCpu() {
     const used = new Set(slots.filter((s) => s.locked || s.control !== 'cpu').map((s) => s.monster));
@@ -80,6 +139,7 @@ export function selectScreen(ctx) {
 
   function lock(s, who) {
     resolveRandom(s);
+    settle(s);
     s.locked = true;
     ctx.sfx('ui_select');
     ctx.say(rosterById(s.monster).name);
@@ -127,6 +187,7 @@ export function selectScreen(ctx) {
         resolveRandom(s);
         s.locked = true;
       }
+      if (s.locked) settle(s);
     }
     if (slots.some((s) => !s.locked)) {
       ctx.sfx('ui_back');
@@ -135,7 +196,7 @@ export function selectScreen(ctx) {
     }
     ctx.sfx('ui_select');
     ctx.prefs.picks = slots.map((s) => s.monster);
-    ctx.show('city', { mode, players: slots.map((s) => ({ monster: s.monster, control: s.control })) });
+    ctx.show('city', { mode, players: slots.map((s) => ({ monster: s.monster, control: s.control, ...(s.costume ? { costume: s.costume } : {}) })) });
     return true;
   }
 
@@ -210,6 +271,8 @@ export function selectScreen(ctx) {
     } else if (action === 'up' && pk.focus === 'options' && t) {
       pk.focus = 'cards';
       ctx.sfx('ui_move');
+    } else if (action === 'up') {
+      changeCostume(dressing(who), 1);
     } else if (action === 'confirm' || action === 'start') {
       if (pk.focus === 'cards') lock(t, who);
       else if (activate(opts[pk.opt] || 'next', who)) return;
@@ -236,7 +299,11 @@ export function selectScreen(ctx) {
     return `<div class="dp-panel-top">${chip(s)}${state}</div>
       <div class="dp-panel-id"><div class="dp-panel-face" data-face="${d.id}"></div>
         <div><h2 class="${d.name.length > 10 ? 'is-long' : ''}">${esc(d.name)}</h2><h3>${esc(d.title)}</h3></div></div>
-      <p class="dp-blurb">${esc(d.blurb)}</p>
+      <div class="dp-wear">
+        <button type="button" tabindex="-1" class="dp-wear-btn" data-d="-1" aria-label="Previous costume">&#9664;</button>
+        <div class="dp-wear-mid"><strong></strong><span class="dp-wear-pips">${[null, ...costumesOf(d.id)].map(() => '<i></i>').join('')}</span></div>
+        <button type="button" tabindex="-1" class="dp-wear-btn" data-d="1" aria-label="Next costume">&#9654;</button></div>
+      <p class="dp-blurb"></p>
       ${statBars(d)}
       ${moveList(d)}`;
   }
@@ -275,19 +342,51 @@ export function selectScreen(ctx) {
     }
   }
 
-  function setPanel(panel, key, html, color, slotIndex) {
+  /** The costume row and the line under it: about the monster, about the costume, or how to win it. */
+  function wearPanel(panel, s) {
+    const d = rosterById(s.monster), c = costumeOf(s.monster, s.costume), won = open(s);
+    const row = panel.querySelector('.dp-wear'), line = panel.querySelector('.dp-blurb');
+    row.classList.toggle('is-shut', !won);
+    row.classList.toggle('is-new', isNew(s.monster));
+    row.querySelector('strong').textContent = c ? c.name : 'Classic look';
+    const looks = [null, ...costumesOf(s.monster).map((x) => x.id)];
+    row.querySelectorAll('.dp-wear-pips i').forEach((pip, i) => {
+      pip.className = `${looks[i] === s.costume ? 'is-on' : ''} ${isUnlocked(s.monster, looks[i], progress()) ? '' : 'is-shut'}`;
+    });
+    line.classList.toggle('is-goal', !won);
+    if (won) line.textContent = c ? c.note : d.blurb;
+    else {
+      const count = goalProgress(c.goal, progress());
+      line.innerHTML = `${padlock()}<span><b>TO UNLOCK${count ? ` <em>${count}</em>` : ''}</b>${esc(goalText(c.goal))}</span>`;
+    }
+  }
+
+  function setPanel(panel, key, html, color, slotIndex, wearKey = '') {
     panel.dpSlot = slotIndex;
     panel.style.setProperty('--c', color);
     if (panel.dpKey !== key) {
       panel.dpKey = key;
       panel.innerHTML = html();
+      panel.dpWear = null;
       fillFaces(panel);
+      for (const b of panel.querySelectorAll('.dp-wear-btn')) {
+        clickable(b, (e) => {
+          e.stopPropagation(); // the panel itself is a button that opens the pick again
+          if (!ctx.ready()) return;
+          changeCostume(slots[panel.dpSlot], Number(b.dataset.d));
+          refresh();
+        });
+      }
       for (const line of panel.querySelectorAll('.dp-line')) {
         clickable(line, (e) => {
           e.stopPropagation();
           if (ctx.ready()) editSlot(Number(line.dataset.slot));
         });
       }
+    }
+    if (panel.dpWear !== wearKey) {
+      panel.dpWear = wearKey;
+      if (slotIndex >= 0 && slots[slotIndex].monster !== 'random') wearPanel(panel, slots[slotIndex]);
     }
     if (panel.dpPulse) {
       panel.dpPulse = false;
@@ -308,10 +407,11 @@ export function selectScreen(ctx) {
   function detailPanel(panel, i) {
     const s = slots[i];
     const color = s.monster === 'random' ? '#ffd60a' : rosterById(s.monster).color;
-    setPanel(panel, `d|${i}|${s.monster}|${s.locked}|${label(s)}`, () => detailHTML(s), color, i);
+    setPanel(panel, `d|${i}|${s.monster}|${s.locked}|${label(s)}`, () => detailHTML(s), color, i, `${s.monster}|${s.costume}|${isNew(s.monster)}`);
   }
 
   function refresh() {
+    slots.forEach(dress);
     const p2 = p2Slot();
     const t0 = target(0);
     const t1 = target(1);
@@ -332,6 +432,7 @@ export function selectScreen(ctx) {
     for (const [id, card] of cards) {
       const usable = allowed(id);
       card.classList.toggle('is-banned', !usable);
+      card.classList.toggle('has-new', usable && isNew(id));
       const marks = [];
       let cursor = '';
       for (const s of slots) {
@@ -410,10 +511,11 @@ export function selectScreen(ctx) {
       if (s.monster !== 'random') lastReal[i] = s.monster;
       return lastReal[i] || 'danzig';
     });
-    const key = ids.join();
+    const costumes = slots.map((s) => (s.monster !== 'random' && s.costume ? { id: s.costume, locked: !open(s) } : null));
+    const key = ids.join() + JSON.stringify(costumes);
     if (key === lastPreview) return;
     lastPreview = key;
-    ctx.bus.emit('ui:preview', { slots: ids, frame: ctx.previewFrame() });
+    ctx.bus.emit('ui:preview', { slots: ids, costumes, frame: ctx.previewFrame() });
   }
 
   function cardFor(id) {
@@ -518,7 +620,7 @@ export function selectScreen(ctx) {
           return [id, b];
         }),
       );
-      el.appendChild(hintBar(ctx, [['move', 'MOVE'], ['ok', 'LOCK IN'], ['back', 'BACK']], () => {
+      el.appendChild(hintBar(ctx, [['side', 'MOVE'], ['up', 'OUTFIT'], ['ok', 'LOCK IN'], ['back', 'BACK']], () => {
         if (!back(0)) refresh();
       }));
       refresh();

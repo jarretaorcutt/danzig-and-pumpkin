@@ -4,6 +4,8 @@ import { createClips } from './anim/clips.js';
 import { makePose, lerpPose, P } from './anim/pose.js';
 import { Rig } from './anim/rig.js';
 import { createBodyMaterial, createEyeMaterial, createFurMaterial } from './lib/materials.js';
+import { createClothMaterial } from './lib/cloth.js';
+import { releaseOutfit } from './costumes.js';
 import { RELEASE_T } from '../core/constants.js';
 import { flashLimiter } from '../core/flash.js';
 
@@ -27,13 +29,21 @@ function libFor(species) {
 let instanceCounter = 0;
 
 export class Monster {
-  constructor(species, geo, def, variant = 0, quality = 'high') {
+  constructor(species, geo, def, variant = 0, quality = 'high', wardrobe = null) {
     this.species = species;
     this.id = species.id;
     this.def = def;
     this.height = def?.height ?? species.height;
     this.radius = def?.radius ?? species.radius;
     this.lib = libFor(species);
+    this.geo = geo;
+    this.triangles = geo.triangles;
+    this.variant = variant;
+    this.coated = quality !== 'low';
+    this.wardrobe = wardrobe; // costume id -> its pieces
+    this.outfit = null;
+    this.costume = null;
+    this.hatRise = 0; // how far a hat stands out above the normal height: loads are carried above it
 
     this.root = new THREE.Group();
     this.root.name = `monster:${species.id}`;
@@ -75,18 +85,20 @@ export class Monster {
       mesh.castShadow = shadow;
       mesh.receiveShadow = false;
       this.inner.add(mesh);
-      mesh.updateMatrixWorld(true);
-      mesh.bind(this.skeleton, mesh.matrixWorld);
+      mesh.bind(this.skeleton, new THREE.Matrix4()); // everything is modelled in the rest pose, whenever it is put on
       mesh.boundingSphere = bound;
       this.meshes.push(mesh);
       return mesh;
     };
-    addMesh(geo.body, this.bodyMat);
+    this.addMesh = addMesh;
+    this.bodyMesh = addMesh(geo.body, this.bodyMat);
+    this.swayUniforms = { uSway: { value: new THREE.Vector3() }, uFurTime: { value: 0 } }; // for the coat and for clothes
     if (geo.fur) {
       const shells = geo.fur.userData.shells;
       this.furMat = createFurMaterial(this.bodyMat, species.fur, shells, true);
+      Object.assign(this.furMat.userData.uniforms, this.swayUniforms);
       this.materials.push(this.furMat);
-      const fur = addMesh(geo.fur, this.furMat, false);
+      const fur = this.furMesh = addMesh(geo.fur, this.furMat, false);
       const u = this.furMat.userData.uniforms;
       // fewer layers when the monster is small on screen; the geometry is shared, so set it at each draw
       fur.onBeforeRender = (renderer, scene, camera, geometry) => {
@@ -250,7 +262,7 @@ export class Monster {
       }
     }
 
-    if (this.furMat) this._swayFur(dt, ctx.time);
+    if (this.furMat || this.outfit) this._swayFur(dt, ctx.time);
 
     // materials: flash, rage and glow
     this.clock += real;
@@ -278,9 +290,40 @@ export class Monster {
     }
   }
 
-  /** Fur lags behind the body on a soft spring, in the body's own axes. */
+  /**
+   * Dress up, change or undress (null). locked: a costume that is not won yet shows only as a dark shape.
+   * Costumes are extra skinned pieces on the same skeleton; the body leaves out what they cover.
+   */
+  setCostume(id, { locked = false } = {}) {
+    const next = id && this.wardrobe ? this.wardrobe(id) : null, old = this.outfit;
+    if (next !== old) {
+      if (next) next.users++;
+      if (this.clothMesh) {
+        this.clothMesh.removeFromParent();
+        this.meshes.splice(this.meshes.indexOf(this.clothMesh), 1);
+        this.clothMesh = null;
+      }
+      this.bodyMesh.geometry = next ? next.body : this.geo.body;
+      if (this.furMesh) this.furMesh.geometry = next ? next.fur : this.geo.fur;
+      if (next) {
+        if (!this.clothMat) {
+          this.clothMat = createClothMaterial(this.bodyMat, this.swayUniforms, { coated: this.coated, hue: this.variant > 0 ? 2.4 : 0, rim: { rim: this.bodyMat.userData.uniforms.uRimColor.value, rimStrength: 0.22, rimPower: 3 } });
+          this.materials.push(this.clothMat);
+        }
+        this.clothMesh = this.addMesh(next.mesh, this.clothMat);
+      }
+      this.outfit = next;
+      this.triangles = this.geo.triangles + (next ? next.triangles - next.saved : 0);
+      if (old) releaseOutfit(old);
+    }
+    this.costume = next ? id : null;
+    this.hatRise = next ? Math.max(0, next.top - Math.max(this.geo.body.boundingBox.max.y, this.species.height * 1.08)) * (this.height / this.species.height) : 0;
+    if (this.clothMat) this.clothMat.userData.uniforms.uMask.value = locked ? 1 : 0;
+  }
+
+  /** Fur and loose cloth lag behind the body on a soft spring, in the body's own axes. */
   _swayFur(dt, time) {
-    const s = this.sway, u = this.furMat.userData.uniforms;
+    const s = this.sway, u = this.swayUniforms;
     u.uFurTime.value = time;
     if (s.fresh || dt <= 0) { s.last.copy(this.root.position); s.fresh = false; return; }
     _v.subVectors(this.root.position, s.last).divideScalar(dt).multiplyScalar(-0.011);
@@ -298,6 +341,7 @@ export class Monster {
   getSocket(name, out = new THREE.Vector3()) {
     const s = this.species.sockets;
     if (name === 'carry') {
+      const hat = this.hatRise * this.root.scale.y;
       const carrying = this._anim === 'carryIdle' || this._anim === 'carryWalk'
         || (this._anim === 'carryThrow' && this.animTime / this.dur <= RELEASE_T + 0.02);
       if (carrying) {
@@ -306,7 +350,7 @@ export class Monster {
         out.add(_w).multiplyScalar(0.5);
         // rest the load just clear of the head, even for short-armed monsters
         this.root.updateWorldMatrix(true, false);
-        out.y = Math.max(out.y + this.height * 0.1, this.root.matrixWorld.elements[13] + this.height * 1.1);
+        out.y = Math.max(out.y + this.height * 0.1, this.root.matrixWorld.elements[13] + this.height * 1.1 + hat);
         return out;
       }
       this.root.updateWorldMatrix(true, false);
@@ -356,6 +400,7 @@ export class Monster {
 
   dispose() {
     this.root.removeFromParent();
+    if (this.outfit) { releaseOutfit(this.outfit); this.outfit = null; }
     for (const m of this.materials) m.dispose();
     this.prop?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.skeleton.dispose();

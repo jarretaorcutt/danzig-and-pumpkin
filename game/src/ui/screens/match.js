@@ -174,7 +174,7 @@ export function resultsScreen(ctx) {
           <h1 class="${String(data.title || '').length > 20 ? 'is-huge' : String(data.title || '').length > 14 ? 'is-long' : ''}">${esc(data.title || (won ? 'VICTORY!' : 'DEFEAT'))}</h1>
           <p class="dp-results-sub">${esc(data.sub || '')}</p>
           ${hasScore ? `<div class="dp-score-block"><div><small>SCORE</small><strong class="dp-score-num">0</strong></div><div><small>HIGH SCORE</small><em>${fmtScore(data.hiScore)}</em></div>${data.newRecord && !/record/i.test(data.title || '') ? '<span class="dp-record">NEW<br>RECORD!</span>' : ''}</div>` : ''}
-          <dl class="dp-result-stats">${stats.map((s, i) => `<div style="--i:${i}"><dt>${esc(s.label)}</dt><dd>${esc(shownValue(s.value))}</dd></div>`).join('')}</dl>
+          <dl class="dp-result-stats">${stats.map((s, i) => `<div style="--i:${i}"${s.kind === 'unlock' ? ' class="is-unlock"' : ''}><dt>${esc(s.label)}</dt><dd>${esc(shownValue(s.value))}</dd></div>`).join('')}</dl>
           <div class="dp-results-buttons"></div>
         </div>`;
       const art = el.querySelector('.dp-results-art');

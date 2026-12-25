@@ -42,6 +42,8 @@ export function pawPath(x, y, s, fill, extra = '') {
 
 export const pawIcon = (fill = 'currentColor') => `<svg viewBox="-26 -22 52 48" class="dp-paw">${pawPath(0, 0, 1, fill)}</svg>`;
 
+export const padlock = () => `<svg viewBox="0 0 24 28" class="dp-padlock"><path d="M6 13V8.5a6 6 0 0 1 12 0V13" fill="none" stroke="currentColor" stroke-width="3.4"/><rect x="2" y="12" width="20" height="15" rx="3" fill="currentColor"/><circle cx="12" cy="18.6" r="2.4" fill="#12061f"/><rect x="10.9" y="19" width="2.2" height="4.4" fill="#12061f"/></svg>`;
+
 // ---------------------------------------------------------------- title logo
 
 function word(text, x, y, size, length, grad, depth, id) {

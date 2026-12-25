@@ -139,7 +139,7 @@ export class Match {
   roster() {
     const c = this.config;
     const prof = PROFILES[this.difficulty] || PROFILES.normal;
-    const players = (c.players || []).map((p) => ({ monster: rosterById(p.monster).id, control: p.control || 'cpu' }));
+    const players = (c.players || []).map((p) => ({ monster: rosterById(p.monster).id, control: p.control || 'cpu', costume: p.costume || null }));
     const anyHuman = players.some((p) => p.control !== 'cpu');
     const cpuPower = anyHuman ? prof.damage : 1;
     const out = [];
@@ -147,7 +147,7 @@ export class Match {
       const player = players[0] || { monster: 'danzig', control: 'p1' };
       const hero = PETS.includes(player.monster) ? player.monster : 'danzig';
       const foe = this.stageDef.foe;
-      out.push({ id: hero, control: player.control, team: 0 });
+      out.push({ id: hero, control: player.control, team: 0, costume: hero === player.monster ? player.costume : null });
       const mercy = Math.min(3, c.mercy || 0);
       out.push({
         id: foe, control: 'cpu', team: 1, hpMul: STAGE_HP[this.stage] * (1 - 0.1 * mercy), powerScale: cpuPower * STAGE_POWER[this.stage] * (1 - 0.08 * mercy),
@@ -156,7 +156,7 @@ export class Match {
       if (this.stageDef.ally) out.push({ id: SIDEKICK[hero] || 'pumpkin', control: 'cpu', team: 0, hpMul: 0.85, powerScale: 0.62, ally: true });
     } else if (this.mode === 'rampage') {
       const humans = players.length ? players.slice(0, 2) : [{ monster: 'danzig', control: 'p1' }];
-      for (const p of humans) out.push({ id: p.monster, control: p.control, team: 0 });
+      for (const p of humans) out.push({ id: p.monster, control: p.control, team: 0, costume: p.costume });
     } else if (this.mode === 'attract') {
       // the title screen works its way round the family
       const [a, b] = ATTRACT[attractTurn++ % ATTRACT.length];
@@ -166,13 +166,15 @@ export class Match {
       if (this.mode === 'versus') list = list.slice(0, 2);
       if (!list.length) list = [{ monster: 'danzig', control: 'p1' }];
       while (list.length < (this.mode === 'ffa' ? 3 : 2)) list.push({ monster: list.length === 1 ? 'pumpkin' : 'tessie', control: 'cpu' });
-      list.forEach((p, i) => out.push({ id: p.monster, control: p.control, team: i, powerScale: p.control === 'cpu' ? cpuPower : 1 }));
+      list.forEach((p, i) => out.push({ id: p.monster, control: p.control, team: i, costume: p.costume, powerScale: p.control === 'cpu' ? cpuPower : 1 }));
     }
     // Mirror matches get an alternate coat.
     const seen = {};
     for (const o of out) {
       o.variant = o.variant ?? (seen[o.id] || 0);
       seen[o.id] = (seen[o.id] || 0) + 1;
+      // monsters nobody dressed (story rivals, the title screen) pick something themselves now and then
+      if (o.costume === undefined) o.costume = this.game.cpuCostume?.(o.id) ?? null;
     }
     return out;
   }
@@ -182,7 +184,7 @@ export class Match {
     list.forEach((o, slot) => {
       const f = new Fighter(this, {
         slot, id: o.id, control: o.control, team: o.team, variant: o.variant, hpMul: o.hpMul ?? 1,
-        powerScale: o.powerScale ?? 1, scale: o.scale ?? 1,
+        powerScale: o.powerScale ?? 1, scale: o.scale ?? 1, costume: o.costume,
       });
       f.ally = !!o.ally;
       if (!f.human) f.brain = createBrain(this, f, this.mode === 'attract' || f.ally ? 'normal' : this.difficulty);
@@ -686,6 +688,7 @@ export class Match {
 
   finish(winner) {
     this.results = this.buildResults(winner);
+    this.game.recordProgress?.(this, this.results, winner);
     this.setPhase('ended');
     this.timeScale = 1;
     this.military.silence();
@@ -706,6 +709,7 @@ export class Match {
       this.cameraDir.closeup(lead, { angle: 0.25, distance: 78, low: 4, crane: 0.3, aim: 0.6, spin: 0.12, push: 8, blend: 1, base: lead.yaw, fov: 46 });
       if (this.results.newRecord) this.audio.announce('New record!');
     }
+    if (this.results.unlocked?.length && !this.results.newRecord) this.audio.announce('New costume!');
     this.game.showResults(this.results);
   }
 

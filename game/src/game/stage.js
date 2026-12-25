@@ -234,7 +234,7 @@ export function createStage(quality = 'high') {
     cone.visible = quality !== 'low';
     group.add(podium, ring, cone);
     scene.add(group);
-    return { group, ringMat, cone, model: null, id: null, variant: 0, age: 0 };
+    return { group, ringMat, cone, model: null, id: null, variant: 0, age: 0, costume: null, locked: false };
   }
 
   function drop(slot) {
@@ -244,11 +244,23 @@ export function createStage(quality = 'high') {
     }
     slot.model = null;
     slot.id = null;
+    slot.costume = null;
+    slot.locked = false;
   }
 
-  function set(ids = [], area = null) {
+  /** Put on what the slot asks for; only the clothes change, the monster carries on with what it was doing. */
+  function wear(slot, want) {
+    const id = want?.id || null, locked = !!id && !!want.locked;
+    if (slot.costume === id && slot.locked === locked) return;
+    slot.costume = id;
+    slot.locked = locked;
+    slot.model.setCostume?.(id, { locked });
+  }
+
+  /** costumes: per id null or { id, locked }. */
+  function set(ids = [], area = null, costumes = []) {
     if (area && area.x1 > area.x0 && area.y1 > area.y0) Object.assign(region, area);
-    const list = ids.filter(Boolean).slice(0, 4);
+    const list = ids.filter(Boolean).slice(0, 4); // (the select screen never sends gaps, so costumes line up)
     const seen = {};
     for (let i = 0; i < Math.max(list.length, slots.length); i++) {
       if (i >= list.length) {
@@ -261,7 +273,7 @@ export function createStage(quality = 'high') {
       const variant = seen[def.id] || 0;
       seen[def.id] = variant + 1;
       slot.group.visible = true;
-      if (slot.id === def.id && slot.variant === variant) continue;
+      if (slot.id === def.id && slot.variant === variant) { wear(slot, costumes?.[i]); continue; }
       drop(slot);
       slot.id = def.id;
       slot.variant = variant;
@@ -269,6 +281,7 @@ export function createStage(quality = 'high') {
       slot.ringMat.emissive.set(def.color);
       slot.cone.material.uniforms.uColor.value.set(def.color).lerp(white, 0.55);
       slot.model = createMonster(def.id, { variant, quality });
+      wear(slot, costumes?.[i]);
       slot.model.play('taunt', { duration: 1.4, fade: 0 });
       slot.group.add(slot.model.root);
     }
@@ -284,10 +297,11 @@ export function createStage(quality = 'high') {
     for (const s of slots) {
       s.cone.visible = quality !== 'low';
       if (!s.model) continue;
-      const { id, variant } = s, turn = s.model.root.rotation.y;
+      const { id, variant, costume, locked } = s, turn = s.model.root.rotation.y;
       drop(s);
       s.id = id;
       s.model = createMonster(id, { variant, quality });
+      wear(s, { id: costume, locked });
       if (s.age > 1.5) s.model.play('idle', { fade: 0 });
       else s.model.play('taunt', { duration: 1.4, fade: 0 });
       s.model.root.rotation.y = turn;

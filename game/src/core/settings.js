@@ -1,5 +1,6 @@
 // Settings and high scores, persisted in localStorage (which can be unavailable for file:// pages).
 import { DIFFICULTIES } from './constants.js';
+import { cleanProgress, cleanWear } from '../monsters/wardrobe.js';
 
 const SETTINGS_KEY = 'dp_settings_v1';
 const SCORE_KEY = 'dp_hiscores_v1';
@@ -25,6 +26,8 @@ function sanitize(s) {
   if (!QUALITIES.includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
   if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = DEFAULT_SETTINGS.difficulty;
   s.shake = s.shake !== false;
+  s.progress = cleanProgress(s.progress); // what unlocks costumes; saves from before 2.1 have none
+  s.wear = cleanWear(s.wear);
   return s;
 }
 

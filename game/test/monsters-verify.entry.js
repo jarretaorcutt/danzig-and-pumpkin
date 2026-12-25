@@ -1,6 +1,7 @@
 // Contract checks for the monster module: run with `node test/monsters-verify.mjs`.
 import * as THREE from 'three';
 import { createMonster, prewarmMonster } from '../src/monsters/index.js';
+import { costumesOf } from '../src/monsters/wardrobe.js';
 import { ROSTER } from '../src/monsters/roster.js';
 import { ANIMS, LOOPING_ANIMS, HIT_T, RELEASE_T } from '../src/core/constants.js';
 
@@ -178,6 +179,27 @@ window.verify = () => {
       check(lm.triangles < m.triangles, `${id}: ${q} not lighter`);
       lm.dispose();
     }
+    // costumes: an extra piece on the same bones that shares the body's lights, and comes off again without a trace
+    const plain = m.meshes.map((x) => x.geometry), idle = m.getSocket('carry').y;
+    for (const c of costumesOf(id)) {
+      m.setCostume(c.id);
+      const cloth = m.meshes.at(-1), cu = cloth.material.userData.uniforms, bu = m.bodyMat.userData.uniforms;
+      check(m.meshes.length === plain.length + 1 && cloth.skeleton === m.skeleton, `${id} ${c.id}: cloth not on the skeleton`);
+      check(cu.uFlash === bu.uFlash && cu.uRage === bu.uRage && cu.uGuard === bu.uGuard, `${id} ${c.id}: cloth misses the flash, rage or guard light`);
+      m.play('carryIdle', { fade: 0 });
+      run(m, 0.3);
+      check(m.getSocket('carry').y >= m.outfit.top * (m.height / m.species.height) * 0.98 || m.outfit.top <= m.geo.body.boundingBox.max.y, `${id} ${c.id}: a load would sit inside the hat`);
+      m.play('idle', { fade: 0 });
+    }
+    m.setCostume(costumesOf(id)[0].id, { locked: true });
+    check(m.meshes.at(-1).material.userData.uniforms.uMask.value === 1, `${id}: locked costume is not a silhouette`);
+    m.setCostume(null);
+    check(m.meshes.length === plain.length && m.meshes.every((x, i) => x.geometry === plain[i]) && m.getSocket('carry').y === idle, `${id}: taking the costume off left something behind`);
+    const again = createMonster(id, { costume: costumesOf(id)[0].id });
+    let freed = 0;
+    again.outfit.mesh.addEventListener('dispose', () => { freed++; });
+    again.dispose();
+    check(freed === 1, `${id}: costume not freed on dispose`);
     m.dispose();
   }
   const stray = createMonster('nobody-by-this-name');

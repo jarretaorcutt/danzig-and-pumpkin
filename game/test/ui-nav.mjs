@@ -47,7 +47,9 @@ const p = (monster, control) => ({ monster, control });
 async function expectStart(expected) {
   const starts = await events('ui:start');
   assert.equal(starts.length, 1, `expected exactly one ui:start, got ${starts.length} (screen: ${await screen()})`);
-  assert.deepEqual(starts[0], expected);
+  // computer players sometimes dress up on their own: that has a case of its own below
+  const players = starts[0].players.map(({ costume, ...rest }) => (costume && rest.control !== 'cpu' ? { ...rest, costume } : rest));
+  assert.deepEqual({ ...starts[0], players }, expected);
 }
 
 await test('story as Danzig (all confirms)', async () => {
@@ -273,6 +275,90 @@ await test('mouse only: title to FIGHT', async () => {
   await expectStart({ mode: 'versus', players: [p('yeti', 'p1'), p('sucktron', 'cpu')], city: 'sanfrancisco', difficulty: 'hard' });
 });
 
+// ---- costumes
+const wearing = () => page.evaluate(() => window.__t.log.filter((e) => e[0] === 'ui:preview' && e[1]).at(-1)[1].costumes);
+const row = () => page.$eval('.dp-panel-left', (el) => ({ name: el.querySelector('.dp-wear strong').textContent, shut: el.querySelector('.dp-wear').classList.contains('is-shut'), line: el.querySelector('.dp-blurb').textContent }));
+const setup = (progress, wear = {}) => page.evaluate((pr, w) => Object.assign(window.__t.settings, { progress: pr, wear: w }), progress, wear);
+const NONE = { cities: [], stages: [], as: [], fresh: [], story: 0, buildings: 0, throws: 0, ultimates: 0, score: 0 };
+
+await test('costume: up dresses the monster, the model shows it at once, one confirm still picks', async () => {
+  await press('confirm confirm up');
+  assert.deepEqual(await wearing(), [{ id: 'punk', locked: false }]);
+  assert.equal((await row()).name, 'Punk Rocker');
+  await press('confirm confirm confirm');
+  await expectStart({ mode: 'story', players: [{ ...p('danzig', 'p1'), costume: 'punk' }], city: 'reno', difficulty: 'normal' });
+  assert.deepEqual(await page.evaluate(() => window.__t.saved), [{ wear: { danzig: 'punk' } }]);
+});
+
+await test('costume: a locked one shows as a silhouette with its goal and cannot be worn', async () => {
+  await setup({ ...NONE, buildings: 12 });
+  await press('confirm down down down confirm right up up up');
+  assert.deepEqual(await wearing(), [{ id: 'rodeo', locked: true }]);
+  const r = await row();
+  assert.ok(r.shut && /Topple 40 buildings/.test(r.line) && /12 \/ 40/.test(r.line), JSON.stringify(r));
+  await press('confirm'); // still picks Pumpkin at once, in the last outfit that is open
+  assert.deepEqual(await wearing(), [{ id: 'puffer', locked: false }]);
+  await press('confirm confirm confirm');
+  await expectStart({ mode: 'rampage', players: [{ ...p('pumpkin', 'p1'), costume: 'puffer' }], city: 'reno', difficulty: 'normal' });
+});
+
+await test('costume: both players choose their own, also when they are already locked in', async () => {
+  await press('confirm down confirm start:1 up up:1 confirm confirm:1');
+  assert.deepEqual(await wearing(), [{ id: 'punk', locked: false }, { id: 'puffer', locked: false }]);
+  await press('up:1 up:1 up:1'); // P2 waits at NEXT and goes back to the normal look
+  assert.deepEqual(await wearing(), [{ id: 'punk', locked: false }, null]);
+  assert.equal(await screen(), 'select');
+  await press('confirm confirm confirm');
+  await expectStart({ mode: 'versus', players: [{ ...p('danzig', 'p1'), costume: 'punk' }, p('pumpkin', 'p2')], city: 'reno', difficulty: 'normal' });
+});
+
+await test('costume: remembered next time, except when it is no longer open', async () => {
+  await setup(NONE, { danzig: 'punk', pumpkin: 'showgirl' });
+  await press('confirm confirm');
+  assert.deepEqual(await wearing(), [{ id: 'punk', locked: false }]);
+  await press('right');
+  assert.deepEqual(await wearing(), [null]);
+});
+
+await test('costume: a new one is marked until it has been looked at', async () => {
+  await setup({ ...NONE, stages: [1], fresh: ['pumpkin:showgirl'] });
+  await press('confirm confirm');
+  assert.equal(await page.$eval('.dp-card[data-id="pumpkin"]', (el) => el.classList.contains('has-new')), true);
+  await press('right up up');
+  assert.deepEqual(await wearing(), [{ id: 'showgirl', locked: false }]);
+  assert.equal(await page.$eval('.dp-card[data-id="pumpkin"]', (el) => el.classList.contains('has-new')), false);
+});
+
+await test('costume: mouse on the arrows, for either side, without opening the pick again', async () => {
+  await press('confirm down confirm');
+  await sleep(100);
+  await page.click('.dp-panel-left .dp-wear-btn[data-d="1"]');
+  await page.click('.dp-panel-left .dp-wear-btn[data-d="-1"]');
+  await page.click('.dp-panel-left .dp-wear-btn[data-d="-1"]');
+  assert.deepEqual((await wearing())[0], { id: 'magician', locked: true });
+  await page.click('.dp-card[data-id="danzig"]');
+  await sleep(80);
+  await page.click('.dp-panel-left .dp-wear-btn[data-d="1"]');
+  await sleep(80);
+  assert.deepEqual((await wearing())[0], { id: 'punk', locked: false });
+  assert.equal(await page.$eval('.dp-panel-left .dp-state', (el) => el.classList.contains('is-locked')), true);
+});
+
+await test('costume: computer players sometimes wear one that is open', async () => {
+  await page.evaluate(() => { Math.random = () => 0; });
+  await press('confirm down confirm');
+  assert.deepEqual((await wearing())[1], { id: 'puffer', locked: false });
+  await press('confirm confirm confirm confirm confirm');
+  const [cfg] = await events('ui:start');
+  assert.deepEqual(cfg.players, [p('danzig', 'p1'), { ...p('pumpkin', 'cpu'), costume: 'puffer' }]);
+  assert.deepEqual(await page.evaluate(() => window.__t.saved), [], 'what the computer wears is not remembered');
+});
+
+await test('costume: the results name what was unlocked', async () => {
+  await show('results', { mode: 'story', title: 'STAGE CLEAR', sub: '', winnerId: 'danzig', won: true, stats: [{ label: 'New costume for PUMPKIN', value: 'Jackpot Showgirl', kind: 'unlock' }], canContinue: true, canRetry: false, score: 0, hiScore: 0 });
+  assert.equal(await page.$eval('.dp-result-stats .is-unlock dd', (el) => el.textContent), 'Jackpot Showgirl');
+});
+
 await test('announce, popup, flash and a HUD update never throw before or after a match', async () => {
   await page.evaluate(() => {
     const ui = window.__t.ui;
@@ -323,6 +409,15 @@ try {
   // Pausing hides and releases the controls.
   await m.page.evaluate(() => window.__t.ui.show('pause', { mode: 'versus' }));
   assert.equal(await m.page.$eval('.dp-touch', (el) => getComputedStyle(el).display), 'none');
+  // The costume arrows are big enough for a thumb and work with a tap.
+  await m.page.evaluate(() => { window.__t.ui.show('menu'); window.__t.ui.show('select', { mode: 'story' }); });
+  await sleep(500);
+  const arrow = await m.page.$eval('.dp-panel-left .dp-wear-btn[data-d="1"]', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; });
+  assert.ok(arrow.w >= 34 && arrow.h >= 29, `arrow size ${JSON.stringify(arrow)}`);
+  await m.page.touchscreen.tap(arrow.x, arrow.y);
+  await sleep(150);
+  const shown = await m.page.evaluate(() => window.__t.log.filter((e) => e[0] === 'ui:preview' && e[1]).at(-1)[1].costumes);
+  assert.deepEqual(shown, [{ id: 'punk', locked: false }]);
   assert.deepEqual(m.errors, []);
   passed++;
   console.log('  ok   touch stick and buttons feed input.setVirtual');
