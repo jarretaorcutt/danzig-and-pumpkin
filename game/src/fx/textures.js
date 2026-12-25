@@ -210,7 +210,7 @@ function noiseTexture() {
   return dataTexture(data, S, true);
 }
 
-export const GLYPHS = "0123456789+-!?.,%:'x/ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00d7\u2605#&()=";
+export const GLYPHS = "0123456789+-!?.,%:'x/ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00d7\u2605#&()=$";
 
 /** Heavy outlined glyphs for floating numbers. Fill is white, outline black; coloured in the shader. */
 function glyphAtlas() {

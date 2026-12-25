@@ -18,7 +18,7 @@ const WEIGHT = {
 };
 /** Seconds between the starts of two lines, by the weight of the next one. */
 const GAP = [0, 15, 14, 13, 12, 11, 10, 8.5, 7, 5, 0];
-const CUT_AFTER = 1.8; // a line on the air gets at least this long before a big moment cuts in
+const CUT_AFTER = 3; // a line on the air gets at least this long before a big moment cuts in
 /** Seconds before the same kind of thing is worth mentioning again. */
 const AGAIN = {
   special: 32, combo: 26, throw: 30, tank: 30, heli: 28, collapse: 34, landmark: 16, wobble: 45, rage: 45, climb: 45, ultimate: 14, response: 30,
@@ -215,7 +215,7 @@ export function createNews(m, seed = 1) {
     const foe = foeF && foeF !== f ? (foeF.id === who ? `the other ${called(foeF.id)}` : called(foeF.id)) : null;
     const n = ev.ref ? Math.max(ev.value, ev.ref.combo) : typeof ev.value === 'number' ? ev.value : null;
     const c = {
-      who: who ? called(who) : null, foe, city: CITY_CALLED[m.cityId] || 'the city', landmark: ev.landmark?.name, move: type === 'special' || type === 'ultimate' ? String(ev.value).replace(/^The /, 'the ') : null,
+      who: who ? called(who) : null, foe, city: CITY_CALLED[m.cityId] || 'the city', landmark: ev.landmark?.name, move: type === 'special' || type === 'ultimate' ? String(ev.value).replace(/^The /, 'the ').replace(/!$/, '') : null,
       n: n > 1 ? n : null, money: points() * DOLLARS_PER_POINT >= 2e6 ? moneyWords(points()) : null, studio: REPORTER.studio,
     };
     const pools = [[type, 1], [`${type}#${m.cityId}`, 2.2]];
@@ -235,6 +235,8 @@ export function createNews(m, seed = 1) {
       }
     }
     if (!options.length) return null;
+    // The very first broadcast of a visit starts the way every live report does.
+    if (type === 'open' && !heard.length && options[0][1] === SCRIPT.open[0]) options.length = 1;
     let r = rng() * total;
     const [, line, text, mood] = options.find((o) => (r -= o[0]) <= 0) || options[options.length - 1];
     return { line, text, mood };
@@ -250,6 +252,7 @@ export function createNews(m, seed = 1) {
   }
 
   function say(ev, { voice = true } = {}) {
+    if (!reporterOn()) return false;
     const pick = choose(ev);
     if (!pick) return false;
     const cut = !!onAir;

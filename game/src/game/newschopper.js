@@ -45,8 +45,8 @@ function shapes(low) {
     body.push(part(box(2.4, 1.3, 4.6), white, [0, 2.45, -0.7]), part(box(1.9, 0.5, 3.6), blue, [0, 3.2, -0.8]));
     for (const side of [-1, 1]) body.push(part(cyl(0.42, 0.5, 1.4, 10), dark, [side * 1.0, 2.5, -3.2], [Math.PI / 2, side * -0.25, 0]));
     // tail
-    body.push(part(cyl(0.34, 0.95, 8.6, seg), white, [0, 0.7, -8.0], [Math.PI / 2 - 0.05, 0, 0]));
-    body.push(part(cyl(0.5, 0.58, 1.4, seg), yellow, [0, 0.88, -9.6], [Math.PI / 2 - 0.05, 0, 0]));
+    body.push(part(cyl(0.95, 0.34, 8.6, seg), white, [0, 0.7, -8.0], [Math.PI / 2 - 0.05, 0, 0]));
+    body.push(part(cyl(0.62, 0.52, 1.4, seg), yellow, [0, 0.88, -9.6], [Math.PI / 2 - 0.05, 0, 0]));
     body.push(part(box(0.22, 3.6, 1.7), blue, [0, 2.2, -12.2], [-0.45, 0, 0]), part(box(0.28, 0.8, 1.7), yellow, [0, 4.0, -13.06], [-0.45, 0, 0]));
     body.push(part(box(4.6, 0.18, 1.1), blue, [0, 0.95, -10.8]));
     // the open door, the seat inside it and the door gone to the back
@@ -139,7 +139,7 @@ function makeModel(quality, night) {
   let beam = null, pool = null;
   if (night) {
     const glow = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
-    beam = new THREE.Mesh(beamGeometry(), once('beam-mat', () => new THREE.MeshBasicMaterial({ ...glow, color: 0xdfeaff, vertexColors: true, opacity: 0.2, side: THREE.DoubleSide })));
+    beam = new THREE.Mesh(beamGeometry(), once('beam-mat', () => new THREE.MeshBasicMaterial({ ...glow, color: 0xdfeaff, vertexColors: true, opacity: 0.12, side: THREE.DoubleSide })));
     pool = new THREE.Mesh(once('pool-geo', () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)), once('pool-mat', () => new THREE.MeshBasicMaterial({ ...glow, color: 0xcfe0ff, map: poolTexture(), opacity: 0.2, polygonOffset: true, polygonOffsetFactor: -4 })));
     beam.renderOrder = pool.renderOrder = 3;
     beam.frustumCulled = false;

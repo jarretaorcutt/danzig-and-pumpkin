@@ -60,17 +60,23 @@ export function writeFrontPage(facts, results, rng = Math.random) {
   else if (facts.mode === 'story' && results.won && facts.stage === 4) add(20, 'Hero pets save everything but the buildings', 'win');
   else if (facts.mode === 'story' && !results.won) add(9, `${W} rules ${town}! Pets sent to bed early`, 'win');
   else {
-    add(6, `${W} flattens ${L}!`, 'win');
-    add(5.5, `${W} wins, ${town} loses`, 'win');
+    add(6.3, `${W} flattens ${L}!`, 'win');
+    add(6.2, `${W} wins, ${town} loses`, 'win');
     if (facts.winnerHp > 0.7) add(7.2, `${W} wins without spilling water bowl`, 'win');
     if (facts.winnerHp > 0 && facts.winnerHp < 0.14) add(7.4, `${W} wins by a whisker!`, 'win');
     if (facts.comeback && facts.comeback === w) add(8.4, `${W} back from the doghouse!`, 'win');
-    if (animal(w) !== 'monster' && animal(l) !== 'monster' && animal(w) !== animal(l)) add(6.8, `${animal(w) === 'cat' ? 'Cat puts dog to bed' : 'Dog finally catches cat'}!`, 'win');
+    if (animal(w) !== 'monster' && animal(l) !== 'monster' && animal(w) !== animal(l)) add(6.4, `${animal(w) === 'cat' ? 'Cat puts dog to bed' : 'Dog finally catches cat'}!`, 'win');
   }
   if (facts.avalanches) add(8.2, 'Mountain comes to town!', 'avalanche');
   if (facts.jackpots) add(8, `Jackpot! ${W || 'Monster'} breaks the bank, and the building`, 'jackpot');
-  if (land.length >= 3) add(7.8, `${town} runs out of postcards`, 'landmarks');
-  else if (land.length) add(7.3, `Goodbye, ${land[0]}!`, 'landmarks');
+  if (land.length >= 3) {
+    add(6.4, `${town} runs out of postcards`, 'landmarks');
+    add(6.4, `${land.length} landmarks down, ${town} \u201ca bit flat\u201d`, 'landmarks');
+  }
+  if (land.length) {
+    add(6.4, `Goodbye, ${pick(land)}!`, 'landmarks');
+    if (w) add(6.6, `${W} sits on ${pick(land)}, wins`, 'landmarks');
+  }
   heads.sort((a, b) => b[0] - a[0]);
   const [, headline, topic] = heads[0];
 
