@@ -60,6 +60,7 @@ export class Engine {
     this.previewTime = 0;
     this.previewCityId = null;
     this.musicName = null;
+    this.staleAttract = false; // the city behind the menus was built for another quality setting
     this.fps = 60;
     this.last = performance.now();
 
@@ -143,11 +144,18 @@ export class Engine {
     const before = this.settings.quality;
     storeSettings(this.settings, partial || {});
     this.audio.setVolumes({ music: this.settings.music, sfx: this.settings.sfx, voice: this.settings.voice });
-    if (this.settings.quality !== before) this.render.setQuality(this.settings.quality);
+    if (this.settings.quality !== before) {
+      this.render.setQuality(this.settings.quality);
+      if (this.view === 'preview') {
+        this.stage.setQuality(this.settings.quality);
+        this.staleAttract = true;
+        this.warm(this.stage.scene, this.stage.camera);
+      }
+    }
     return this.settings;
   }
 
-  /** Effects and city detail follow the quality setting from the next scene that is built. */
+  /** Effects and city detail follow the quality setting from the next scene that is built; the select screen at once. */
   refreshEffects() {
     if (this.fxQuality === this.settings.quality) return;
     this.fx.dispose();
@@ -210,11 +218,13 @@ export class Engine {
   }
 
   startAttract(cityId) {
-    if (this.match?.mode === 'attract' && this.match.cityId === cityId) {
+    // a change on the select screen also counts for the city that waits behind it
+    if (this.match?.mode === 'attract' && this.match.cityId === cityId && !this.staleAttract) {
       this.view = 'attract';
       this.match.cameraOverride = null;
       return;
     }
+    this.staleAttract = false;
     this.teardown();
     this.refreshEffects();
     this.match = new Match(this, { mode: 'attract', city: cityId }, { seed: 977 });
@@ -230,6 +240,7 @@ export class Engine {
       if (this.view === 'preview' && this.ui.screen !== 'select') this.startAttract(this.match?.cityId || 'reno');
       return;
     }
+    this.stage.setQuality(this.settings.quality); // may have changed since the last visit
     this.stage.set(slots, area);
     this.view = 'preview';
     this.warm(this.stage.scene, this.stage.camera);

@@ -144,9 +144,7 @@ export function createStage(quality = 'high') {
   wall.position.y = 55;
   scene.add(wall);
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, 1, 1200);
-  const shafts = [];
-
-  const high = quality === 'high', low = quality === 'low', uTime = { value: 0 };
+  const uTime = { value: 0 };
   scene.userData.look = {
     sunDir: new THREE.Vector3(0.3, 0.75, 0.6).normalize(), sunColor: new THREE.Color(0xfff0dc), rays: 0, envSky: null, envIntensity: 0.4,
     grade: { lift: [0.002, -0.002, 0.01], gamma: [1, 0.99, 1.03], gain: [1.04, 1, 1.05], saturation: 1.1, contrast: 1.08, vignette: 0.36 },
@@ -155,7 +153,6 @@ export function createStage(quality = 'high') {
   const key = new THREE.DirectionalLight(0xfff0dc, 2.7);
   key.position.set(34, 95, 78);
   key.castShadow = true;
-  key.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024);
   Object.assign(key.shadow.camera, { left: -90, right: 90, top: 60, bottom: -40, near: 20, far: 240 });
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.6;
@@ -166,27 +163,53 @@ export function createStage(quality = 'high') {
   rimB.position.set(70, 30, -55);
   scene.add(rimA, rimB);
 
-  // glossy floor: a true mirror on high, painted light pools elsewhere
-  const floorGeo = new THREE.CircleGeometry(400, 64), look = floorShader(high);
-  const floor = high ? new Reflector(floorGeo, { textureWidth: 1024, textureHeight: 576, clipBias: 0.003, multisample: 0, shader: look }) : new THREE.Mesh(floorGeo, new THREE.ShaderMaterial(look));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -2.1;
-  scene.add(floor);
-  const pools = floor.material.uniforms;
+  // ---- what depends on the quality setting: the floor, the back lights, the dust and the shadow map
+  const floorGeo = new THREE.CircleGeometry(400, 64);
+  const shaftGeo = new THREE.CylinderGeometry(1.5, 17, 150, 28, 1, true).translate(0, -75, 0);
+  let floor, pools, dust = null, shafts = [];
 
-  // back lights crossing behind the line-up
-  if (!low) {
-    const shaft = new THREE.CylinderGeometry(1.5, 17, 150, 28, 1, true).translate(0, -75, 0);
+  function dress() {
+    const high = quality === 'high', low = quality === 'low';
+    key.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024);
+    key.shadow.radius = 1;
+    // glossy floor: a true mirror on high, painted light pools elsewhere
+    const look = floorShader(high);
+    floor = high ? new Reflector(floorGeo, { textureWidth: 1024, textureHeight: 576, clipBias: 0.003, multisample: 0, shader: look }) : new THREE.Mesh(floorGeo, new THREE.ShaderMaterial(look));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -2.1;
+    scene.add(floor);
+    pools = floor.material.uniforms;
+
+    // back lights crossing behind the line-up
+    if (low) return;
     for (const [x, c, tilt] of [[-92, 0xff3fa8, 0.42], [-48, 0x7a50ff, 0.2], [48, 0x3f8cff, -0.2], [92, 0x2fd8ff, -0.42]]) {
-      const m = new THREE.Mesh(shaft, coneMaterial(c, 0.36, uTime));
+      const m = new THREE.Mesh(shaftGeo, coneMaterial(c, 0.36, uTime));
       m.position.set(x, 104, -70);
       m.rotation.z = tilt;
       m.userData.tilt = tilt;
       shafts.push(m);
       scene.add(m);
     }
-    scene.add(floatingDust(high ? 420 : 200, uTime));
+    dust = floatingDust(high ? 420 : 200, uTime);
+    scene.add(dust);
   }
+
+  function undress() {
+    scene.remove(floor, ...shafts);
+    if (floor.isReflector) floor.dispose(); // its picture and its material
+    else floor.material.dispose();
+    for (const m of shafts) m.material.dispose();
+    shafts = [];
+    if (dust) {
+      scene.remove(dust);
+      dust.geometry.dispose();
+      dust.material.dispose();
+      dust = null;
+    }
+    key.shadow.map?.dispose();
+    key.shadow.map = null;
+  }
+  dress();
 
   const podiumGeo = new THREE.CylinderGeometry(13.5, 15, 2, 48);
   const ringGeo = new THREE.TorusGeometry(13.6, 0.32, 8, 64);
@@ -208,7 +231,7 @@ export function createStage(quality = 'high') {
     ring.rotation.x = Math.PI / 2;
     const cone = new THREE.Mesh(coneGeo, coneMaterial(0xffffff, 0.17, uTime));
     cone.renderOrder = 3;
-    cone.visible = !low;
+    cone.visible = quality !== 'low';
     group.add(podium, ring, cone);
     scene.add(group);
     return { group, ringMat, cone, model: null, id: null, variant: 0, age: 0 };
@@ -252,6 +275,26 @@ export function createStage(quality = 'high') {
     layout();
   }
 
+  /** Rebuild what the quality setting changes; the line-up, its turning and the camera carry on. */
+  function setQuality(next) {
+    if (next === quality) return;
+    quality = next;
+    undress();
+    dress();
+    for (const s of slots) {
+      s.cone.visible = quality !== 'low';
+      if (!s.model) continue;
+      const { id, variant } = s, turn = s.model.root.rotation.y;
+      drop(s);
+      s.id = id;
+      s.model = createMonster(id, { variant, quality });
+      if (s.age > 1.5) s.model.play('idle', { fade: 0 });
+      else s.model.play('taunt', { duration: 1.4, fade: 0 });
+      s.model.root.rotation.y = turn;
+      s.group.add(s.model.root);
+    }
+  }
+
   const count = () => slots.filter((s) => s.id).length;
 
   function layout() {
@@ -276,6 +319,7 @@ export function createStage(quality = 'high') {
     scene,
     camera,
     set,
+    setQuality,
     get count() { return count(); },
     aspect: 16 / 9,
     resize(aspect) {
