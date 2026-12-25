@@ -74,12 +74,13 @@ export const PADMAP = { jump: 0, grab: 1, light: 2, heavy: 3, block: 4, special:
 
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 
-/** Story ladder. The player is any of the family pets; `ally: true` brings a second pet as a CPU partner, `night: true` plays a city after dark. */
+/** Story ladder. The player is any of the family pets; `ally: true` brings a second pet as a CPU partner, `night: true` plays a city after dark,
+ *  `reboot: true` gives the foe a second wind at half health (src/game/reboot.js). */
 export const STORY = [
   { city: 'reno', foe: 'sucktron', title: 'Stage 1: Virginia Street',
     text: 'A robot vacuum the size of a casino just rolled into Reno. Nobody naps until it stops.' },
-  { city: 'sanfrancisco', foe: 'clawdius', title: 'Stage 2: Fisherman\u2019s Wharf',
-    text: 'The Emperor of the Wharf has claimed San Francisco. He did not ask nicely.' },
+  { city: 'sanfrancisco', foe: 'clawdius', night: true, reboot: true, title: 'Stage 2: The Emperor of Compute',
+    text: 'Clawdius plugged himself into San Francisco and now runs the whole city. If he freezes, stand back: he is only restarting.' },
   { city: 'tahoe', foe: 'tessie', title: 'Stage 3: Something in the Lake',
     text: 'You are standing on Tahoe Tessie\u2019s beach, next to Tahoe Tessie\u2019s casinos. She would like you to leave.' },
   { city: 'mountrose', foe: 'yeti', title: 'Stage 4: Closed for the Season',

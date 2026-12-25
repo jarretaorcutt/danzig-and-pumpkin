@@ -255,6 +255,7 @@ export class Fighter {
   takeDamage(amount, attacker, blocked) {
     if (this.m.mode === 'attract') amount = Math.min(amount, Math.max(0, this.hp - this.maxHp * 0.4));
     else amount = Math.min(amount, this.hp);
+    if (this.hpFloor) amount = Math.min(amount, Math.max(0, this.hp - this.hpFloor)); // a boss with something still to show
     this.hp -= amount;
     if (this.hp < 0.5) this.hp = 0;
     this.lastAttacker = attacker;

@@ -548,7 +548,9 @@ export default {
     // the machinery: k = how far the reboot has gone (0 every other day)
     const open = ctx.model.reboot ?? 0, puff = Math.max(0, Math.min(1, p[POSE.glow])), time = ctx.time;
     const hot = ctx.model.bodyMat.userData.uniforms.uHot.value;
-    hot.w = open;
+    const power = ctx.model.power ?? 1; // 0 while he restarts: every lamp dark
+    hot.w = power < 1 ? 1 : open;
+    hot.x = 0.62 * power; hot.z = 0.012 * power;
     b.core.quaternion.setFromAxisAngle(CORE.n, (time * (1.2 + puff * 5 + open * 4)) % (PI * 2));
     b.core.scale.setScalar(1 + (0.05 + open * 0.16) * Math.sin(time * (3 + open * 6)));
     const door = 0.12 + puff * 0.5 + open * 1.75;
