@@ -24,6 +24,7 @@ export function createBanners(ctx, quake) {
   let banner = null;
   let impact = null;
   let bannerTimer = 0;
+  let flashedAt = -1e9;
   let introSide = 0; // monster intro cards come in from alternating sides
 
   function dropBanner() {
@@ -97,12 +98,17 @@ export function createBanners(ctx, quake) {
       while (popups.children.length > 3) popups.firstElementChild.remove();
       setTimeout(() => node.remove(), 1700);
     },
+    /** Red edge of the screen when a player is hurt. Each one fades out before the next, so a flurry does not strobe. */
     flash(where) {
+      const now = performance.now();
+      if (now - flashedAt < 480) return;
+      flashedAt = now;
       flash.className = `dp-flash dp-flash-${where}`;
       pulse(flash, 'is-on');
     },
     clear() {
       dropBanner();
+      flashedAt = -1e9;
       introSide = 0;
       popups.innerHTML = '';
       flash.className = 'dp-flash';

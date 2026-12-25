@@ -5,12 +5,14 @@ import { makePose, lerpPose, P } from './anim/pose.js';
 import { Rig } from './anim/rig.js';
 import { createBodyMaterial, createEyeMaterial, createFurMaterial } from './lib/materials.js';
 import { RELEASE_T } from '../core/constants.js';
+import { flashLimiter } from '../core/flash.js';
 
 const TAU = Math.PI * 2;
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _white = new THREE.Color(0xffffff);
+const HURT_TIME = 0.17, HURT_PEAK = 0.5; // a blow lights the body part of the way: the coat stays readable in a combo
 
 const libs = new Map();
 function libFor(species) {
@@ -140,6 +142,9 @@ export class Monster {
     this.lastYaw = 0;
     this.flashLeft = 0;
     this.flashDur = 0.001;
+    this.flashPeak = 1;
+    this.clock = 0; // the player's time, for the flash limit
+    this.hurts = flashLimiter();
     this.rage = false;
     this.rageAmt = 0;
     this.sway = { last: new THREE.Vector3(), pos: new THREE.Vector3(), vel: new THREE.Vector3(), fresh: true };
@@ -166,7 +171,8 @@ export class Monster {
     this.fadeT = 0;
   }
 
-  update(dt, { speed = 0, vy = 0, grounded = true } = {}) {
+  /** `real`: seconds on the player's clock, which runs on through hit-stop and slow motion. */
+  update(dt, { speed = 0, vy = 0, grounded = true, real = dt } = {}) {
     dt = Math.min(dt, 0.1);
     const st = this.state, ctx = this.ctx;
     st.speed += (speed - st.speed) * Math.min(1, dt * 12);
@@ -247,8 +253,9 @@ export class Monster {
     if (this.furMat) this._swayFur(dt, ctx.time);
 
     // materials: flash, rage and glow
-    this.flashLeft = Math.max(0, this.flashLeft - dt);
-    const flash = this.flashLeft > 0 ? Math.min(1, (this.flashLeft / this.flashDur) * 1.4) : 0;
+    this.clock += real;
+    this.flashLeft = Math.max(0, this.flashLeft - real);
+    const flash = this.flashLeft > 0 ? Math.min(1, (this.flashLeft / this.flashDur) * 1.4) * this.flashPeak : 0;
     this.rageAmt += ((this.rage ? 1 : 0) - this.rageAmt) * Math.min(1, dt * 6);
     const pulse = this.rageAmt * (0.68 + 0.32 * Math.sin(ctx.time * 9));
     const glow = this.pose[P.glow];
@@ -324,18 +331,28 @@ export class Monster {
     return out.set(point[0] - b.x, point[1] - b.y, point[2] - b.z).applyMatrix4(bone.matrixWorld);
   }
 
-  flash(colorHex = 0xffffff, seconds = 0.15) {
+  flash(colorHex = 0xffffff, seconds = 0.15, peak = 1) {
     const c = this.bodyMat.userData.uniforms.uFlashColor.value;
     c.set(colorHex ?? _white);
     if (this.eyeMat) this.eyeMat.userData.uniforms.uFlashColor.value.copy(c);
     if (this.glassMat) this.glassMat.userData.uniforms.uFlashColor.value.copy(c);
     this.flashDur = Math.max(0.02, seconds);
     this.flashLeft = this.flashDur;
+    this.flashPeak = peak;
+  }
+
+  /** A blow landed: a short warm flash, unless there were three in the last second already. */
+  hurt() {
+    if (this.hurts.allow(this.clock)) this.flash(0xff5040, HURT_TIME, HURT_PEAK);
   }
 
   setRage(on) { this.rage = !!on; }
 
-  setBlink(hidden) { this.inner.visible = !hidden; }
+  /** Immune after a knockdown: a steady glow round the edge of the body, 0..1. The coat's shells share the uniform. */
+  setGuard(level) {
+    this.bodyMat.userData.uniforms.uGuard.value = level;
+    if (this.glassMat) this.glassMat.userData.uniforms.uGuard.value = level;
+  }
 
   dispose() {
     this.root.removeFromParent();

@@ -194,6 +194,8 @@ export function createBodyMaterial(opts = {}) {
     uGround: { value: new THREE.Color(ground) },
     uFlashColor: { value: new THREE.Color(0xffffff) },
     uFlash: { value: 0 },
+    uGuard: { value: 0 },
+    uGuardColor: { value: new THREE.Color(0x22b4ff) },
     uRage: { value: 0 },
     uRageColor: { value: new THREE.Color(0xff3018) },
     uGlow: { value: 1 },
@@ -254,9 +256,9 @@ vComb = normalMatrix * (skinMatrix * vec4(aFur.xyz, 0.0)).xyz;
 ${coated ? '#define MCOAT' : ''}
 varying vec3 vSurf;
 varying vec3 vBind;
-uniform vec3 uRimColor, uFill, uGround, uFlashColor, uRageColor;
+uniform vec3 uRimColor, uFill, uGround, uFlashColor, uRageColor, uGuardColor;
 uniform vec3 uEdge;
-uniform float uRimStrength, uRimPower, uFlash, uRage, uGlow, uBump;
+uniform float uRimStrength, uRimPower, uFlash, uRage, uGuard, uGlow, uBump;
 #ifdef MFUR
 uniform highp sampler3D uStrands;
 uniform float uFurDensity, uFurStep, uClump, uFurRoot, uSheen, uThrough;
@@ -334,6 +336,14 @@ diffuseColor.rgb *= 1.0 - uFlash * 0.65;`)
   }
   ${FUR_LIGHT}
   totalEmissiveRadiance += uRageColor * (pow(max(1.0 - ndv, 1e-4), 1.7) * 1.15 + 0.025) * uRage;
+  {
+    // immune: a coloured edge that replaces the coat's own light there, so it reads on white fur as well as black
+    // (on a pale coat it is wider and deeper, or it would drown in the white)
+    float pale = smoothstep(0.12, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));
+    float guard = uGuard * mix(smoothstep(0.25, 0.85, 1.0 - ndv), 0.22 + 0.78 * smoothstep(0.08, 0.6, 1.0 - ndv), pale);
+    diffuseColor.rgb *= 1.0 - guard * mix(0.85, 0.95, pale);
+    totalEmissiveRadiance = mix(totalEmissiveRadiance, uGuardColor * mix(vec3(1.3), vec3(0.6, 0.72, 1.0), pale), guard * mix(0.85, 0.95, pale));
+  }
   totalEmissiveRadiance = mix(totalEmissiveRadiance, uFlashColor * (0.55 + fr), uFlash * 0.75);
 }`);
   };
