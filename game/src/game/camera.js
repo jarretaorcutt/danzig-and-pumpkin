@@ -16,7 +16,7 @@ const AIM_BIAS = 0.13; // aim above the fighters: more sky, and their heads stay
 const MIN_DISTANCE = 64, CLOSE_DISTANCE = 38, SOLO_DISTANCE = 82, MAX_DISTANCE = 330;
 /** Street furniture tall enough to block a low lens: half height and how much room to give it. */
 const CLUTTER = {
-  tree: [5, 5], pine: [6, 5], palm: [6, 4], snowpine: [6, 5], snowman: [4.7, 4], billboard: [6, 8],
+  tree: [5, 5], pine: [6, 5], palm: [6, 4], snowpine: [6, 5], snowman: [4.7, 4], billboard: [6, 8], adpole: [8, 6],
   lamp: [4.6, 2], globe: [4.6, 3], candylamp: [4.6, 3],
 };
 const SKY = 4000;
