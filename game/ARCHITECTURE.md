@@ -40,7 +40,7 @@ The two on the title:
 
 ## monsters/index.js
 ```js
-export function createMonster(id, { variant = 0, quality = 'high' } = {}) // -> MonsterModel, synchronous
+export function createMonster(id, { variant = 0, quality = 'high', costume = null } = {}) // -> MonsterModel, synchronous
 export function prewarmMonster(id, quality)                               // build + cache geometry ahead of time
 ```
 MonsterModel:
@@ -55,6 +55,7 @@ getSocket(name, outVec3) -> outVec3 (WORLD space). names: mouth, eyes, head, che
                                             carry (above head), grab (where a held victim goes), tail
 flash(colorHex, seconds, peak = 1)          // whole-body tint (CPU wind-ups)
 hurt()                                      // damage flash: short, half strength, at most three a second
+setCostume(id | null, { locked = false } = {})   // dress or undress; locked shows the pieces as a silhouette
 setRage(on)                                 // rage look: pulsing rim/emissive, eyes blaze
 setGuard(level)                             // 0..1 steady glow round the edge: immune after a knockdown. Never hides the body
 dispose()
@@ -68,6 +69,17 @@ dispose()
   `knockdown` falls onto the back and stays; `getup` rises; `defeat` ends lying down; `climb` hugs a wall that is
   directly in front (+Z), limbs alternating.
 - Geometry may be cached per id and shared between instances; materials that flash/rage must be per instance.
+
+### Costumes
+- `monsters/wardrobe.js`: names, notes and goals (no three.js, so the UI can import it) and the rules: `isUnlocked`,
+  `goalText`, `recordMatch(progress, facts)` -> what is new, `cpuCostume`. One costume per monster has no goal: it is open
+  from the start. A new costume needs an entry here and a tailor's recipe of the same id in `monsters/costumes.js`.
+- `monsters/lib/tailor.js` cuts clothes from the finished body: `shell` (cloth a little off the skin, with its bones),
+  `ring`/`wrap` (bands), `seat`/`lathe` (hats), `strap`, `cover`/`tuck` (flatten the coat below). Body triangles under
+  cloth are left out. The whole costume is one extra SkinnedMesh with one material (`lib/cloth.js`) that shares the flash,
+  rage and guard uniforms of the body. It is cached per monster and quality; its buffers go when nobody wears it.
+- Look at them: `node test/costumes.mjs [monster] [--faces|--states|--close] [--quality=low]`. Rules, weight and free
+  faces: `node test/wardrobe.mjs`. In the real game: `node test/costumes-game.mjs`.
 
 ## world/index.js
 ```js
@@ -144,7 +156,8 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
 ```
 `root` is `#ui` (pointer-events none; make panels `pointer-events:auto`). `portraits(monsterId)` returns a data
 URL (real photo for the six pets, a 3D render for the villains; may return null early on).
-`settings` = `{ music: 0..1, sfx: 0..1, voice: 0..1, quality: 'high'|'medium'|'low', difficulty, shake: bool }`;
+`settings` = `{ music: 0..1, sfx: 0..1, voice: 0..1, quality: 'high'|'medium'|'low', difficulty, shake: bool,
+progress, wear }`; `progress` = what has been won so far, `wear` = `{ monsterId: costumeId }`, the last choice.
 `saveSettings(partial)` persists and applies.
 ```
 show(screen, data)   updateHUD(hud)   announce(text, { sub, duration=1.4, style })   damageFlash(slot)
@@ -160,7 +173,7 @@ Bus events the UI emits:
 ui:start    config (below)          ui:resume   ui:restart   ui:quit (to main menu)
 ui:rematch  ui:next (next story stage / continue from story intro)
 ui:screen   { name }                // every time the screen changes, so the engine can react
-ui:preview  { slots: [monsterId, ...] } | null     // engine renders those monsters turning in the 3D canvas
+ui:preview  { slots: [monsterId, ...], costumes: [{ id, locked } | null, ...] } | null     // engine renders those monsters turning in the 3D canvas
 ui:previewCity { cityId } | null                   // engine renders a flyover of that city
 ```
 Menus are keyboard, mouse, touch AND gamepad navigable: listen for bus `input:menu`
@@ -171,6 +184,7 @@ config:
 ```
 { mode: 'story'|'versus'|'ffa'|'rampage',
   players: [{ monster: 'danzig', control: 'p1' }, { monster: 'tessie', control: 'cpu' | 'p2' }, ...],
+                                                   // each may carry costume: an id from monsters/wardrobe.js
   city: an id from world/cities.js,                // ignored by story
   night: true,                                     // optional: only for cities that also have a daytime look
   difficulty: 'easy' | 'normal' | 'hard' }
@@ -186,8 +200,8 @@ hud:
 ```
 `show('results', data)`:
 ```
-{ mode, title, sub, winnerId | null, won (did a human win), stats: [{ label, value }],
-  canContinue (story has a next stage), canRetry, score, hiScore, newRecord }
+{ mode, title, sub, winnerId | null, won (did a human win), stats: [{ label, value, kind: 'unlock' for a new costume }],
+  canContinue (story has a next stage), canRetry, score, hiScore, newRecord, unlocked: [{ monster, id, name }] }
 ```
 `show('storyIntro', { title, text, stage, stageTotal, playerId, foeId, allyId | null, city })` -> player presses
 continue -> emit `ui:next`. `show('pause', { mode })`.
