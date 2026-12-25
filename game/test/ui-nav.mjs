@@ -411,7 +411,11 @@ try {
   assert.equal(await m.page.$eval('.dp-touch', (el) => getComputedStyle(el).display), 'none');
   // The costume arrows are big enough for a thumb and work with a tap.
   await m.page.evaluate(() => { window.__t.ui.show('menu'); window.__t.ui.show('select', { mode: 'story' }); });
-  await sleep(500);
+  // The panel slides in, and a busy computer starts that late: measure the arrow once it has stopped moving.
+  await m.page.waitForFunction(() => {
+    const el = document.querySelector('.dp-panel-left .dp-wear-btn[data-d="1"]'), x = el?.getBoundingClientRect().x ?? -1;
+    const still = x > 60 && x === window.__lastX; window.__lastX = x; return still;
+  }, { polling: 120, timeout: 8000 });
   const arrow = await m.page.$eval('.dp-panel-left .dp-wear-btn[data-d="1"]', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; });
   assert.ok(arrow.w >= 34 && arrow.h >= 29, `arrow size ${JSON.stringify(arrow)}`);
   await m.page.touchscreen.tap(arrow.x, arrow.y);
