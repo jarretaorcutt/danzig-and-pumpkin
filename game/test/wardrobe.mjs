@@ -1,5 +1,5 @@
 // The costume rules without a browser: every costume can be earned, old saves survive.
-//   node test/wardrobe.mjs
+// Also builds all of them and checks that they are light and leave the face free.   node test/wardrobe.mjs
 import assert from 'node:assert/strict';
 import { COSTUMES, cleanProgress, cleanWear, costumesOf, cpuCostume, goalText, isUnlocked, recordMatch } from '../src/monsters/wardrobe.js';
 import { ROSTER } from '../src/monsters/roster.js';
@@ -56,4 +56,51 @@ for (let i = 0; i < 4000; i++) {
 }
 assert.ok(dressed > 1200 && dressed < 2000, `${dressed} of 4000 dressed up`);
 assert.deepEqual(cleanWear({ danzig: 'punk', nobody: 'x' }), { danzig: 'punk' });
-console.log(`wardrobe: ${Object.values(COSTUMES).flat().length} costumes, all rules ok`);
+// ---- every costume builds on every quality, is light enough, and leaves eyes and mouth in plain sight
+const { createMonster } = await import('../src/monsters/index.js');
+const THREE = await import('three');
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), HIT = new THREE.Vector3(), ray = new THREE.Ray();
+function blocked(geo, from, yaw, pitch) {
+  ray.origin.copy(from);
+  ray.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  const p = geo.attributes.position, I = geo.index.array;
+  for (let i = 0; i < I.length; i += 3) if (ray.intersectTriangle(A.fromBufferAttribute(p, I[i]), B.fromBufferAttribute(p, I[i + 1]), C.fromBufferAttribute(p, I[i + 2]), false, HIT)) return true;
+  return false;
+}
+{
+  const m = createMonster('danzig', { costume: 'elf' });
+  assert.ok(blocked(m.outfit.mesh, new THREE.Vector3(0, 13, 0), 0, 0), 'the check itself: a jacket covers the chest');
+  m.dispose();
+}
+let heaviest = 0;
+for (const { id } of ROSTER) {
+  for (const quality of ['high', 'medium', 'low']) {
+    const m = createMonster(id, { quality }), bare = m.triangles;
+    for (const c of costumesOf(id)) {
+      m.setCostume(c.id);
+      const g = m.outfit.mesh, name = `${id} ${c.id} ${quality}`;
+      assert.equal(m.costume, c.id);
+      for (const key in g.attributes) assert.ok(g.attributes[key].array.every(Number.isFinite), `${name}: ${key} has a hole`);
+      assert.ok(m.triangles <= 90000 && m.triangles - bare < 20000, `${name}: ${m.triangles} triangles, ${m.triangles - bare} more than without`);
+      heaviest = Math.max(heaviest, m.triangles);
+      if (quality !== 'high') continue;
+      // looking out of each eye and of the mouth, straight ahead, to the sides and a little up
+      const spots = [new THREE.Vector3(...m.species.sockets.mouth[1])];
+      const e = m.geo.eyes?.attributes.position;
+      if (e) for (const side of [-1, 1]) {
+        const v = new THREE.Vector3(), sum = new THREE.Vector3();
+        let n = 0, front = -1e9;
+        for (let i = 0; i < e.count; i++) if (v.fromBufferAttribute(e, i).x * side > 0) { sum.add(v); n++; front = Math.max(front, v.z); }
+        if (n) spots.push(sum.divideScalar(n).setZ(front));
+      }
+      spots.forEach((from, k) => {
+        for (const [yaw, pitch] of [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.17]]) assert.ok(!blocked(g, from, yaw, pitch), `${name}: ${k ? 'an eye' : 'the mouth'} is covered (yaw ${yaw}, pitch ${pitch})`);
+      });
+    }
+    m.setCostume(null);
+    assert.equal(m.triangles, bare);
+    m.dispose();
+  }
+}
+
+console.log(`wardrobe: ${Object.values(COSTUMES).flat().length} costumes, all rules ok, heaviest dressed monster ${heaviest} triangles`);
