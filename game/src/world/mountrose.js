@@ -929,14 +929,15 @@ export function buildMountRose(C) {
   if (!C.night) C.props.glow.value = 0.35;
 
   // news from the ropeways, at most one story every few seconds
-  let quiet = 0, now = null;
-  C.anims.push((dt) => { quiet -= dt; });
+  let quiet = 0, now = null, blame = null, blameT = 0;
+  C.anims.push((dt) => { quiet -= dt; blameT -= dt; });
   for (const l of lifts) l.lost = (p) => {
     if (p.type) return;
     C.fx.sparks(new THREE.Vector3(p.x, p.y + 4, p.z), new THREE.Vector3(0, 1, 0), 0xffd080, 16);
     if (quiet > 0) return;
     quiet = 3;
-    const who = now?.damager?.id ?? now?.fighters.reduce((b, f) => { const d = Math.hypot(f.pos.x - p.x, f.pos.z - p.z); return d < b.d ? { d, id: f.id } : b; }, { d: 70, id: null }).id ?? null;
+    // whoever's blow it was (nobody's, if it was the snow); otherwise whoever is close enough to have pulled it down
+    const who = blameT > 0 ? blame : now?.fighters.reduce((b, f) => { const d = Math.hypot(f.pos.x - p.x, f.pos.z - p.z); return d < b.d ? { d, id: f.id } : b; }, { d: 70, id: null }).id ?? null;
     C.bus?.emit('news', { type: 'gondola', who, position: new THREE.Vector3(p.x, p.y, p.z), value: l.label });
   };
   const danger = hazard(C);
@@ -956,6 +957,7 @@ export function buildMountRose(C) {
         l.shake(center, radius, power);
         for (const c of l.cars) if (c.hung && c.p.flying) score += l.label === 'gondola' ? 60 : 20;
       }
+      if (lifts.some((l) => Math.abs(center.x - l.x) < radius + 10)) { blame = now?.damager?.id ?? null; blameT = 2.5; }
       return score;
     },
     dispose() { danger.dispose(); now = null; },

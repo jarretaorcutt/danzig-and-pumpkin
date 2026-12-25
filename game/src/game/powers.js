@@ -486,7 +486,7 @@ function nova(f, ult) {
 /** Three crests of snow come from behind the caller and run through whoever he is glaring at. A jump clears them. */
 function avalanche(f, ult) {
   const m = f.m;
-  const dur = 2.35, start = 0.82, back = 26, length = 160, width = 62, speed = 150;
+  const dur = 2.35, start = 0.82, back = 26, length = 132, width = 62, speed = 150;
   let t = 0, called = false, puffT = 0;
   f.play('ultimate', dur, 0.08);
   m.cameraDir.hold(88, dur);
@@ -511,7 +511,7 @@ function avalanche(f, ult) {
         called = true;
         origin();
         m.slides.start({
-          x: P.x, z: P.z, yaw: f.yaw, length, width, height: 17, speed, by: f, lags: [0, 40, 80], hits: [surge, surge, wall],
+          x: P.x, z: P.z, yaw: f.yaw, length, width, height: 17, speed, by: f, lags: [0, 40, 80], hits: [surge, surge, wall], fade: [62, 130, 0.45],
           city: { every: 26, radius: 27, power: [120, 0, 150] },
         });
         m.bus.emit('news', { type: 'avalanche', who: f.id, position: f.pos.clone() });

@@ -33,12 +33,12 @@ class Slide {
     this.root.visible = false;
     group.add(this.root);
     const low = m.quality === 'low', r = this.r = rng(91);
-    const lumps = low ? 40 : 96, puffs = low ? 34 : m.quality === 'high' ? 110 : 70, heaps = low ? 18 : 40;
+    const lumps = low ? 40 : 96, puffs = low ? 34 : m.quality === 'high' ? 110 : 70, heaps = low ? 24 : 72;
     const night = m.city.night;
     this.trash = [];
     const keep = (...a) => { this.trash.push(...a); return a[0]; };
 
-    const snow = keep(new THREE.MeshStandardMaterial({ color: 0xeaf2ff, roughness: 1, flatShading: true, emissive: 0x31486e, emissiveIntensity: night ? 0.22 : 0.4 }));
+    const snow = keep(new THREE.MeshStandardMaterial({ color: 0xeaf2ff, roughness: 1, flatShading: true, emissive: 0x31486e, emissiveIntensity: night ? 0.8 : 0.4 }));
 
     // the crest itself
     const n = (NX + 1) * (NL + 1), idx = [];
@@ -59,9 +59,16 @@ class Slide {
     this.lump = Array.from({ length: lumps }, () => ({ a: r() * 1.04 - 0.52, lag: r() * r() * 26 - 5, y: r(), s: 1.3 + r() * r() * 4, spin: 3 + r() * 6, ph: r() * 6.28, k: r() }));
 
     // heaps left lying
-    this.heaps = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2)), snow, heaps);
+    const mound = keep(new THREE.IcosahedronGeometry(1, low ? 2 : 3)), mp = mound.attributes.position;
+    for (let i = 0; i < mp.count; i++) {                                     // broken slabs and clods, not a dome
+      const x = mp.getX(i), y = Math.max(-0.1, mp.getY(i)), z = mp.getZ(i);
+      const k = 0.9 + 0.13 * Math.sin(x * 5.1 + z * 3.3) * Math.sin(z * 8.7 - x * 2.9 + y * 5) + 0.045 * Math.sin(x * 11 + y * 9 + z * 13);
+      mp.setXYZ(i, x * k, Math.pow(Math.max(0, y), 1.35) * (k * 1.25 - 0.12), z * k);
+    }
+    mound.computeVertexNormals();
+    this.heaps = new THREE.InstancedMesh(mound, snow, heaps);
     this.heaps.receiveShadow = true;
-    this.heap = Array.from({ length: heaps }, (_, i) => ({ at: (i + 0.3 + r() * 0.5) / heaps, a: r() * 0.96 - 0.48, w: 6 + r() * 9, h: 1.8 + r() * 3.4, l: 5 + r() * 8, yaw: r() * 6.28, k: 0.6 + r() * 0.5 }));
+    this.heap = Array.from({ length: heaps }, (_, i) => ({ at: (i + 0.3 + r() * 0.5) / heaps, a: r() * 0.96 - 0.48, w: 3.5 + r() * r() * 11, h: 1.4 + r() * 3.6, l: 3 + r() * 7, yaw: r() * 6.28, k: 0.6 + r() * 0.5 }));
 
     // powder: soft cards, moved entirely by the graphics card
     const card = new THREE.PlaneGeometry(1, 1), pg = keep(new THREE.InstancedBufferGeometry());
@@ -76,7 +83,7 @@ class Slide {
       uMap: { value: keep(radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64)) },
       uFrom: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector2(0, 1) }, uLane: { value: new THREE.Vector4() }, uGround: { value: new THREE.Vector2() },
       uT: { value: 0 }, uFade: { value: 0 },
-      uLit: { value: new THREE.Color(night ? 0x8fa8d8 : 0xffffff).multiplyScalar(night ? 0.8 : 1.5) }, uShade: { value: new THREE.Color(night ? 0x2c4270 : 0x9db8e4) },
+      uLit: { value: new THREE.Color(night ? 0xc4d4f8 : 0xffffff).multiplyScalar(night ? 0.95 : 1.5) }, uShade: { value: new THREE.Color(night ? 0x5872ac : 0x9db8e4) },
     };
     const pm = keep(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.u,
@@ -113,17 +120,17 @@ class Slide {
     // the warning: arrows running down the lane, draped over the ground
     const dg = keep(new THREE.PlaneGeometry(1, 1, 6, 60));
     dg.attributes.position.setUsage(THREE.DynamicDrawUsage);
-    this.du = { uT: { value: 0 }, uA: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
+    this.du = { uT: { value: 0 }, uFront: { value: 0 }, uA: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
     const dm = keep(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, uniforms: this.du,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */`
-        uniform float uT, uA; uniform vec2 uSize; varying vec2 vUv;
+        uniform float uT, uA, uFront; uniform vec2 uSize; varying vec2 vUv;
         void main() {
           float x = (vUv.x - 0.5) * uSize.x, along = vUv.y * uSize.y, hw = uSize.x * 0.5;
           float edge = smoothstep(hw - 2.6, hw - 2.0, abs(x)) * step(0.34, fract(along / 9.0 - uT * 1.4));
           float arrow = smoothstep(0.02, 0.05, 0.17 - abs(fract((along + abs(x) * 0.8) / 26.0 - uT * 1.25) - 0.5)) * step(abs(x), hw * 0.62);
-          float ends = smoothstep(0.0, 6.0, along) * smoothstep(uSize.y, uSize.y - 10.0, along);
+          float ends = smoothstep(0.0, 6.0, along) * smoothstep(uSize.y, uSize.y - 10.0, along) * smoothstep(uFront - 6.0, uFront + 2.0, along);
           float a = (0.2 + 0.62 * arrow + 0.8 * edge) * ends * uA;
           gl_FragColor = vec4(mix(vec3(1.0, 0.12, 0.03), vec3(1.0, 0.34, 0.02), arrow), min(a, 0.92));
           #include <colorspace_fragment>
@@ -137,7 +144,7 @@ class Slide {
 
   /**
    * o: { x, z (top of the lane), yaw (0 = +z), length, width, height, speed, warn, by (fighter or null),
-   *      lags: how far behind the front each crest runs, hits: one per crest, city: { every, radius, power }, rumble, onRun }
+   *      lags: how far behind the front each crest runs, hits: one per crest, fade, city: { every, radius, power }, onRun }
    */
   start(o) {
     this.o = { warn: 0, lags: [0], by: null, ...o };
@@ -156,6 +163,7 @@ class Slide {
     this.root.visible = true;
     this.crest.visible = this.lumps.visible = this.powder.visible = false;
     this.lane.visible = this.o.warn > 0;
+    this.du.uFront.value = 0;
     for (let i = 0; i < this.heap.length; i++) this.heaps.setMatrixAt(i, ZERO);
     this.heaps.instanceMatrix.needsUpdate = true;
     if (this.lane.visible) this.drape();
@@ -202,7 +210,8 @@ class Slide {
     }
     if (this.front < this.end) {
       this.front += o.speed * dt;
-      this.du.uA.value = Math.max(0, this.du.uA.value - dt * 2.5);
+      this.du.uT.value = this.t;
+      this.du.uFront.value = Math.max(0, this.front);          // the arrows go under with the snow
       if (live) {
         this.strike();
         this.smash();
@@ -239,7 +248,7 @@ class Slide {
         if (f.removed || !f.alive || this.struck[i].has(f) || (o.by && !isEnemy(o.by, f))) continue;
         if (!this.caught(f, at, f.radius) || f.state === 'climb' || f.state === 'climbPunch') continue;
         if (f.pos.y - this.ground(f.pos.x, f.pos.z) > o.height * 0.62 || !targetable(f)) continue;
-        if (applyHit(m, o.by, f, hit, this.dx, this.dz) !== 'immune') this.struck[i].add(f);
+        if (applyHit(m, o.by, f, this.spent(hit, f), this.dx, this.dz) !== 'immune') this.struck[i].add(f);
       }
       for (const u of m.military.units) {
         if (!u.alive || this.struck[i].has(u) || !this.caught(u, at, u.radius) || u.pos.y - this.ground(u.pos.x, u.pos.z) > o.height + 4) continue;
@@ -247,6 +256,15 @@ class Slide {
         m.military.damage(u, hit.dmg * (o.by ? o.by.powerMul() : 1), o.by);
       }
     }
+  }
+
+  /** A slide with a `fade` ([from, to, least], metres down the lane) loses force on the way. */
+  spent(hit, e) {
+    const { o } = this;
+    if (!o.fade) return hit;
+    const along = (e.pos.x - o.x) * this.dx + (e.pos.z - o.z) * this.dz, [from, to, least] = o.fade;
+    const k = 1 - (1 - least) * Math.min(1, Math.max(0, (along - from) / (to - from)));
+    return { ...hit, dmg: Math.round(hit.dmg * k) };
   }
 
   caught(e, at, radius) {
