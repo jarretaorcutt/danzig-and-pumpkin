@@ -69,10 +69,11 @@ const models = new Map();
 const camera = new THREE.PerspectiveCamera(24, 1, 1, 1000);
 let composer = null, renderPass = null, size = '';
 
-function model(id, variant = 0, quality = 'high') {
+function model(id, variant = 0, quality = 'high', costume = null, locked = false) {
   const key = `${id}:${variant}:${quality}`;
   let m = models.get(key);
   if (!m) { m = createMonster(id, { variant, quality }); models.set(key, m); }
+  m.setCostume(costume, { locked });
   return m;
 }
 
@@ -103,6 +104,8 @@ function pose(m, panel) {
   const n = Math.max(1, Math.round(seconds * 60));
   for (let i = 0; i < n; i++) m.update(seconds / n, rs);
   if (panel.phase !== undefined) { m.state.phase = panel.phase; m.state.climbPhase = panel.phase; m.animTime -= 1e-4; m.update(1e-4, rs); }
+  if (panel.flash) { m.hurt(); m.update(1 / 60, rs); }
+  if (panel.guard !== undefined) m.setGuard(panel.guard);
   if (panel.rage) for (let i = 0; i < 2; i++) m.update(1 / 60, rs);
 }
 
@@ -149,7 +152,7 @@ window.viewer = {
     camera.updateProjectionMatrix();
     panels.forEach((panel, i) => {
       const scene = stages[panel.env || 'night'];
-      const m = model(panel.id, panel.variant, panel.quality);
+      const m = model(panel.id, panel.variant, panel.quality, panel.costume, panel.locked);
       scene.add(m.root);
       m.root.rotation.y = 0;
       m.lastYaw = 0;
