@@ -883,6 +883,14 @@ export class Props {
     this._write(p);
   }
 
+  /** One loose prop: knocking the first one out of its row needs a shader of its own (see Engine.rehearse). */
+  spare() {
+    const mesh = new THREE.Mesh(this.geometry('rubble'), this._material(0x8a4a3a));
+    mesh.castShadow = this.shadows;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
   /** Make a vehicle drive a straight lane forever. axis 'x'|'z', at the other coordinate. */
   drive(p, { axis, at, from, to, dir, speed }) {
     p.mover = { axis, at, from, to, dir, speed, v: speed };

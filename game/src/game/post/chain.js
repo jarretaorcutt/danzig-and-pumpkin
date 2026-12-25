@@ -122,6 +122,14 @@ export function createChain(renderer, { samples, rich }) {
     }
   }
 
+  /** The sun's shafts are only drawn when it is in view: have their shaders ready before that. */
+  function warm() {
+    if (!rich) return;
+    draw(marchMat, ray);
+    draw(smoothMat, ray2);
+    renderer.setRenderTarget(null);
+  }
+
   function render(scene, cam, extras) {
     const look = scene.userData.look, grade = look?.grade ?? NEUTRAL;
     renderer.setRenderTarget(sceneRT);
@@ -193,7 +201,7 @@ export function createChain(renderer, { samples, rich }) {
   }
 
   return {
-    bloom, sceneRT, final, setSize, render,
+    bloom, sceneRT, final, setSize, render, warm,
     dispose() {
       for (const t of targets) t.dispose();
       depth?.dispose();

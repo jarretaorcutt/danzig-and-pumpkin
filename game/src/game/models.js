@@ -527,6 +527,12 @@ export function makeSpares(quality) {
     for (const o of [{}, { side: THREE.DoubleSide }, { vertexColors: true }, { transparent: true }]) {
       g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial(o)), new THREE.Mesh(geo, new THREE.MeshBasicMaterial(o)));
     }
+    // shadows: each kind of caster has its own shader too
+    const solid = geo.clone().setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
+      const mat = new THREE.MeshStandardMaterial({ side });
+      for (const o of [new THREE.Mesh(solid, mat), new THREE.InstancedMesh(solid, mat, 1)]) { o.castShadow = o.receiveShadow = true; g.add(o); }
+    }
     return g;
   });
 }

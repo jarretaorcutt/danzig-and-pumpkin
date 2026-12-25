@@ -183,12 +183,14 @@ export class Engine {
 
   /** Draws everything once behind the loading screen, on or off camera: the graphics card finishes its own setup at first use. */
   async rehearse(scene, camera) {
-    const spares = makeSpares(this.settings.quality), culled = [];
+    const spares = makeSpares(this.settings.quality), culled = [], loose = this.match?.city.props?.spare?.();
     scene.add(spares);
+    if (loose) scene.add(loose);
     scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
-    try { this.render.render(scene, camera); } catch (err) { console.error(err); }
+    try { this.render.render(scene, camera); this.render.chain?.warm(); } catch (err) { console.error(err); }
     for (const o of culled) o.frustumCulled = true;
     scene.remove(spares);
+    if (loose) scene.remove(loose);
     const gl = this.render.renderer.getContext(), fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     for (const end = performance.now() + 8000; performance.now() < end;) {

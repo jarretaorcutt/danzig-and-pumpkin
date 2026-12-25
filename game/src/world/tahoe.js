@@ -458,7 +458,7 @@ function blade(C, s, g, { x, z, y0, y1, w = 7, color, letters, glowKey, cells })
     ctx.fillStyle = '#ffd77a';
     [...letters].forEach((c, i) => ctx.fillText(c, W / 2, 28 + (i + 0.5) * step, W * 0.74));
   });
-  C.sys.trim('box', { x, y: (y0 + y1) / 2, z: z - 0.9, sx: w + 0.6, sy: h + 0.6, sz: 1.6, color: 0x1a1428, cell: cells[0] });
+  C.sys.trim('box', { x, y: (y0 + y1) / 2, z: z - 1.55, sx: w + 0.6, sy: h + 0.6, sz: 2.9, color: 0x1a1428, cell: cells[0] });
   wallSign(C, s, cells, rect, { x, y: (y0 + y1) / 2, z, w, h, color: 0x9a8468, glowKey, anim: [ANIM.FLICKER, x * 0.02, 0] });
 }
 
@@ -490,7 +490,7 @@ function buildCasinos(C) {
     edges(C, g, 0xffb830, { from: 4, boost: 1.4, chase: true });
     band(C, g, 15, 0x34e0ff);
     band(C, g, 19, 0xffc02a);
-    blade(C, s, g, { x: 57.6, z: front - 11.2, y0: 24, y1: 68, color: '#ffc02a', letters: 'PADDLE', glowKey: 'paddle', cells: faceCells(body, '+z', 6, 13).slice(0, 14) });
+    blade(C, s, g, { x: 57.6, z: front - 8.6, y0: 24, y1: 68, color: '#ffc02a', letters: 'PADDLE', glowKey: 'paddle', cells: faceCells(body, '+z', 6, 13).slice(0, 14) });
     rooftopSign(C, s, tier(g, { x: [2, 0], z: [0, 2] }), '+z', { text: 'GOLDEN PADDLE', color: '#ffd24a', w: 30, h: 8, inset: 2 });
     photoBoard(C, s, faceCells(body, '-x', 8, 11), PHOTOS.danzig, { x: 51.2, y: 44, z: front - 24, w: 17, h: 17, yaw: -Math.PI / 2, caption: 'DANZIG: LIVE' });
     photoBoard(C, s, faceCells(body, '+z', 8, 11).slice(8), PHOTOS.pumpkin, { x: 82, y: 44, z: front - 11.2, w: 15, h: 15, border: '#34e0ff', caption: 'PUMPKIN UNPLUGGED' });
