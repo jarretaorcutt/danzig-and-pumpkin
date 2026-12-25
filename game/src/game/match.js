@@ -11,6 +11,7 @@ import { createBrain, PROFILES } from './ai.js';
 import { createProjectiles } from './projectiles.js';
 import { createMilitary } from './military.js';
 import { createPickups } from './pickups.js';
+import { createSlides } from './avalanche.js';
 
 const P = new THREE.Vector3();
 const D = new THREE.Vector3();
@@ -124,6 +125,7 @@ export class Match {
     ];
 
     this.setupFighters();
+    this.slides = createSlides(this, this.cityId === 'mountrose' || this.fighters.some((f) => f.def.ultimate.type === 'avalanche'));
     this.cameraDir.reset(0);
     if (this.fighters.length >= 2) this.cameraDir.frame(this.fighters[0].pos, this.fighters[1].pos);
     else if (this.fighters[0]) this.cameraDir.yaw = this.fighters[0].yaw + Math.PI;
@@ -212,6 +214,7 @@ export class Match {
     this.projectiles.clear();
     this.pickups.clear();
     this.marks.clear();
+    this.slides.dispose();
     for (const f of this.fighters) f.dispose();
     this.fighters.length = 0;
     this.city.dispose();
@@ -555,6 +558,7 @@ export class Match {
     this.projectiles.clear();
     this.pickups.clear();
     this.marks.clear();
+    this.slides.clear();
     this.fx.clear();
     this.cameraDir.release(0);
     this.placeFighters();
@@ -792,6 +796,7 @@ export class Match {
     this.projectiles.update(dt);
     this.military.update(dt);
     this.pickups.update(dt);
+    this.slides.update(dt);
     if (fighting) this.city.play?.(dt, this);
 
     this.elapsed += fighting ? dt : 0;

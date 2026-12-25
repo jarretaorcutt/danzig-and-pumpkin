@@ -334,6 +334,17 @@ const BUILDERS = {
     }
     return g.build();
   },
+  // the same tree for a whole hillside of them
+  slopepine: (hi) => {
+    const g = new Geo(true), n = hi ? 4 : 3;
+    g.cyl(0.35, 0.55, 3, 6, 0x3d2a1e, { y: -4.5 });
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), r = 3.4 - 2.0 * t, h = 4.4 - 0.9 * t, y = -2.0 + 5.6 * t, c = new THREE.Color(0x1a4630).lerp(new THREE.Color(0x35784a), t).getHex();
+      g.cone(r, h, 8, c, { y, ry: i });
+      g.cone(r * 0.78, h * 0.76, 8, 0xe6f0ff, { y: y + h * 0.17, ry: i });
+    }
+    return g.build();
+  },
   candylamp: () => {
     const g = new Geo(true);
     for (let i = 0; i < 9; i++) g.cyl(0.42, 0.42, 0.86, 10, i % 2 ? 0xf6f6ff : 0xd8182a, { y: -4.2 + i * 0.86 });
@@ -410,6 +421,125 @@ const BUILDERS = {
     g.box(1.5, 1.9, 1.5, 0x3a7ae0, { x: -0.4, y: 1.8, z: -2.3, ry: 0.5 });
     return g.build();
   },
+  // ---- ski resort (cabins and chairs hang from the middle of the prop up to their cable)
+  gondola: () => {
+    const g = new Geo(true);
+    g.box(4.6, 1.7, 5.4, 0xffffff, { y: -1.45, ...PAINT });
+    g.box(4.2, 0.5, 5.0, 0x2a2e38, { y: -2.45 });
+    g.box(4.5, 2.0, 5.3, 0x1c2c40, { y: 0.4, glow: 0xffe2a8, k: 0.38 });
+    for (const x of [-2.2, 0, 2.2]) for (const z of [-2.62, 2.62]) g.box(0.24, 2.1, 0.2, 0xffffff, { x, y: 0.4, z });
+    for (const x of [-2.27, 2.27]) for (const z of [-2.6, 0, 2.6]) g.box(0.2, 2.1, 0.24, 0xffffff, { x, y: 0.4, z });
+    g.box(4.75, 0.45, 5.55, 0xffffff, { y: 1.62 });
+    g.box(3.9, 0.4, 4.7, 0xe8f0fc, { y: 1.98 });
+    g.box(4.66, 0.3, 5.46, 0xf4f6fa, { y: -0.72 });
+    for (const x of [-2.5, 2.5]) for (let i = 0; i < 4; i++) g.box(0.16, 3, 0.16, [0xff4030, 0x30b0ff, 0xffc020, 0x40d070][i], { x, y: -0.7, z: -1.5 + i * 0.55, rx: 0.06 });   // skis in the rack outside
+    g.box(0.36, 3.5, 0.5, 0x4a505c, { y: 3.8 });
+    g.box(0.5, 0.6, 2.6, 0x4a505c, { y: 5.6 });
+    return g.build();
+  },
+  chair: () => {
+    const g = new Geo(true);
+    g.box(5.6, 0.35, 1.5, 0xffffff, { y: -0.9, ...PAINT });
+    g.box(5.6, 1.5, 0.3, 0xffffff, { y: -0.1, z: -0.8, rx: -0.14, ...PAINT });
+    g.box(5.4, 0.22, 0.22, 0x3a404c, { y: 0.2, z: 1.0 });
+    g.box(5.0, 0.18, 0.5, 0x3a404c, { y: -1.75, z: 1.5 });
+    for (const x of [-2.75, 2.75]) { g.beam(x, -0.9, -0.8, x, 1.5, -0.9, 0.24, 0x5a616e); g.beam(x, 0.2, 1, x, 0.5, -0.8, 0.18, 0x3a404c); g.beam(x, 0.1, 1, x, -1.75, 1.5, 0.14, 0x3a404c); }
+    g.beam(-2.75, 1.5, -0.9, 2.75, 1.5, -0.9, 0.26, 0x5a616e);
+    g.box(0.3, 4.2, 0.4, 0x5a616e, { y: 3.5, z: -0.6 });
+    g.box(0.4, 0.5, 1.8, 0x5a616e, { y: 5.6, z: -0.4 });
+    return g.build();
+  },
+  snowcat: () => {
+    const g = new Geo(true);
+    for (const x of [-2.2, 2.2]) {
+      g.box(1.5, 0.9, 7.4, DARK, { x, y: -1.35 });
+      for (let i = 0; i < 13; i++) g.box(1.7, 0.18, 0.2, 0x7a828e, { x, y: -0.86, z: -3.6 + i * 0.6 });
+      for (let i = 0; i < 5; i++) g.cyl(0.42, 0.42, 1.6, 10, 0x4a505a, { x, y: -1.4, z: -2.8 + i * 1.4, rz: Math.PI / 2 });
+    }
+    g.box(3.6, 1.1, 6.4, 0xffffff, { y: -0.6, ...PAINT });
+    slab(g, [[-0.6, 0], [2.6, 0], [2.1, 2.1], [-0.4, 2.1]], 3.5, 0xffffff, PAINT, 0.12);
+    slab(g, [[-0.45, 0.35], [2.5, 0.35], [2.12, 1.85], [-0.25, 1.85]], 3.56, 0x1a2836, { glow: 0xffe0a0, k: 0.25 }, 0.05);
+    g.box(3.0, 0.24, 0.5, 0xffc030, { y: 2.25, z: 1.2, glow: 0xffa820, k: 1.2 });
+    for (const x of [-1.2, -0.4, 0.4, 1.2]) g.box(0.5, 0.36, 0.16, 0xfff4d8, { x, y: 1.95, z: 2.15, glow: 0xfff0c8, k: 1.6 });
+    g.box(7.4, 1.5, 0.3, 0xffb020, { y: -1.0, z: 4.7, rx: -0.2, ...PAINT });                      // blade
+    for (const x of [-1.4, 1.4]) g.beam(x, -0.9, 3, x, -1.0, 4.6, 0.3, 0x4a505a);
+    g.cyl(0.6, 0.6, 6.4, 12, 0x3a404c, { y: -1.35, z: -4.7, rz: Math.PI / 2 });                       // tiller
+    g.box(6.6, 0.16, 1.7, 0x2c313c, { y: -1.55, z: -5.4, rx: 0.12 });
+    return g.build();
+  },
+  snowmobile: () => {
+    const g = new Geo(true);
+    g.box(0.9, 0.5, 3.2, DARK, { y: -0.75, z: -0.4 });
+    slab(g, [[-1.7, -0.5], [1.8, -0.5], [2.0, -0.1], [0.9, 0.55], [-1.6, 0.25]], 1.5, 0xffffff, PAINT, 0.12);
+    g.box(0.8, 0.32, 1.9, 0x1a1c22, { y: 0.42, z: -0.7 });
+    g.box(1.1, 0.7, 0.1, 0x8fc4e8, { y: 0.85, z: 0.95, rx: -0.5 });
+    for (const x of [-0.85, 0.85]) { g.box(0.3, 0.12, 1.9, 0x30343c, { x, y: -0.94, z: 1.5 }); g.beam(x, -0.9, 1.5, x * 0.6, -0.2, 1.3, 0.12, 0x5a616e); }
+    g.box(0.7, 0.22, 0.12, 0xfff4d8, { y: 0.05, z: 1.98, glow: 0xfff0c8, k: 1.5 });
+    return g.build();
+  },
+  skirack: () => {
+    const g = new Geo(true);
+    for (const x of [-3.2, 3.2]) { g.box(0.36, 2.6, 0.36, 0x6a4426, { x, y: -0.5 }); g.box(0.5, 0.3, 2.2, 0x6a4426, { x, y: -1.65 }); }
+    for (const y of [0.35, -0.9]) g.box(6.8, 0.3, 0.3, 0x7c5230, { y });
+    const hot = [0xff3b30, 0xffc21a, 0x25c2ff, 0x3ad06a, 0xff5fb0, 0x8a5cff, 0xff8a1f, 0xf4f8ff];
+    for (let i = 0; i < 11; i++) {
+      const x = -2.75 + i * 0.55, s = i % 2 ? 1 : -1, w = i % 4 === 3 ? 0.46 : 0.17;
+      g.box(w, 3.3, 0.09, hot[(i * 3) % 8], { x, y: 0.05, z: 0.36 * s, rx: 0.13 * s });
+      if (w < 0.2) g.box(w, 3.3, 0.09, hot[(i * 3) % 8], { x: x + 0.2, y: 0.05, z: 0.36 * s, rx: 0.13 * s });
+    }
+    return g.build();
+  },
+  snowgun: () => {
+    const g = new Geo(true);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283; g.beam(0, -0.4, 0, Math.sin(a) * 1.7, -2.5, Math.cos(a) * 1.7, 0.26, 0x4a505a); }
+    g.cyl(0.24, 0.24, 1.4, 8, 0x4a505a, { y: 0 });
+    g.cyl(1.5, 1.35, 2.6, 16, 0xffffff, { y: 1.3, rx: Math.PI / 2 - 0.35, ...PAINT });
+    g.torus(1.5, 0.2, 6, 18, 0x2c313c, { y: 1.75, z: 1.2, rx: -0.35 });
+    g.cyl(1.28, 1.28, 0.1, 16, 0x14181f, { y: 1.72, z: 1.1, rx: Math.PI / 2 - 0.35 });
+    for (let i = 0; i < 4; i++) g.box(2.3, 0.2, 0.1, 0x9aa4b2, { y: 1.75, z: 1.2, rx: -0.35, rz: i * 0.785 });
+    g.box(0.8, 0.9, 0.6, 0xffc030, { x: 0, y: 0, z: -0.8 });
+    return g.build();
+  },
+  firepit: () => {
+    const g = new Geo(true);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; g.box(1.35, 1.1, 0.8, i % 2 ? 0x8a8078 : 0x746a64, { x: Math.sin(a) * 1.8, y: -0.75, z: Math.cos(a) * 1.8, ry: a }); }
+    g.cyl(1.6, 1.6, 0.3, 12, 0x201410, { y: -0.6, glow: 0xff5010, k: 1.4 });
+    for (let i = 0; i < 3; i++) g.cyl(0.2, 0.2, 2.2, 6, 0x4a2c18, { y: -0.35, ry: i * 1.05, rz: 1.25 });
+    for (const [x, z, h, c] of [[0, 0, 2.0, 0xffa030], [0.5, 0.3, 1.4, 0xff7018], [-0.5, 0.2, 1.5, 0xff8420], [0.1, -0.5, 1.2, 0xffc850]]) g.cone(0.42, h, 6, c, { x, y: -0.35 + h / 2, z, glow: c, k: 2.2 });
+    for (let i = 0; i < 4; i++) {                                                                      // log benches
+      const a = (i / 4) * 6.283 + 0.78;
+      g.cyl(0.45, 0.45, 3, 8, 0x6a4426, { x: Math.sin(a) * 4, y: -0.8, z: Math.cos(a) * 4, ry: a, rz: Math.PI / 2 });
+    }
+    return g.build();
+  },
+  slalom: () => {
+    const g = new Geo(true);
+    for (const x of [-2.4, 2.4]) g.cyl(0.14, 0.14, 5, 6, 0xffffff, { x });
+    g.box(4.7, 2.2, 0.1, 0xffffff, { y: 1.1, ...PAINT });
+    g.box(4.74, 0.5, 0.14, 0xffffff, { y: 1.1, glow: 0xffffff, k: 0.15 });
+    return g.build();
+  },
+  floodlight: () => {
+    const g = new Geo(true);
+    g.cyl(0.24, 0.42, 14, 8, 0x5a6270, { y: 0 });
+    g.box(5, 0.3, 0.3, 0x4a505c, { y: 6.6, z: 0.3 });
+    for (const y of [6.1, 7.2]) for (const x of [-1.8, -0.6, 0.6, 1.8]) {
+      g.box(1, 0.8, 0.6, 0x30353f, { x, y, z: 0.6, rx: 0.5 });
+      g.box(0.84, 0.64, 0.1, 0xf4f8ff, { x, y: y - 0.16, z: 0.88, rx: 0.5, glow: 0xe4eeff, k: 1.5 });
+    }
+    return g.build();
+  },
+  brolly: () => {
+    const g = new Geo(true);
+    g.cyl(0.12, 0.12, 5, 6, 0x7c5230, { y: 0 });
+    g.cone(2.9, 1.3, 8, 0xffffff, { y: 1.9 });
+    g.cone(2.0, 0.7, 8, 0xf2f7ff, { y: 2.42 });
+    g.cyl(1.3, 1.3, 0.16, 12, 0x7c5230, { y: -0.9 });
+    for (let i = 0; i < 4; i++) { const a = i * 1.571; g.box(1.3, 0.2, 0.7, 0x8a5c36, { x: Math.sin(a) * 2.1, y: -1.5, z: Math.cos(a) * 2.1, ry: a }); g.box(0.3, 0.9, 0.3, 0x6a4426, { x: Math.sin(a) * 2.1, y: -2, z: Math.cos(a) * 2.1 }); }
+    g.cyl(0.16, 0.12, 0.3, 6, 0xd04030, { x: 0.6, y: -0.66, z: 0.3 });
+    g.cyl(0.16, 0.12, 0.3, 6, 0x3070d0, { x: -0.5, y: -0.66, z: -0.4 });
+    return g.build();
+  },
   rubble: () => {
     const g = new Geo(true);
     g.add(chunkGeometry(31), 0xffffff, { sx: 4.4, sy: 3.4, sz: 4.0, ...STONE });
@@ -437,6 +567,11 @@ const LIGHTS = {
   globe: { halo: [[-1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [0, 4.4, 0, 2.4, WARM, 0.45, 0]] },
   candylamp: { halo: [[2.9, 2.3, 0, 2.6, WARM, 0.7, 0]], shaft: [[2.9, 2.2, 0, WARM, 0.14]] },
   cablecar: { halo: [[0, -0.2, 5.8, 2.2, HEAD, 0.8, 1]], pool: [[0, 9.5, 3, 5, HEAD, 0.3]] },
+  gondola: { halo: [[0, 0.4, 0, 4.2, WARM, 0.22, 0]] },
+  snowcat: { halo: [[-0.8, 1.95, 2.3, 2, HEAD, 0.8, 1], [0.8, 1.95, 2.3, 2, HEAD, 0.8, 1], [0, 2.4, 1.2, 1.6, 0xffa020, 0.5, 0]], pool: [[0, 9, 5, 6.5, HEAD, 0.4]] },
+  snowmobile: { halo: [[0, 0.05, 2.1, 1.4, HEAD, 0.8, 1]], pool: [[0, 6.5, 2.2, 5, HEAD, 0.3]] },
+  firepit: { halo: [[0, 0.6, 0, 5, 0xff8a30, 0.6, 0]], pool: [[0, 0, 9, 9, 0xff8030, 0.42]] },
+  floodlight: { halo: [[-1.2, 6.6, 1, 4, 0xdce8ff, 0.7, 0], [1.2, 6.6, 1, 4, 0xdce8ff, 0.7, 0]], shaft: [[0, 6.4, 1.4, 0xc8dcff, 0.1]] },
   toytrain: { halo: [[0, 1.5, 4.5, 2.2, HEAD, 0.8, 1]], pool: [[0, 8.5, 3, 5, HEAD, 0.3]] },
 };
 
@@ -471,7 +606,7 @@ const lightMaterial = (night) => new THREE.ShaderMaterial({
     void main() {
       mat4 im = modelMatrix * instanceMatrix;
       vec4 w = im * vec4(position, 1.0);
-      float on = aOn * mix(0.35, 1.0, uNight);
+      float on = aOn * mix(0.35, 1.0, uNight) * smoothstep(0.0, 0.2, uNight); // none in full daylight
       vec3 toCam = cameraPosition - w.xyz;
       toCam /= max(length(toCam), 1e-3);
       if (aK.w > 1.5 && aK.w < 3.5) {
@@ -518,12 +653,23 @@ export const PROP_KINDS = {
   lamp: { type: 'lamp', mass: 0.6, damage: 50, halfH: 4.6, radius: 1.4, plant: true },
   globe: { type: 'lamp', mass: 0.6, damage: 50, halfH: 4.6, radius: 1.4, plant: true },
   snowpine: { type: 'tree', mass: 1.3, damage: 70, halfH: 6, radius: 2.4, plant: true },
+  slopepine: { type: 'tree', mass: 1.3, damage: 70, halfH: 6, radius: 2.4, plant: true },
   candylamp: { type: 'lamp', mass: 0.6, damage: 55, halfH: 4.6, radius: 1.4, plant: true },
   present: { type: 'ac', mass: 1, damage: 75, halfH: 2.1, radius: 2.8 },
   snowman: { type: 'tree', mass: 1.1, damage: 65, halfH: 4.7, radius: 2.4, plant: true },
   sleigh: { type: 'car', mass: 1.2, damage: 85, halfH: 1.6, radius: 3.8, vehicle: true },
   toytrain: { type: 'bus', mass: 2.4, damage: 130, halfH: 2.5, radius: 5, vehicle: true },
   toywagon: { type: 'car', mass: 1.4, damage: 85, halfH: 2.4, radius: 4, vehicle: true },
+  gondola: { type: 'gondola', mass: 1.6, damage: 105, halfH: 2.7, radius: 3.4 },
+  chair: { type: 'chair', mass: 0.7, damage: 60, halfH: 1.9, radius: 2.8 },
+  snowcat: { type: 'bus', mass: 2.2, damage: 125, halfH: 2.0, radius: 5, vehicle: true },
+  snowmobile: { type: 'car', mass: 0.8, damage: 60, halfH: 1.0, radius: 2, vehicle: true },
+  skirack: { type: 'skirack', mass: 0.8, damage: 60, halfH: 1.8, radius: 3 },
+  snowgun: { type: 'snowgun', mass: 0.9, damage: 65, halfH: 2.6, radius: 2 },
+  firepit: { type: 'firepit', mass: 1.2, damage: 75, halfH: 1.3, radius: 2.6 },
+  slalom: { type: 'slalom', mass: 0.5, damage: 45, halfH: 2.5, radius: 2, plant: true },
+  floodlight: { type: 'lamp', mass: 0.8, damage: 60, halfH: 7, radius: 1.6, plant: true },
+  brolly: { type: 'brolly', mass: 0.7, damage: 50, halfH: 2.5, radius: 2.4 },
   rubble: { type: 'rubble', mass: 1.6, damage: 90, halfH: 2, radius: 2.6 },
   billboard: { type: 'billboard', mass: 1.8, damage: 100, halfH: 6, radius: 6 },
 };
@@ -696,7 +842,7 @@ export class Props {
     const pos = position || new THREE.Vector3(p.x, p.y, p.z);
     if (p.def.vehicle) this.fx.explosion(pos.clone(), p.def.mass > 2 ? 1.6 : 1);
     else this.fx.debris(pos.clone(), { count: 14, color: p.def.plant ? 0x3f6b34 : 0x8a8f96, size: 0.9, speed: 1.2 });
-    if (p.def.type === 'bus' || p.def.type === 'cablecar') this.fx.glass(pos.clone(), 20);
+    if (p.def.type === 'bus' || p.def.type === 'cablecar' || p.def.type === 'gondola') this.fx.glass(pos.clone(), 20);
     for (let i = 0; i < 5; i++) {
       this.chunks.spawn(pos.x, pos.y, pos.z, (this.rand() - 0.5) * 36, 10 + this.rand() * 20, (this.rand() - 0.5) * 36,
         p.def.plant ? new THREE.Color(0x2f5b2c) : p.color.clone().multiplyScalar(0.6), 0.9, 3);
@@ -908,6 +1054,7 @@ export class Props {
       this.fx.explosion(pos.clone(), def.mass > 2 ? 1.7 : 1.1);
       this.fx.glass(pos.clone(), 18);
     } else {
+      if (def.type === 'gondola') this.fx.glass(pos.clone(), 18);
       this.fx.debris(pos.clone(), { count: 22, color: prop.color === 0xffffff ? 0x8a8078 : prop.color, size: 1.3, speed: 1.4 });
       this.fx.dust(pos.clone(), 1.4);
     }

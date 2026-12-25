@@ -72,7 +72,7 @@ export const ROSTER = [
     stats: { hp: 1150, speed: 0.98, power: 1.12, weight: 1.2, jump: 1.0, reach: 1.1 },
     height: 28, radius: 7,
     special: { type: 'projectile', name: 'Avalanche Toss', color: 0xcfeeff, projectile: 'boulder', from: 'handR' },
-    ultimate: { type: 'nova', name: 'Whiteout', color: 0xdff4ff },
+    ultimate: { type: 'avalanche', name: 'Whiteout Avalanche', color: 0xdff4ff },
   },
   {
     id: 'sucktron', name: 'SUCK-O-TRON 9000', title: 'Every Pet\u2019s Nightmare',
