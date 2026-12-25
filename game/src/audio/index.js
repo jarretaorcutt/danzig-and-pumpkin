@@ -14,7 +14,8 @@ import { renderInstrument } from './instruments.js';
 import { SONGS } from './songs.js';
 import { compileSong } from './sequencer.js';
 import { rng } from './dsp.js';
-import { createAnnouncer } from './announcer.js';
+import { createAnnouncer, lineKey } from './announcer.js';
+import { createReporter } from './reporter.js';
 
 const LOOKAHEAD = 0.45;
 const MAX_VOICES = 28;
@@ -671,7 +672,12 @@ export function createAudio(options = {}) {
     duck: (seconds) => duckMusic(0.42, Math.min(2.4, seconds * 0.8)),
   });
 
+  const reporter = createReporter({
+    live: () => live() && !paused, volume: () => volumes.voice, busy: () => !!announcer.playing, duck: (seconds) => duckMusic(0.55, seconds),
+  });
+
   function speak(text) {
+    if (announcer.keys.includes(lineKey(text))) reporter.stop(); // the ring announcer always has the floor
     // While paused only the menus talk (a name, or the volume slider's test line).
     if (paused && !announcer.isName(text)) return;
     announcer.say(text);
@@ -698,6 +704,7 @@ export function createAudio(options = {}) {
 
   function unlock() {
     if (!ensureContext()) return;
+    if (!offline) reporter.prime();
     if (!offline && ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden)) {
       const p = ctx.resume();
       if (p && p.then) p.then(() => { checkWanted(); tick(); announcer.prime(); }).catch(noop);
@@ -712,7 +719,7 @@ export function createAudio(options = {}) {
     on = !!on;
     if (on === paused) return;
     paused = on;
-    if (on) announcer.stop();
+    if (on) { announcer.stop(); reporter.stop(); }
     if (!usable()) return;
     const t = ctx.currentTime;
     g.musicLP.frequency.setTargetAtTime(on ? 620 : 20000, t, 0.06);
@@ -729,7 +736,7 @@ export function createAudio(options = {}) {
   const gesture = () => { if (!ctx || ctx.state === 'suspended') safe(unlock)(); };
   const visibility = () => {
     if (!usable() || offline) return;
-    if (document.hidden) ctx.suspend().catch(noop);
+    if (document.hidden) { reporter.stop(); ctx.suspend().catch(noop); }
     else ctx.resume().then(tick).catch(noop);
   };
   const EVENTS = ['pointerdown', 'keydown', 'touchend'];
@@ -756,6 +763,10 @@ export function createAudio(options = {}) {
     loop: safe((name, opts) => startLoop(name, opts || {}), silentHandle),
     music: safe(setMusic),
     announce: safe(speak),
+    /** The chopper reporter reads a line; false if it can only be a caption. Null stops him. */
+    report: safe((text) => reporter.say(text), () => false),
+    reporting: () => reporter.talking,
+    announcing: () => !!announcer.playing,
     setVolumes: safe((v = {}) => {
       for (const k of ['music', 'sfx', 'voice']) if (Number.isFinite(v[k])) volumes[k] = clamp(v[k], 0, 1);
       applyVolumes();
@@ -770,6 +781,7 @@ export function createAudio(options = {}) {
       dead = true;
       if (timer) clearInterval(timer);
       announcer.stop();
+      reporter.stop();
       stopAllLoops();
       setAmbience(null);
       bank.stop();
