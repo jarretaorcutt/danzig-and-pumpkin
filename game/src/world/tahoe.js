@@ -8,10 +8,10 @@ import { Geo, makeCanvas, canvasTexture, smooth, clamp, lerp, rng } from './util
 import { waterMaterial, waterMesh, samples, GROUND_EXTENT } from './ground.js';
 import { mountainRing } from './sky.js';
 import { neonText, tagPart } from './decor.js';
-import { patchParts, SIDES, piece, eachWall, crown, cornice, belt, ribs, shops, balconies, rooftop, edges, band, strut } from './parts.js';
+import { patchParts, SIDES, piece, eachWall, crown, belt, ribs, shops, balconies, rooftop, edges, band, strut } from './parts.js';
 import { massing, tier } from './structures.js';
 import {
-  STYLE, ANIM, faceCells, facePos, wallSign, bulbRow, marquee, photoBoard, rooftopSign,
+  STYLE, ANIM, faceCells, facePos, wallSign, marquee, photoBoard, rooftopSign,
   roofClutter, lamps, car, backdrop, searchlight, PHOTOS,
 } from './kit.js';
 
@@ -62,7 +62,7 @@ function land(x, z) {
   const d = landDist(x, z);
   if (d < 4) return Math.max(BED, -0.125 * (4 - d));
   const isle = Math.hypot(x - ISLE.x, z - ISLE.z);
-  if (isle < ISLE.r + 6) return ISLE.h * (1 - smooth(7, 21, isle)) + smooth(4, 9, d) * 0.6 * (1 - smooth(4, 9, isle)) * 0;
+  if (isle < ISLE.r + 6) return ISLE.h * (1 - smooth(7, 21, isle));
   let h = VILLAGE.h * (1 - smooth(VILLAGE.r * 0.3, VILLAGE.r, Math.hypot(x - VILLAGE.x, z - VILLAGE.z)));
   const out = Math.max(Math.abs(x), z, z < -240 ? 300 + d : 0);
   if (out > 262) {
@@ -91,7 +91,7 @@ function paint(P, night) {
   // forest floor: dry pine needles over grass
   P.rect(-E, -E, E, E, c('#66783c'));
   P.speckle(-E, -90, E, E, 15000, ['#74883f', '#566a34', '#8a8350', '#7d7446'].map(c), 1.8);
-  for (let i = 0; i < 420; i++) P.circle(-E + r() * E * 2, -70 + r() * (E + 70), 3 + r() * 9, c(['#80794a', '#5d7038', '#8f8455', '#6f8240'][(r() * 4) | 0]).replace(/$/, ''));
+  for (let i = 0; i < 420; i++) P.circle(-E + r() * E * 2, -70 + r() * (E + 70), 3 + r() * 9, c(['#80794a', '#5d7038', '#8f8455', '#6f8240'][(r() * 4) | 0]));
 
   // the lake bed and the beaches, from a small picture stretched smoothly over the ground
   const N = 320, [cv, g] = makeCanvas(N, N), im = g.createImageData(N, N), hash = rng(9);
@@ -158,7 +158,7 @@ function paint(P, night) {
   P.tiles(LINE + 2, -62, 178, -20, 6, c('#9d9386'), 0.3);
   P.rect(LINE + 2, 20, 150, 66, c('#bdb2a2'));
   P.tiles(LINE + 2, 20, 150, 66, 6, c('#988e82'), 0.3);
-  P.rect(LINE + 2, -118, 236, -98, c('#a99f94'));
+  P.rect(54, -112, 236, -98, c('#a99f94'));
   P.rect(178, -100, 236, -20, c('#b0a598'));
   P.rect(-62, 20, LINE - 2, 66, c('#a39a86'));
   P.rect(-60, 22, LINE - 4, 64, c('#6f9040'));
@@ -441,7 +441,7 @@ function lakeProps(C) {
 
 // ---------------------------------------------------------------------------- the casino strip
 
-/** A swimming-pool-blue wave of light: a tall blade sign up one corner of a tower. */
+/** A tall neon blade sign up one corner of a tower. */
 function blade(C, s, g, { x, z, y0, y1, w = 7, color, letters, glowKey, cells }) {
   const h = y1 - y0, H = 768, W = Math.round((H * w) / h);
   const rect = C.atlas.rect(W, H, (ctx) => {
@@ -930,7 +930,7 @@ function pier(C, name, x, z0, len, w, { rail = true, head = 0, lampEvery = 3 } =
 
 function buildShore(C) {
   const colors = [0xffffff, 0xfff0c0, 0xd8f0ff, 0xffdcd0, 0xffffff, 0xdcffe8, 0xffffff];
-  const wet = (x, z, y, i) => C.props.add('sailboat', x, z, { y: WATER - 1.2 + (y ?? 0), yaw: 0, color: colors[i % 7] });
+  const wet = (x, z, i) => C.props.add('sailboat', x, z, { y: WATER - 1.2, yaw: 0, color: colors[i % 7] });
   // private piers with a boat each
   pier(C, 'lodge-pier-1', -222, -70, 45, 4.5, { head: 2 });
   pier(C, 'lodge-pier-2', -180, -68, 40, 4.5, { head: 1 });
@@ -941,7 +941,7 @@ function buildShore(C) {
   pier(C, 'casino-pier', 104, -140, 60, 9, { head: 2, lampEvery: 2 });
   const boats = [];
   [[-44, -92, 0], [-44, -106, 0.05], [-60, -98, 3.1], [-17, -90, 0], [-31, -100, 3.2], [-17, -108, 0.06], [9, -92, 0], [-5, -98, 3.1], [9, -106, 0.1], [-214, -100, 0.1], [-172, -96, 0], [112, -178, 0.2]].forEach(([x, z, yaw], i) => {
-    const p = wet(x, z, 0, i);
+    const p = wet(x, z, i);
     p.yaw = yaw;
     p.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     boats.push(p);
@@ -964,7 +964,6 @@ function buildShore(C) {
     const { s, g } = shop(C, 'marina-shed', { x: -46, z: -52, w: 22, d: 11, color: 0xb8402e, roof: 0x3e4a58, sign: 'TAHOE TAILS MARINA', sub: 'CANOES - KAYAKS - LIFE RAFTS FOR CATS', paint: '#f4ead4', ink: '#8a2418' });
     // boats stacked on the wall
     if (!C.low) [[0xffd24a, 1], [0x2f9fe8, 2.4], [0x3fbf6a, 3.8]].forEach(([col, y]) => C.sys.trim('cyl', { x: -34, y, z: -52, rx: Math.PI / 2, sx: 1.6, sy: 9, sz: 1, color: col, cell: g.at(g.nx - 1, 0, 0) }));
-    void s;
   }
 
   // ---- Sand Harbor: granite in the shallows and on the sand
@@ -1023,7 +1022,6 @@ function buildTeaHouse(C) {
   C.sys.trim('box', { x: x - 4, y: base + 10, z: z - 4, sx: 0.25, sy: 6, sz: 0.25, color: 0xe8e0d0, cell: c });
   C.sys.trim('box', { x: x - 2.6, y: base + 12, z: z - 4, sx: 2.8, sy: 1.7, sz: 0.12, color: 0x2fc0b0, cell: c });
   C.sys.trim('neon', { x, y: base + 1.4, z: z + 2, sx: 1.6, sy: 1, sz: 1.6, color: 0xffa040, boost: C.night ? 1.6 : 0.8, cell: g.at(1, 0, 3) });
-  void s;
   C.painter.glow(x, z + 4, 12, 0xffb060, 0.6);
 }
 
@@ -1063,7 +1061,6 @@ function buildTown(C) {
         text(ctx, 'TIE THE KNOT, NOT THE YARN', W / 2, 118, 20, '#4a5a78', { max: W - 34 });
       },
     });
-    void s;
   }
   { // Paws Inn: two floors of doors round a small pool, and a sign from 1957
     const { s, g } = tower(C, 'paws-inn', { x: -36, z: 86, w: 46, d: 13, nx: 8, nz: 2, levels: 2, levelH: 4.6, style: STYLE.STUCCO, color: 0xffd8b0, hp: 15, colorFn: (i) => (i % 2 ? 0xffd0a0 : 0x8fd8d0) }, { climbable: false, collapseFrac: 0.5 });
@@ -1089,7 +1086,6 @@ function buildTown(C) {
         neonText(ctx, 'VACANCY', W / 2, 164, { size: 44, color: '#8aff6a', maxWidth: W - 60, blur: 10 });
       },
     });
-    void s;
   }
   shop(C, 'treasures', { x: 128, z: 156, w: 26, d: 15, dir: -1, color: 0x2f9c98, roof: 0x7a3a2a, sign: "TESSIE'S TREASURES", sub: 'IF SHE SAT ON IT WE SELL IT', paint: '#0c3a5a' });
   shop(C, 'pancakes', { x: 194, z: 158, w: 24, d: 15, dir: -1, color: 0xf0c890, roof: 0xb8402e, sign: 'THE LEANING STACK', sub: 'PANCAKES, 24 HOURS A DAY', paint: '#b8402e', extra: (s, g, top) => {
