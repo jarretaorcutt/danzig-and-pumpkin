@@ -16,6 +16,7 @@ const HERO = { low: 2.4, aim: 0.6, push: 7, pushTime: 0.8, blend: 0.16, fov: 54 
 const HERO_SHOTS = {
   nova: { ...HERO, angle: 0.5, distance: 52 },                          // whole body, arms up against the sky
   megabeam: { ...HERO, angle: 0.4, distance: 42, aim: 0.7, low: 3.5 },  // close on the eyes that are about to fire
+  avalanche: { ...HERO, angle: 0.5, distance: 52 },                     // arms up, calling the mountain down
   charge: { ...HERO, angle: 0.3, distance: 50, aim: 0.5, low: 1.9 },    // nearly head on, at the paws that are about to run
 };
 
@@ -50,6 +51,7 @@ export function createUltimate(f) {
 function ultimateAction(f, ult) {
   switch (ult.type) {
     case 'charge': return charge(f, ult);
+    case 'avalanche': return avalanche(f, ult);
     case 'megabeam': return beam(f, {
       anim: 'ultimate', dur: 3.3, color: ult.color, radius: 5.2, socket: ult.from || 'mouth', dmg: 16, tick: 0.1,
       turn: 0.85, range: 230, cityR: 15, cityPower: 65, finisher: true, mega: true,
@@ -461,7 +463,6 @@ function nova(f, ult) {
         strikeRadius(m, f, P, radius, hit, null);
         m.fx.shockwave(P, { radius, color: ult.color, duration: last ? 0.7 : 0.35 });
         if (f.id === 'tessie') splashRing(m, f.pos, radius * 0.75, last ? 10 : 7, 'splash');
-        if (f.id === 'yeti') splashRing(m, f.pos, radius * 0.75, last ? 10 : 7, 'smoke');
         m.audio.sfx(f.id === 'tessie' ? 'splash' : 'sonic', { pan: m.pan(f.pos), pitch: nine ? 0.8 + n * 0.09 : 0.8 });
         if (n === 1) m.damageCity(f, P, R * 0.45, 190, null);
         if (last) {
@@ -478,6 +479,51 @@ function nova(f, ult) {
       return t >= dur;
     },
     end() { aura.stop(); mark?.release(); },
+  };
+}
+
+// ---- avalanche -------------------------------------------------------------------------------------
+/** Three crests of snow come from behind the caller and run through whoever he is glaring at. A jump clears them. */
+function avalanche(f, ult) {
+  const m = f.m;
+  const dur = 2.35, start = 0.82, back = 26, length = 132, width = 62, speed = 150;
+  let t = 0, called = false, puffT = 0;
+  f.play('ultimate', dur, 0.08);
+  m.cameraDir.hold(88, dur);
+  m.audio.sfx('charge', { pan: m.pan(f.pos), pitch: 0.7 });
+  let mark = m.marks.line(ult.color, start + 0.3);
+  const aura = m.fx.aura(f.model.root, { color: ult.color, height: f.def.height, radius: f.def.radius * 1.5 });
+  const surge = { dmg: 66, kb: 18, lift: 6, stun: 0.45, hitstop: 0.03, shake: 1.4, heavyFx: true, sfx: 'punch' };
+  const wall = { dmg: 142, kb: 150, lift: 74, stun: 0.6, hitstop: 0.18, shake: 4.5, knockdown: true, heavyFx: true, sfx: 'explosion', guardBreak: true };
+  const origin = () => P.set(f.pos.x - Math.sin(f.yaw) * back, f.pos.y, f.pos.z - Math.cos(f.yaw) * back);
+  return {
+    floating: false,
+    update(dt) {
+      t += dt;
+      f.brake(dt, 500);
+      if (t < start) {
+        track(f, dt, 6, 150);
+        origin();
+        mark?.line(P, f.yaw, length, width, m.floorAt(f.pos));
+        puffT -= dt;
+        if (puffT <= 0) { puffT = 0.16; m.fx.debris(P, { count: 6, color: 0xf2fbff, size: 1.4 }); m.shake(0.8, 0.2); }
+      } else if (!called) {
+        called = true;
+        origin();
+        m.slides.start({
+          x: P.x, z: P.z, yaw: f.yaw, length, width, height: 17, speed, by: f, lags: [0, 40, 80], hits: [surge, surge, wall], fade: [62, 130, 0.45],
+          city: { every: 26, radius: 27, power: [120, 0, 150] },
+        });
+        m.bus.emit('news', { type: 'avalanche', who: f.id, position: f.pos.clone() });
+        m.audio.sfx('sonic', { pan: m.pan(f.pos), pitch: 0.6 });
+        m.audio.sfx('collapse', { pan: m.pan(f.pos), pitch: 0.6 });
+        m.shake(4, 0.7);
+        punch(m, 1);
+        m.flash(ult.color);
+      }
+      return t >= dur;
+    },
+    end() { aura.stop(); mark?.release(); mark = null; },
   };
 }
 

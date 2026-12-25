@@ -130,6 +130,7 @@ export function createBrain(m, f, difficulty = 'normal') {
     const type = f.def.ultimate.type;
     if (type === 'nova') return gap < 48;
     if (type === 'charge') return gap < 130;
+    if (type === 'avalanche') return gap < 70;
     return gap < 170;
   }
 
