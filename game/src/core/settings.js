@@ -4,11 +4,13 @@ import { DIFFICULTIES } from './constants.js';
 const SETTINGS_KEY = 'dp_settings_v1';
 const SCORE_KEY = 'dp_hiscores_v1';
 const QUALITIES = ['high', 'medium', 'low'];
+/** The chopper reporter: read out by the device's own voice, captions only, or nothing at all. */
+export const REPORTER_MODES = ['voice', 'text', 'off'];
 
 // Phones and tablets start on medium; everyone can change it, and the resolution adapts by itself.
 const touchOnly = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
-export const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.85, voice: 0.85, quality: touchOnly ? 'medium' : 'high', difficulty: 'normal', shake: true };
+export const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.85, voice: 0.85, quality: touchOnly ? 'medium' : 'high', difficulty: 'normal', shake: true, reporter: 'voice' };
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
@@ -25,6 +27,7 @@ function sanitize(s) {
   if (!QUALITIES.includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
   if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = DEFAULT_SETTINGS.difficulty;
   s.shake = s.shake !== false;
+  if (!REPORTER_MODES.includes(s.reporter)) s.reporter = DEFAULT_SETTINGS.reporter;
   return s;
 }
 
