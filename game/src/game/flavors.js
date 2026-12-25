@@ -12,6 +12,7 @@ export const FLAVORS = {
     bossDown: 'GLOVES OFF!', stats: NATIONAL,
   },
   sanfrancisco: {
+    haste: 1.25, // small robots hit softly, so they fire more often
     kinds: { patrol: ['robodog'], barrier: ['lasergate'], truck: ['guardbot'], van: ['courier'], tank: ['walker'], heli: ['drones'], boss: ['mainframe'] },
     lines: ['ROBOT DOGS RELEASED!', 'SECURITY BOTS DEPLOYED!', 'WALKERS AND DRONES INBOUND!', 'THE MAINFRAME IS AWAKE!'],
     calls: ['robot', 'robot', 'robot', 'charge'],

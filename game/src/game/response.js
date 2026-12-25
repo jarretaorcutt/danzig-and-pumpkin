@@ -81,7 +81,7 @@ export function createResponse(m) {
       else if (level === 2) { want.patrol = 2; want.truck = 2; want.van = 1; }
       else if (level === 3) { want.patrol = 1; want.truck = 1; want.van = 1; want.tank = Math.min(4, 2 + Math.floor(since / 14)); want.heli = Math.min(3, 1 + Math.floor(since / 16)); }
       else if (level === 4) { want.patrol = 1; want.tank = 4; want.heli = 3; }
-      m.militaryRate = 0.92 + t / 150;
+      m.militaryRate = (1.02 + t / 150) * (flavor.haste ?? 1);
       return MAX_UNITS;
     }
     if (m.mode === 'story' && m.stage >= 2) {
