@@ -327,28 +327,35 @@ function symbol(g, shape, r) {
 /** The big painted trail map. */
 function drawMap(g, W, H) {
   const sky = g.createLinearGradient(0, 0, 0, H * 0.5);
-  sky.addColorStop(0, '#1f6fc4'); sky.addColorStop(1, '#a8dcff');
+  sky.addColorStop(0, '#1f6fc4'); sky.addColorStop(1, '#6fb4e6');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
   const poly = (pts, f) => { g.fillStyle = f; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * H)); g.closePath(); g.fill(); };
-  poly([[0, 0.62], [0.14, 0.34], [0.24, 0.46], [0.44, 0.13], [0.56, 0.32], [0.68, 0.2], [0.84, 0.44], [1, 0.36], [1, 1], [0, 1]], '#eaf3ff');
-  poly([[0.44, 0.13], [0.5, 0.36], [0.46, 0.6], [0.56, 0.86], [0.72, 1], [1, 1], [1, 0.36], [0.84, 0.44], [0.68, 0.2], [0.56, 0.32]], '#cddff6');
+  poly([[0, 0.62], [0.14, 0.34], [0.24, 0.46], [0.44, 0.13], [0.56, 0.32], [0.68, 0.2], [0.84, 0.44], [1, 0.36], [1, 1], [0, 1]], '#a9bfdd');
+  poly([[0.44, 0.13], [0.5, 0.36], [0.46, 0.6], [0.56, 0.86], [0.72, 1], [1, 1], [1, 0.36], [0.84, 0.44], [0.68, 0.2], [0.56, 0.32]], '#8ba6cb');
   poly([[0.8, 0.62], [1, 0.54], [1, 0.8], [0.86, 0.76]], '#2f86cf');
   const r = rng(9);
   for (let i = 0; i < 420; i++) { const x = r(), y = 0.45 + r() * 0.5; if (Math.sin(x * 26 + y * 9) < 0.1 || (x > 0.8 && y < 0.82)) continue; const s = 0.018 + r() * 0.014; poly([[x, y - s * 1.8], [x + s * 0.35, y], [x - s * 0.35, y]], r() < 0.5 ? '#2c6a4c' : '#23573f'); }
-  const run = (pts, col, shape, name, lx, ly) => {
-    for (const [w, c] of [[0.026, '#ffffff'], [0.013, col]]) { g.strokeStyle = c; g.lineWidth = W * w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * H)); g.stroke(); }
-    g.save(); g.translate(lx * W, ly * H); symbol(g, shape, H * 0.03); g.restore();
-    g.font = `${H * 0.052}px ${FAT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = H * 0.016; g.strokeStyle = '#fff'; g.strokeText(name, lx * W + H * 0.05, ly * H); g.fillStyle = '#16202e'; g.fillText(name, lx * W + H * 0.05, ly * H);
+  const tags = [], run = (pts, col, shape, name, lx, ly) => {
+    for (const [w, c] of [[0.024, '#dbe6f4'], [0.015, col]]) { g.strokeStyle = c; g.lineWidth = W * w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * H)); g.stroke(); }
+    tags.push([shape, name, lx, ly]);
   };
-  run([[0.44, 0.17], [0.42, 0.4], [0.48, 0.6], [0.45, 0.9]], BLUE, 'blue', 'MEDIUM RARE', 0.47, 0.5);
+  run([[0.44, 0.17], [0.42, 0.4], [0.48, 0.6], [0.45, 0.9]], BLUE, 'blue', 'MEDIUM RARE', 0.44, 0.46);
   run([[0.42, 0.18], [0.3, 0.42], [0.25, 0.62], [0.33, 0.9]], BLACK, 'black', "MOM DON'T LOOK", 0.06, 0.5);
-  run([[0.46, 0.18], [0.62, 0.42], [0.6, 0.62], [0.68, 0.9]], GREEN, 'green', 'PIZZA SLICE', 0.63, 0.55);
+  run([[0.46, 0.18], [0.62, 0.42], [0.6, 0.62], [0.68, 0.9]], GREEN, 'green', 'PIZZA SLICE', 0.6, 0.58);
   run([[0.2, 0.44], [0.12, 0.66], [0.2, 0.9]], BLACK, 'double', 'TAX SEASON', 0.05, 0.72);
   run([[0.68, 0.24], [0.76, 0.46], [0.78, 0.9]], '#ff8a1c', 'park', 'SEND IT, GERALD', 0.66, 0.72);
+  for (const [shape, name, lx, ly] of tags) {
+    // the panel is lit from behind, so the names go on dark tags
+    g.font = `${H * 0.054}px ${FAT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillStyle = '#16243c'; g.fillRect(lx * W - H * 0.045, ly * H - H * 0.042, g.measureText(name).width + H * 0.115, H * 0.084);
+    g.fillStyle = '#fff'; g.fillText(name, lx * W + H * 0.05, ly * H + H * 0.004);
+    g.save(); g.translate(lx * W, ly * H); symbol(g, shape, H * 0.028); g.restore();
+  }
   g.fillStyle = '#7a2018'; g.fillRect(0, 0, W, H * 0.13);
   label(g, 'MOUNT ROSE TRAIL MAP', W * 0.5, H * 0.07, H * 0.1, '#fff', W * 0.9);
   g.fillStyle = '#d0342c'; g.beginPath(); g.arc(W * 0.42, H * 0.91, H * 0.035, 0, 6.29); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke();
-  label(g, 'YOU ARE HERE (PROBABLY LOST)', W * 0.62, H * 0.945, H * 0.05, '#ffe27a', W * 0.5);
+  g.fillStyle = '#7a2018'; g.fillRect(W * 0.46, H * 0.91, W * 0.42, H * 0.07);
+  label(g, 'YOU ARE HERE (PROBABLY LOST)', W * 0.67, H * 0.946, H * 0.05, '#ffe27a', W * 0.4);
 }
 
 const RESORTS = [['HEAVENLISH', '#2f7fd6', 1], ['SOUTHSTAR', '#1f9a4c', -1], ['QUIRKWOOD', '#c0402c', 1], ['CEREAL BOWL', '#e08a1c', -1], ['SIESTA-AT-TAHOE', '#7a42b8', 1], ['HOMEWORK MTN', '#26788c', -1], ['RHINESTONE PEAK', '#b8327a', 1]];
@@ -875,7 +882,7 @@ function hazard(C) {
         city: { every: 30, radius: 18, power: 24 },
       });
       if (m.mode !== 'attract') {
-        m.ui.announce('AVALANCHE!', { sub: 'GET OUT OF THE RED, OR JUMP!', duration: 2.2, style: 'default' });
+        m.ui.announce('AVALANCHE!', { sub: 'GET OUT OF THE RED, OR JUMP!', duration: 1.8, style: 'default' });
         m.audio.announce?.('Avalanche!');
       }
       m.audio.sfx('collapse', { pan: 0, pitch: 0.5, volume: 0.9 });
