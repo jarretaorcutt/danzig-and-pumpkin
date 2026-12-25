@@ -98,3 +98,7 @@
 .dp-compact .dp-paper-cols section:nth-of-type(n+2), .dp-compact .dp-paper-quote { display: none; }
 .dp-compact .dp-paper h4 { font-size: 21px; line-height: 23px; }
 .dp-compact .dp-paper-cols p { font-size: 17.5px; line-height: 20px; }
+
+/* the options board has one more row now */
+.dp-board.dp-opt-board { gap: 6px; padding-top: 10px; padding-bottom: 10px; }
+.dp-compact .dp-board.dp-opt-board { gap: 3px; padding-top: 6px; padding-bottom: 6px; }

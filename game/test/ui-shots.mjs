@@ -15,7 +15,7 @@ const SIZES = [
   { name: 'phone', width: 844, height: 390, touch: true },
   { name: 'small', width: 667, height: 375, touch: true, only: 'news' },
   { name: 'tablet', width: 1180, height: 820, touch: true, only: 'news' },
-  { name: 'wide', width: 1920, height: 1080, touch: false, only: ['title', 'menu', 'select-versus', 'hud-versus', 'results-win'] },
+  { name: 'wide', width: 1920, height: 1080, touch: false, only: ['title', 'menu', 'select-versus', 'hud-versus', 'results-win', 'news-versus', 'news-rampage-2p', 'news-page-versus'] },
 ];
 
 /** Press a sequence of menu actions, e.g. 'confirm down confirm' or 'confirm:1'. */
