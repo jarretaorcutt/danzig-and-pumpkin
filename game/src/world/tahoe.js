@@ -984,7 +984,7 @@ function buildShore(C) {
   [[-172, -104, 9], [-132, -128, 10], [-104, -132, 8], [-88, -114, 6.5], [-150, -134, 7], [-236, -120, 8]].forEach(([x, z, R], n) => {
     const y = land(x, z), s = C.sys.create(`granite-${n}`, { x, z, base: y, climbable: false }), color = new THREE.Color(tint[n % 5]), S = R * 1.02;
     for (const [i, k] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const c = s.cell(x + i * S * 0.26, y + S * 0.42, z + k * S * 0.24, S * 0.5, S * 0.84, S * 0.46, { level: 0, color, style: STYLE.STONE, hp: 46, faces: 63 });
+      const c = s.cell(x + i * S * 0.26, y + S * 0.31, z + k * S * 0.24, S * 0.5, S * 0.62, S * 0.46, { level: 0, color, style: STYLE.STONE, hp: 46, faces: 63 });
       C.sys.trim('granite', { x: x + i * R * 0.36, y: y + R * (0.38 + 0.12 * ((i * k + n) % 2)), z: z + k * R * 0.32, yaw: r() * 6, sx: R * (0.66 + r() * 0.12), sy: R * (0.62 + r() * 0.2), sz: R * (0.62 + r() * 0.1), color: tint[(n + i + 1) % 5], cell: c });
     }
   });
