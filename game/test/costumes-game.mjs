@@ -93,6 +93,7 @@ await Promise.all(Object.entries(PARTS).filter(([name]) => !names.length || name
   const t0 = performance.now(), t = await launch({ out: OUT, width: 640, height: 360, build: false });
   try {
     await t.game((q) => window.__game.engine.saveSettings({ quality: q }), name === 'select' ? 'medium' : 'low');
+    await t.page.addStyleTag({ content: '.dp-wipe { display: none !important }' }); // too slow to finish in time on a software renderer
     await part(t);
     assert.deepEqual([...(await t.snap()).errors, ...t.errors], []);
     console.log(`ok   ${name}  ${Math.round((performance.now() - t0) / 1000)} s`);

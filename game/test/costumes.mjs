@@ -1,5 +1,5 @@
 // Pictures of every costume on its monster, for looking at: test/out/costumes-<monster>.png
-//   node test/costumes.mjs [monster ...] [--quality=low] [--faces] [--states] [--no-build]
+//   node test/costumes.mjs [monster ...] [--quality=low] [--faces] [--states] [--close] [--no-build]
 //   --faces: heads from three sides and in motion; --states: hit, rage, guard, locked, second player, puddle-small
 import { execFileSync } from 'node:child_process';
 import { open } from './harness.mjs';
@@ -24,7 +24,12 @@ const VIEWS = {
     { yaw: -25, anim: 'idle', t: 0.4, guard: 0, locked: true }, { yaw: -25, anim: 'idle', t: 0.4, variant: 1 }, { yaw: -25, anim: 'getup', t: 0.5 },
   ],
 };
-const kind = flag('faces') ? 'faces' : flag('states') ? 'states' : 'full';
+// kept apart from the rest: the tops of the shoulders and the wrists, close up
+VIEWS.close = [
+  { yaw: 90, anim: 'idle', t: 0.4, elev: 35, zoom: 0.5, ty: 0.6 }, { yaw: 0, anim: 'idle', t: 0.4, elev: 45, zoom: 0.5, ty: 0.6 }, { yaw: 180, anim: 'idle', t: 0.4, elev: 45, zoom: 0.5, ty: 0.6 },
+  { yaw: -30, anim: 'idle', t: 0.4, elev: 10, zoom: 0.5, ty: 0.45 }, { yaw: 30, anim: 'light2', t: 0.45, elev: 10, zoom: 0.5, ty: 0.45 }, { yaw: -58, anim: 'heavy', t: 0.47, elev: 30, zoom: 0.5, ty: 0.4 },
+];
+const kind = flag('close') ? 'close' : flag('faces') ? 'faces' : flag('states') ? 'states' : 'full';
 
 const t = await open('test/out/monsters-viewer.html', { width: 1500, height: 1000 });
 await t.page.waitForFunction(() => window.__done, { timeout: 30000 });

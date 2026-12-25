@@ -23,10 +23,11 @@ const C = (hex) => { let c = colorOf.get(hex); if (!c) colorOf.set(hex, c = new 
  * A shirt, jacket or vest. hem / neck: heights; z, tilt: the neck line's middle and how far its front dips (degrees);
  * sleeve: length down the arm, or null for none; open: (y) => half width of the gap at the front.
  */
+const climb = (t, v, z) => t.rise * v.x * v.x / (v.x * v.x + (v.z - z) ** 2 + 0.01);
 const top = (t, { hem, neck, z = 0.4, tilt = 12, sleeve = null, open = null, hole = 0.42 }) => {
   const c = Math.cos(tilt * PI / 180), s = Math.sin(tilt * PI / 180);
   return (v) => {
-    let d = Math.min((neck - v.y) * c - (v.z - z) * s, v.y - hem, (0.5 - v.leg) * 3, (0.35 - v.tail) * 3, (0.6 - v.head) * 3);
+    let d = Math.min((neck + climb(t, v, z) - v.y) * c - (v.z - z) * s, v.y - hem, (0.5 - v.leg) * 3, (0.35 - v.tail) * 3, (0.6 - v.head) * 3);
     if (sleeve === null) d = Math.min(d, (hole - v.arm) * 2.6);
     else if (v.arm > 0.5) d = Math.min(d > -0.5 ? 9 : d, sleeve - v.s);
     if (open && v.z > 0 && v.arm < 0.5) d = Math.min(d, Math.abs(v.x) - open(v.y));
@@ -157,6 +158,7 @@ function straw(t, { r = 2.4, brim = 5.2, high = 2, z = 0.4, tilt = -8, roll = 0,
     warp: (p) => { const rad = Math.hypot(p.x, p.z), k = clamp((rad - r) / (brim - r)); if (p.y < 0.3) p.y -= droop * k * k - 0.13 * k * Math.sin(Math.atan2(p.z, p.x) * 5); },
   }));
   t.lathe([[r * 1.0, 0.26], [r * 1.07, 0.3], [r * 1.05, 0.85], [r * 0.98, 0.9]], { seg: 32, matrix: m, color: band, surf: CLOTH });
+  t.tuck(at, brim * 0.96, 0);
   return at;
 }
 
@@ -275,7 +277,7 @@ function kerchief(t, { y, z = 0.4, tilt = 14, depth = 3.6, wide = 0.95, color = 
   const ring = t.ring({ y, z, tilt, set, ease: 3 }), side = back ? -1 : 1, f = t.ringAt(ring, back ? PI : 0), k = Math.tan(tilt * PI / 180);
   t.with({ ink }, () => {
     t.shell({
-      inside: (v) => (v.head > 0.6 || v.arm > 0.7 ? -9 : Math.min((y - (v.z - z) * k) - v.y + 0.2, v.y - (f.p[1] - depth) - Math.abs(v.x) * wide, v.z * side + 0.4)),
+      inside: (v) => (v.head > 0.6 || v.arm > 0.7 ? -9 : Math.min((y + climb(t, v, z) - (v.z - z) * k) - v.y + 0.2, v.y - (f.p[1] - depth) - Math.abs(v.x) * wide, 3.1 - Math.abs(v.x), v.z * side + 0.4)),
       pad: out, color, surf: CLOTH, cull: false, trim: { r: 0.11, color: tone(color, 0.7), surf: CLOTH },
     });
     t.wrap(ring, { section: rope(r, 1.2), color, surf: CLOTH });
@@ -560,11 +562,12 @@ const OUTFITS = {
       const r = 2.4, at = t.seat(r, { z: 0.4, tilt: -10 }), H = Math.max(2.7, at.rise + 0.8);
       t.with({ ink: [INK.twill, 0.7] }, () => t.lathe([[r * 0.92, -at.skirt], [r * 0.95, -0.02], [4.5, 0], [4.6, 0.1], [4.5, 0.2], [r * 1.06, 0.24], [r * 1.0, 0.5], [r * 0.9, H * 0.55], [r * 0.55, H * 0.86], [r * 0.16, H], [0, H]], { seg: 40, matrix: at.matrix, color: 0xb59a64, surf: CLOTH, warp: (p) => { const u = smooth(H * 0.35, H * 0.8, p.y) * smooth(H * 1.02, H * 0.85, p.y), a = Math.atan2(p.x, p.z), k = 1 - 0.24 * u * Math.max(0, Math.cos(a * 4 + PI)); p.x *= k; p.z *= k; } }));
       t.lathe([[r * 1.0, 0.26], [r * 1.07, 0.3], [r * 1.02, 0.78], [r * 0.95, 0.82]], { seg: 32, matrix: at.matrix, color: 0x5a3418, surf: LEATHER });
+      t.tuck(at, 4.4);
     },
     lifeguard(t) {
       noCollar(t);
       const puff = (v) => 0.5 + 0.42 * Math.abs(Math.sin(PI * (v.y - 9.1) / 1.95)) ** 0.5;
-      t.with({ ink: [INK.twill, 0.7] }, () => t.shell({ inside: top(t, { hem: 9.1, neck: 14.6, z: 0.5, tilt: 16, open: () => 0.28, hole: 0.3 }), pad: puff, color: 0xff5a1c, surf: [0.55, 0, 0], trim: { r: 0.2, color: 0xffd83a, surf: CLOTH } }));
+      t.with({ ink: [INK.twill, 0.7] }, () => t.shell({ inside: top(t, { hem: 9.1, neck: 14.6, z: 0.5, tilt: 16, open: () => 0.28, hole: 0.36 }), pad: puff, color: 0xff5a1c, surf: [0.55, 0, 0], trim: { r: 0.2, color: 0xffd83a, surf: CLOTH } }));
       for (const y of [12.1, 10.2]) belt(t, { y, h: 0.55, out: 1.05, color: BLACK, surf: CLOTH, buckle: SILVER, ink: [INK.weave, 0.8] });
       // a whistle on a cord
       const ring = t.ring({ y: 14.7, z: 0.55, tilt: 18, ease: 3 }), f = t.front(0, 13);
@@ -576,13 +579,13 @@ const OUTFITS = {
     },
     baller(t) {
       noTag(t); noCollar(t);
-      t.with({ ink: [INK.twill, 1.0] }, () => t.shell({ inside: top(t, { hem: 9.0, neck: 14.0, z: 0.5, tilt: 20, hole: 0.34 }), pad: 0.32, surf: SATIN, trim: { r: 0.22, color: 0xffb81c, surf: SATIN }, color: 0x1d4fc4 }));
+      t.with({ ink: [INK.twill, 1.0] }, () => t.shell({ inside: top(t, { hem: 9.0, neck: 14.0, z: 0.5, tilt: 20, hole: 0.3 }), pad: 0.32, surf: SATIN, trim: { r: 0.22, color: 0xffb81c, surf: SATIN }, color: 0x1d4fc4 }));
       badge(t, { y: 11.6, w: 3.4, h: 3.2, ink: INK.seven, color: 0x1d4fc4, pad: 0.36, surf: SATIN });
       badge(t, { y: 11.8, w: 3.6, h: 3.4, ink: INK.seven, color: 0x1d4fc4, pad: 0.36, surf: SATIN, back: true });
       const head = t.ring({ y: 21.35, z: 0.4, tilt: -18, set: 'head', ease: 4 });
       t.with({ ink: [INK.knit, 0.8] }, () => {
         t.wrap(head, { section: [[0, -0.55], [0.36, -0.5], [0.5, 0], [0.36, 0.5], [0, 0.55]], color: (a, k, c) => c.set(k === 2 ? 0xffb81c : WHITE), surf: WOOL, bone: 'head' });
-        t.shell({ inside: cuffBand(4.9, 6.3), pad: 0.4, color: WHITE, surf: WOOL });
+        t.shell({ inside: cuffBand(4.8, 6.4), pad: 0.5, color: WHITE, surf: WOOL, trim: { r: 0.3, color: WHITE, surf: WOOL } });
       });
     },
   },
@@ -629,7 +632,7 @@ const OUTFITS = {
       onBack(t, 2.4, 13, -30, 9.5, (m, skin, top) => t.add(new THREE.SphereGeometry(1.35, 20, 10, 0, PI * 2, PI / 2, PI / 2), { matrix: m, pos: [0, top + 0.2, -0.5], rot: [-90, 0, 0], color: SILVER, surf: CHROME, skin }), 1.5, SILVER);
     },
     pirate(t) {
-      const at = shellSeat(t, 2.8), r = at.r, H = 3.3, m = at.matrix;
+      const at = shellSeat(t, 2.8), r = at.r, H = 3.3, m = at.matrix.multiply(new THREE.Matrix4().makeRotationX(0.07)).setPosition(at.base.x, at.base.y + 0.2, at.base.z + 0.35);
       t.with({ ink: [INK.leather, 0.24] }, () => {
         t.lathe([[r * 0.95, -at.skirt], [r * 1.0, H * 0.4], [r * 0.92, H * 0.8], [r * 0.6, H], [0, H * 1.04]], { seg: 36, matrix: m, bone: 'chest', color: 0x1c1822, surf: LEATHER });
         // three turned-up sides
@@ -671,11 +674,12 @@ const OUTFITS = {
       bowTie(t, { ...f, p: [0, 14.9, f.p[2] + 0.5], n: [0, 0, 1] }, { color: 0xe0202c, w: 2.3, h: 1.9, out: 0.6 });
       t.shell({ inside: cuffBand(3.0, 4.1), pad: 0.55, color: 0xd8242e, surf: SATIN, trim: { r: 0.14, color: GOLDEN, surf: GOLD } });
       visor(t, t.ring({ y: 23.7, z: 1.8, tilt: -8, set: 'head', ease: 4 }), { color: 0x0f8a4a, clear: 0x18c868, band: 0x11141a, len: 2.7, h: 0.75, wide: 1.1, drop: 1.0 });
+      t.cover((v) => (v.head > 0.5 ? Math.min(v.z - 2, v.y - 22.9, 25.5 - v.y) : -9));
     },
     patrol(t) { skiPatrol(t, { hem: 10.6, neck: 19.0, z: 0.6, tilt: 12, sleeve: null, hole: 0.3, goggles: { y: 24.0, z: 1.8, tilt: -10 }, badgeAt: [2.4, 15.6, 3.0], pad: 0.5, rope: true }); },
     aloha(t) {
       t.with({ ink: [INK.aloha, 0.15] }, () => t.shell({ inside: top(t, { hem: 10.2, neck: 19.2, z: 0.6, tilt: 14, sleeve: 3.6, open: (y) => 0.2 + smooth(14, 18.6, y) * 2.3 + smooth(12.4, 10.4, y) * 1.2 }), pad: 0.55, color: 0xe8462c, surf: CLOTH, trim: { r: 0.18, color: 0xfff0d8, surf: CLOTH } }));
-      lei(t, t.ring({ y: 17.8, z: 0.4, tilt: 24, ease: 5, set: 'torso' }), { r: 1.15, count: 20, lift: 0.8, colors: [0xfff2dc, 0xffc42e, 0xff5f9a] });
+      lei(t, t.ring({ y: 17.8, z: 0.4, tilt: 24, ease: 5 }), { r: 1.15, count: 20, lift: 0.8, colors: [0xfff2dc, 0xffc42e, 0xff5f9a] });
       shades(t, t.ring({ y: 23.9, z: 1.8, tilt: -8, set: 'head', ease: 4 }), { frame: 0xffd23a, h: 1.5 });
     },
   },
@@ -718,7 +722,7 @@ const OUTFITS = {
       for (let i = 0; i < 22; i++) { const u = i / 22 * 2 * (7 + 3.4), e = u < 7 ? [u - 3.5, 1.7] : u < 10.4 ? [3.5, 1.7 - (u - 7)] : u < 17.4 ? [3.5 - (u - 10.4), -1.7] : [-3.5, -1.7 + (u - 17.4)]; t.add(ball(0.24, 8), { pos: at(e[0], e[1], 0.78), color: i % 2 ? 0xfff0b0 : 0xffc02e, surf: [0.2, 0, i % 2 ? 1.5 : 0.7], bone }); }
       // a chain with a coin
       const ring = t.ring({ y: 18.6, z: 0, tilt: 20, set: 'hardTorso', count: 44, ease: 4 });
-      for (let i = 0; i < 34; i++) { const q = t.ringAt(ring, (i / 34) * PI * 2); t.add(new THREE.TorusGeometry(0.36, 0.13, 5, 12), { matrix: along(V(q.p).addScaledVector(V(q.n), 0.3).toArray(), q.n), rot: [i % 2 ? 90 : 0, 0, i % 2 ? 0 : 90], color: GOLDEN, surf: GOLD, skin: t.skinOf('chest') }); }
+      for (let i = 0; i < 34; i++) { const q = t.ringAt(ring, (i / 34) * PI * 2); if (Math.abs(q.p[0]) > 3.6) continue; /* under the shoulder plates */ t.add(new THREE.TorusGeometry(0.36, 0.13, 5, 12), { matrix: along(V(q.p).addScaledVector(V(q.n), 0.3).toArray(), q.n), rot: [i % 2 ? 90 : 0, 0, i % 2 ? 0 : 90], color: GOLDEN, surf: GOLD, skin: t.skinOf('chest') }); }
       const f = t.ringAt(ring, 0);
       t.add(new THREE.CylinderGeometry(1.35, 1.35, 0.36, 28), { pos: [0, f.p[1] - 1.2, f.p[2] + 0.75], rot: [90, 0, 0], color: GOLDEN, surf: GOLD, skin: t.skinOf('chest') });
       t.add(starShape(0.8, 0.2), { pos: [0, f.p[1] - 1.2, f.p[2] + 0.98], color: 0xfff0b0, surf: GOLD, skin: t.skinOf('chest') });
@@ -739,7 +743,7 @@ function skiPatrol(t, { dog = false, hem, neck, z = 0.5, tilt = 15, sleeve, hole
   const cut = top(t, { hem, neck, z, tilt, sleeve, hole }), band = (w, extra, color) => t.shell({ inside: (v) => Math.min(cut(v) + 0.02, w - Math.abs(v.arm > 0.5 ? (sleeve ? v.s - sleeve + 1.2 : 9) : v.y - hem - 1.3)), pad: pad + extra, color, surf: [0.5, 0, 0.03], cull: false });
   band(0.5, 0.05, 0xffd83a);
   band(0.24, 0.1, 0xf2f4f6);
-  t.wrap(t.ring({ y: neck - 0.1, z, tilt, ease: 4, set: dog ? 'neck' : 'torso' }), { section: [[0, -0.6], [pad + 0.2, -0.6], [pad + 0.5, 0], [pad + 0.35, 0.6], [0.1, 0.6]], color: 0x20242c, surf: CLOTH });
+  t.wrap(t.ring({ y: neck - 0.1, z, tilt, ease: 4 }), { section: [[0, -0.6], [pad + 0.2, -0.6], [pad + 0.5, 0], [pad + 0.35, 0.6], [0.1, 0.6]], color: 0x20242c, surf: CLOTH });
   badge(t, { x: bx, y: by, w: bw, ink: INK.patrol, color: RED, pad: pad + 0.06 });
   badge(t, { x: 0, y: lerp(hem, neck, dog ? 0.58 : 0.68), w: dog ? 3.8 : 5, ink: INK.patrol, color: RED, pad: pad + 0.06, back: true });
   skiGoggles(t, t.ring({ ...goggles, set: 'head', ease: 4 }), {});
@@ -813,6 +817,7 @@ function moustache(t) {
 // ------------------------------------------------------------------ cache
 
 const made = new Map();
+const RISE = { danzig: 0.9, kitty: 0.9, pumpkin: 2.2, atreyu: 2.2, kyla: 2.2, shiloh: 2.6, yeti: 2.4 };
 
 /** The finished pieces of a costume for one body: { mesh, body, fur, triangles, saved, lift }. Kept, and shared. */
 export function outfitFor(species, geo, id, quality) {
@@ -822,6 +827,7 @@ export function outfitFor(species, geo, id, quality) {
   let o = made.get(key);
   if (!o) {
     const t = new Tailor(species, geo);
+    t.rise = RISE[species.id] || 0;
     make(t);
     o = t.finish(geo);
     o.key = key;

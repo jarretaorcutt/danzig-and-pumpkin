@@ -24,6 +24,7 @@ export class Tailor extends MeshBuilder {
       for (let i = 0; i < w.length; i++) for (let k = 0; k < 4; k++) if (on[this.body.SI[i * 4 + k]]) w[i] += this.body.SW[i * 4 + k];
       this.weights[g] = w;
     }
+    this.rise = 0; // how far the neckline climbs at the sides to clear the shoulders
     this.hide = new Uint8Array(this.count0); // body vertices the clothes cover
     this.trimFur = new Float32Array(this.count0).fill(1); // how much of the coat stays
     this.paint = null; // { color, surf } when the costume repaints the body
@@ -139,19 +140,20 @@ export class Tailor extends MeshBuilder {
 
   /**
    * Points right round the body where a tilted plane cuts it; angle 0 is the front, tilt in degrees lowers the front and
-   * roll the monster's left. Each: { p, n (outward in the plane), a, skin }, plus ring.up.
+   * roll the monster's left. A neck ring climbs over the shoulders at the sides, by this.rise.
+   * Each: { p, n (outward in the plane), a, skin }, plus ring.up.
    */
-  ring({ y, z = 0, tilt = 0, roll = 0, count = 40, set = 'neck', ease = 2 }) {
+  ring({ y, z = 0, tilt = 0, roll = 0, count = 40, set = 'neck', ease = 2, rise = set === 'neck' || set === 'over' ? this.rise : 0 }) {
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt * Math.PI / 180, 0, -roll * Math.PI / 180)), out = [];
     for (let j = 0; j < count; j++) {
-      const a = (j / count) * Math.PI * 2, d = _n.set(Math.sin(a), 0, Math.cos(a)).applyQuaternion(turn).toArray();
-      const h = this.ray([d[0] * 14, y + d[1] * 14, z + d[2] * 14], d.map((q) => -q), set, 14);
-      out.push({ a, n: d, r: h ? 14 - Math.hypot(d[0] * 14 - h.p[0], y + d[1] * 14 - h.p[1], z + d[2] * 14 - h.p[2]) : 0, skin: h ? this.skinAt(h.i) : null });
+      const a = (j / count) * Math.PI * 2, d = _n.set(Math.sin(a), 0, Math.cos(a)).applyQuaternion(turn).toArray(), lift = rise * Math.sin(a) ** 2, y1 = y + lift;
+      const h = this.ray([d[0] * 14, y1 + d[1] * 14, z + d[2] * 14], d.map((q) => -q), set, 14);
+      out.push({ a, n: d, lift, r: h ? 14 - Math.hypot(d[0] * 14 - h.p[0], y1 + d[1] * 14 - h.p[1], z + d[2] * 14 - h.p[2]) : 0, skin: h ? this.skinAt(h.i) : null });
     }
     // no holes, no steps
     for (let k = 0; k < count; k++) if (!out[k].skin) { let q = 1; while (q < count && !out[(k + q) % count].skin) q++; const o = out[(k + q) % count]; if (o.skin) { out[k].r = o.r; out[k].skin = o.skin; } else { out[k].r = 2; out[k].skin = this.skinOf('chest'); } }
     for (let e = 0; e < ease; e++) { const r = out.map((o) => o.r); out.forEach((o, k) => { o.r = Math.max(r[k] * 0.5 + (r[(k + 1) % count] + r[(k + count - 1) % count]) * 0.25, r[k] - 0.02); }); }
-    for (const o of out) o.p = [o.n[0] * o.r, y + o.n[1] * o.r, z + o.n[2] * o.r];
+    for (const o of out) o.p = [o.n[0] * o.r, y + o.lift + o.n[1] * o.r, z + o.n[2] * o.r];
     out.up = _n.set(0, 1, 0).applyQuaternion(turn).toArray();
     out.mid = [0, y, z];
     out.head = set === 'head';
@@ -205,11 +207,13 @@ export class Tailor extends MeshBuilder {
     for (const a of [0, 1.5, 3.1, 4.6]) for (const [, h] of typeof section === 'function' ? section(from === null ? a : from + (to - from) * a / 4.6) : section) { lo = Math.min(lo, h); hi = Math.max(hi, h); }
     this.cover((v) => {
       if (head ? v.head < 0.4 : v.head > 0.6 || v.arm > 0.7) return -9;
-      const x = v.x, y = v.y - mid[1], z = v.z - mid[2], h = x * up[0] + y * up[1] + z * up[2];
-      if (h < lo - 1 || h > hi + 1) return -9;
+      const x = v.x, y = v.y - mid[1], z = v.z - mid[2];
+      let h = x * up[0] + y * up[1] + z * up[2];
+      if (h < lo - 1 || h > hi + 4) return -9;
       let a = Math.atan2(x, z);
       if (from !== null) { if (a < from) a += Math.PI * 2; if (a > to) return -9; }
       const q = ring[Math.round(((a / (Math.PI * 2)) % 1 + 1) * n) % n];
+      h -= q.lift;
       return Math.hypot(x, y, z) > q.r + 1.2 ? -9 : Math.min(h - lo, hi - h) + extra;
     });
   }
@@ -366,6 +370,17 @@ export class Tailor extends MeshBuilder {
     const D = new Float32Array(this.count0).fill(-9), { tag } = this.body;
     for (let i = 0; i < D.length; i++) if ((tag[i] === 1 || tag[i] === -1) && this.weights.ear[i] < 0.3) D[i] = inside(this.read(i));
     this.under(D, 1e9);
+  }
+
+  /** A brim presses down what would come up through it: brows and the roots of ears. at = the hat's seat. */
+  tuck(at, reach, from = 0.1) {
+    const { tag } = this.body, inv = at.matrix.clone().invert(), p = new THREE.Vector3();
+    for (let i = 0; i < this.count0; i++) {
+      const v = this.read(i);
+      if (tag[i] === 0 || v.head + v.ear < 0.3) continue;
+      p.set(v.x, v.y, v.z).applyMatrix4(inv);
+      if (p.y > from && Math.hypot(p.x, p.z) < reach) { this.hide[i] = 1; this.trimFur[i] = 0; }
+    }
   }
 
   /** Take off hard parts of the normal look, such as a collar. */
