@@ -110,7 +110,7 @@ export function titleScreen(ctx) {
 export const MODES = [
   {
     id: 'story', name: 'STORY', sub: 'Five stages. One very bad vacuum.', color: '#a86bff',
-    head: 'SAVE THE<br>NAP', blurb: 'A robot vacuum, an emperor crab, a lake monster and a yeti. Pick a family pet and fight from Reno to the North Pole.',
+    head: 'SAVE THE<br>NAP', blurb: 'A robot vacuum, an emperor crab, a lake monster and a yeti. Pick a family pet and fight from Reno to the top of Mount Rose.',
     tags: ['1 PLAYER', '5 STAGES'], cast: ['danzig', 'pumpkin'],
   },
   {
@@ -190,7 +190,7 @@ export function menuScreen(ctx) {
         <div class="dp-menu-logo-in" data-layer="7"><div class="dp-menu-logo">${logoSVG()}</div></div>
         <div class="dp-menu-list"></div>
         <div class="dp-flyer-in" data-layer="16"><div class="dp-flyer">
-          <div class="dp-flyer-top"><span>LIVE &amp; VERY LOUD</span><span>RENO &#9733; SF &#9733; N. POLE</span></div>
+          <div class="dp-flyer-top"><span>LIVE &amp; VERY LOUD</span><span>RENO &#9733; SF &#9733; TAHOE &#9733; N. POLE</span></div>
           <div class="dp-flyer-head"></div>
           <div class="dp-flyer-blurb"></div>
           <div class="dp-flyer-tags"></div>

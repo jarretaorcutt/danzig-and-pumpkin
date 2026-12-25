@@ -1,4 +1,6 @@
 // All UI artwork, drawn in code: the title logo, city gig posters, monster emblems, mode icons.
+import { tahoePoster } from './posters/tahoe.js';
+import { mountRosePoster } from './posters/mountrose.js';
 
 const DISPLAY = "Impact, Haettenschweiler, 'Franklin Gothic Demi Cond', 'Arial Narrow', 'Bahnschrift Condensed', sans-serif";
 
@@ -306,7 +308,11 @@ function northPolePoster() {
   </svg>`;
 }
 
-export const cityPoster = (id) => (id === 'sanfrancisco' ? sfPoster() : id === 'northpole' ? northPolePoster() : renoPoster());
+const POSTERS = {
+  reno: renoPoster, sanfrancisco: sfPoster, northpole: northPolePoster,
+  tahoe: () => tahoePoster(`dpt${uid++}`, DISPLAY), mountrose: () => mountRosePoster(`dpm${uid++}`, DISPLAY),
+};
+export const cityPoster = (id) => (POSTERS[id] || renoPoster)();
 
 // ---------------------------------------------------------------- villain emblems (used until a 3D render exists)
 

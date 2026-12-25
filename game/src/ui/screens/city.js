@@ -18,10 +18,13 @@ export function cityScreen(ctx) {
   let mode = 'versus';
   let players = [];
   let city = 0;
-  let row = 0; // 0 city, 1 difficulty, 2 fight
+  let row = 0; // 0 city, 1 time of day, 2 difficulty, 3 fight
+  let night = false;
   let lastCity = null;
   let posters = [];
   let diffButtons = [];
+  let timeButtons = [];
+  let timeRow;
   let fight;
   let now;
   let tag;
@@ -31,10 +34,22 @@ export function cityScreen(ctx) {
   const story = () => mode === 'story';
   const difficulty = () => ctx.settings.get('difficulty') || 'normal';
 
-  function emitCity(id) {
-    if (id === lastCity) return;
-    lastCity = id;
-    ctx.bus.emit('ui:previewCity', { cityId: id });
+  /** Cities without a daytime look are always dark, so they have no switch. */
+  const hasDay = () => !story() && !!CITIES[city].day;
+
+  function emitCity(id, dark = false) {
+    const key = id + (dark ? ':night' : '');
+    if (key === lastCity) return;
+    lastCity = key;
+    ctx.bus.emit('ui:previewCity', { cityId: id, night: dark });
+  }
+
+  function setNight(on) {
+    if (on === night) return;
+    night = on;
+    ctx.prefs.night = on;
+    ctx.sfx('ui_move');
+    refresh();
   }
 
   function setCity(i, silent) {
@@ -58,6 +73,7 @@ export function cityScreen(ctx) {
       mode,
       players: players.map((p) => ({ monster: p.monster, control: p.control })),
       city: story() ? STORY[0].city : CITIES[city].id,
+      ...(hasDay() && night ? { night: true } : {}),
       difficulty: difficulty(),
     };
     ctx.startMatch(config);
@@ -71,6 +87,13 @@ export function cityScreen(ctx) {
         p.classList.toggle('is-on', i === city);
         p.classList.toggle('is-focus', i === city && row === 0);
       });
+      timeRow.classList.toggle('is-off', !c.day);
+      timeButtons.forEach((b) => {
+        const on = (b.dataset.time === 'night') === night;
+        b.classList.toggle('is-on', on);
+        b.classList.toggle('is-focus', on && row === 1);
+      });
+      if (c.day) timeButtons[0].firstElementChild.textContent = c.day;
       if (now.dataset.id !== c.id) {
         now.dataset.id = c.id;
         now.textContent = c.name;
@@ -79,17 +102,17 @@ export function cityScreen(ctx) {
         tag.textContent = c.tagline;
         blurb.textContent = c.blurb;
       }
-      emitCity(c.id);
+      emitCity(c.id, hasDay() && night);
     } else {
       emitCity(STORY[0].city);
     }
     const d = difficulty();
     diffButtons.forEach((b) => {
       b.classList.toggle('is-on', b.dataset.diff === d);
-      b.classList.toggle('is-focus', row === 1 && b.dataset.diff === d);
+      b.classList.toggle('is-focus', row === 2 && b.dataset.diff === d);
     });
     note.textContent = DIFF_NOTE[d];
-    fight.classList.toggle('is-focus', row === 2);
+    fight.classList.toggle('is-focus', row === 3);
   }
 
   function ladder() {
@@ -120,7 +143,8 @@ export function cityScreen(ctx) {
         players = data.players;
       }
       city = Math.max(0, CITIES.findIndex((c) => c.id === ctx.prefs.city));
-      row = story() ? 2 : 0;
+      night = !!ctx.prefs.night;
+      row = story() ? 3 : 0;
       lastCity = null;
       el.classList.toggle('is-story', story());
       const posterHTML = (c, side) => `<button type="button" tabindex="-1" class="dp-poster dp-poster-${side}" data-city="${c.id}" style="--c:${c.color}">
@@ -130,8 +154,9 @@ export function cityScreen(ctx) {
         <div class="dp-city-shade"></div>
         <div class="dp-fxslot" data-mode="embers"></div>
         <header class="dp-head"><h1>${story() ? 'THE ROAD <em>AHEAD</em>' : 'CHOOSE YOUR <em>CITY</em>'}</h1><span class="dp-head-mode">${MODE_NAME[mode]}</span></header>
-        ${story() ? ladder() : `${CITIES.map((c, i) => posterHTML(c, i)).join('')}
-        <div class="dp-city-center"><div class="dp-city-now"></div><div class="dp-city-tag"></div><div class="dp-city-blurb"></div></div>`}
+        ${story() ? ladder() : `<div class="dp-poster-row">${CITIES.map((c, i) => posterHTML(c, i)).join('')}</div>
+        <div class="dp-city-center"><div class="dp-city-now"></div><div class="dp-city-tag"></div><div class="dp-city-blurb"></div>
+        <div class="dp-time"><button type="button" tabindex="-1" class="dp-seg" data-time="day"><span>DAY</span></button><button type="button" tabindex="-1" class="dp-seg" data-time="night"><span>NIGHT</span></button></div></div>`}
         <div class="dp-city-bottom">
           <div class="dp-mini-row">${lineup()}</div>
           <div class="dp-diff"><span class="dp-diff-label">DIFFICULTY</span><div class="dp-diff-set">${DIFFICULTIES.map(
@@ -147,7 +172,7 @@ export function cityScreen(ctx) {
           () => {
             if (!ctx.ready()) return;
             ctx.sfx('ui_select');
-            row = 2;
+            row = 3;
             setCity(i, true);
           },
           () => {
@@ -161,11 +186,14 @@ export function cityScreen(ctx) {
       tag = el.querySelector('.dp-city-tag');
       blurb = el.querySelector('.dp-city-blurb');
       note = el.querySelector('.dp-diff-note');
-      diffButtons = [...el.querySelectorAll('.dp-seg')];
+      timeRow = el.querySelector('.dp-time');
+      timeButtons = [...el.querySelectorAll('.dp-seg[data-time]')];
+      timeButtons.forEach((b) => clickable(b, () => ctx.ready() && setNight(b.dataset.time === 'night')));
+      diffButtons = [...el.querySelectorAll('.dp-seg[data-diff]')];
       diffButtons.forEach((b) => clickable(b, () => ctx.ready() && setDifficulty(b.dataset.diff)));
       fight = button(story() ? 'BEGIN STORY' : mode === 'rampage' ? 'RAMPAGE!' : 'FIGHT!', 'dp-btn-fight');
       clickable(fight, () => ctx.ready() && start(), () => {
-        row = 2;
+        row = 3;
         refresh();
       });
       const fr = el.querySelector('.dp-fight-row');
@@ -178,23 +206,27 @@ export function cityScreen(ctx) {
       ctx.bus.emit('ui:previewCity', null);
     },
     nav(action) {
-      const top = story() ? 1 : 0;
+      const top = story() ? 2 : 0;
       if (action === 'left' || action === 'right') {
         const d = action === 'left' ? -1 : 1;
         if (row === 0) setCity(city + d);
-        else if (row === 1) {
+        else if (row === 1) setNight(d > 0);
+        else if (row === 2) {
           const i = DIFFICULTIES.indexOf(difficulty());
           setDifficulty(DIFFICULTIES[Math.max(0, Math.min(DIFFICULTIES.length - 1, i + d))]);
         } else if (!story()) setCity(city + d);
       } else if (action === 'up' || action === 'down') {
-        const n = Math.max(top, Math.min(2, row + (action === 'up' ? -1 : 1)));
+        const step = action === 'up' ? -1 : 1;
+        let n = row + step;
+        if (n === 1 && !hasDay()) n += step;
+        n = Math.max(top, Math.min(3, n));
         if (n !== row) ctx.sfx('ui_move');
         row = n;
         refresh();
       } else if (action === 'confirm') {
-        if (row === 2) start();
+        if (row === 3) start();
         else {
-          row = 2;
+          row = 3;
           ctx.sfx('ui_select');
           refresh();
         }

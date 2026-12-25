@@ -26,7 +26,7 @@ function quads(n, r, base = new THREE.PlaneGeometry(1, 1)) {
   return g;
 }
 
-export function createWeather({ id, U, quality = 'high', theme }) {
+export function createWeather({ id, U, quality = 'high', theme, layout }) {
   const group = new THREE.Group(), r = rng(404), anims = [], trash = [];
   const low = quality === 'low', high = quality === 'high';
   const pick = (h, m, l) => (high ? h : low ? l : m);
@@ -87,6 +87,7 @@ export function createWeather({ id, U, quality = 'high', theme }) {
       }`,
     }, THREE.Points);
     m.onBeforeRender = (renderer) => { uPx.value = renderer.getRenderTarget()?.height ?? renderer.getContext().drawingBufferHeight; };
+    return m;
   }
 
   function rain() {
@@ -148,8 +149,8 @@ export function createWeather({ id, U, quality = 'high', theme }) {
 
   /** Low rolling mist: wide soft cards that fade near the lens, at the ground and with height. */
   function mist(n, { color, sun = color, y = 9, w = 95, h = 26, opacity = 0.3, speed = 2.5 }) {
-    if (!n) return;
-    add(quads(n, r), {
+    if (!n) return null;
+    return add(quads(n, r), {
       box: [620, 1, 620], order: 4,
       uniforms: { uNoise: { value: noiseTexture() }, uColor: { value: new THREE.Color(color) }, uSun: { value: new THREE.Color(sun) }, uDir: { value: theme.mist.dir.clone().normalize() }, uM: { value: new THREE.Vector4(w, h, y, opacity) }, uSpeed: { value: speed } },
       vertexShader: /* glsl */`${WRAP}
@@ -279,6 +280,8 @@ export function createWeather({ id, U, quality = 'high', theme }) {
     motes(pick(4200, 1900, 700), { box: [230, 130, 230], fall: 10, drift: 5, size: 0.62, color: 0xdce8ff });
     mist(pick(42, 20, 0), { color: 0x6c98c8, sun: 0x9cc8e0, opacity: 0.34, y: 6, h: 18, speed: 7 });
   }
+  // A city can bring its own weather. motes() and mist() return their mesh (null when the quality leaves them out), so a storm can fade its material uniforms in and out.
+  layout?.weather?.({ motes, rain, mist, beams, birds, blimp, add, quads, pick, anims, group, trash });
 
   return {
     group,

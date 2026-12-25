@@ -36,7 +36,7 @@ export const SFX = [
   'pickup', 'heal', 'rage', 'ko',
   'ui_move', 'ui_select', 'ui_back', 'round', 'fight', 'win', 'lose',
 ];
-export const MUSIC = ['title', 'select', 'reno', 'sanfrancisco', 'northpole', 'boss', 'victory'];
+export const MUSIC = ['title', 'select', 'reno', 'sanfrancisco', 'tahoe', 'mountrose', 'northpole', 'boss', 'victory'];
 
 export const BUTTONS = ['light', 'heavy', 'grab', 'jump', 'dash', 'special', 'block', 'ultimate', 'pause'];
 
@@ -74,16 +74,16 @@ export const PADMAP = { jump: 0, grab: 1, light: 2, heavy: 3, block: 4, special:
 
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 
-/** Story ladder. The player is any of the family pets; `ally: true` brings a second pet as a CPU partner. */
+/** Story ladder. The player is any of the family pets; `ally: true` brings a second pet as a CPU partner, `night: true` plays a city after dark. */
 export const STORY = [
   { city: 'reno', foe: 'sucktron', title: 'Stage 1: Virginia Street',
     text: 'A robot vacuum the size of a casino just rolled into Reno. Nobody naps until it stops.' },
   { city: 'sanfrancisco', foe: 'clawdius', title: 'Stage 2: Fisherman\u2019s Wharf',
     text: 'The Emperor of the Wharf has claimed San Francisco. He did not ask nicely.' },
-  { city: 'reno', foe: 'tessie', title: 'Stage 3: Truckee Rising',
-    text: 'Tahoe Tessie swam down the Truckee River and she is in a mood.' },
-  { city: 'northpole', foe: 'yeti', title: 'Stage 4: Not So Silent Night',
-    text: 'The Mount Rose Yeti went to the North Pole and wrote himself onto the Nice List. In pen.' },
+  { city: 'tahoe', foe: 'tessie', title: 'Stage 3: Something in the Lake',
+    text: 'You are standing on Tahoe Tessie\u2019s beach, next to Tahoe Tessie\u2019s casinos. She would like you to leave.' },
+  { city: 'mountrose', foe: 'yeti', title: 'Stage 4: Closed for the Season',
+    text: 'The Mount Rose Yeti owns the whole ski resort now. He does not sell day passes.' },
   { city: 'reno', foe: 'sucktron', boss: true, ally: true, title: 'Finale: The Biggest Little Battle',
     text: 'The vacuum is back, and it upgraded. This time, bring a friend.' },
 ];

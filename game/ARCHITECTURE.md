@@ -30,7 +30,7 @@ The two on the title:
 | `src/game/` | engine, match rules, fighters, combat, powers, AI, camera, pickups, military, select-screen `stage.js` |
 | `src/game/render.js`, `src/game/post/` | renderer, quality tiers, post chain, adaptive resolution, environment light |
 | `src/monsters/` | roster, `species/` (one body each), `lib/` (surface builder, fur, materials), `anim/` (rig and clips) |
-| `src/world/` | the three cities, breakable structures, ground, water, sky, weather, facades, props |
+| `src/world/` | the five cities, breakable structures, ground, water, sky, weather, facades, props |
 | `src/fx/` | particles, beams, rings and decals, auras, chunks, lights, floating text, shake |
 | `src/audio/`, `src/ui/` | synthesized sound and music; menus, HUD, touch controls |
 
@@ -71,7 +71,7 @@ dispose()
 
 ## world/index.js
 ```js
-export function createCity(cityId, { scene, bus, fx, quality = 'high' }) // cityId: 'reno' | 'sanfrancisco' | 'northpole'
+export function createCity(cityId, { scene, bus, fx, quality = 'high', night = false }) // cityId: an id from world/cities.js
 ```
 City:
 ```
@@ -171,7 +171,8 @@ config:
 ```
 { mode: 'story'|'versus'|'ffa'|'rampage',
   players: [{ monster: 'danzig', control: 'p1' }, { monster: 'tessie', control: 'cpu' | 'p2' }, ...],
-  city: 'reno' | 'sanfrancisco' | 'northpole',     // ignored by story
+  city: an id from world/cities.js,                // ignored by story
+  night: true,                                     // optional: only for cities that also have a daytime look
   difficulty: 'easy' | 'normal' | 'hard' }
 ```
 story: one player, monster must be one of the family pets (`PETS`). versus: exactly 2 players. ffa: 3-4, up to 2 human.

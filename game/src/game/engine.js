@@ -105,7 +105,7 @@ export class Engine {
     on('ui:quit', () => this.quit());
     on('ui:screen', (e) => this.onScreen(e?.name));
     on('ui:preview', (e) => this.setPreview(e?.slots || null, e?.frame));
-    on('ui:previewCity', (e) => this.setPreviewCity(e?.cityId || null));
+    on('ui:previewCity', (e) => this.setPreviewCity(e?.cityId || null, !!e?.night));
     on('input:menu', () => this.unlockAudio());
   }
 
@@ -217,9 +217,9 @@ export class Engine {
     return true;
   }
 
-  startAttract(cityId) {
+  startAttract(cityId, night = false) {
     // a change on the select screen also counts for the city that waits behind it
-    if (this.match?.mode === 'attract' && this.match.cityId === cityId && !this.staleAttract) {
+    if (this.match?.mode === 'attract' && this.match.cityId === cityId && this.match.night === night && !this.staleAttract) {
       this.view = 'attract';
       this.match.cameraOverride = null;
       return;
@@ -227,7 +227,7 @@ export class Engine {
     this.staleAttract = false;
     this.teardown();
     this.refreshEffects();
-    this.match = new Match(this, { mode: 'attract', city: cityId }, { seed: 977 });
+    this.match = new Match(this, { mode: 'attract', city: cityId, night }, { seed: 977 });
     this.match.begin();
     this.view = 'attract';
     this.warm();
@@ -246,7 +246,7 @@ export class Engine {
     this.warm(this.stage.scene, this.stage.camera);
   }
 
-  setPreviewCity(cityId) {
+  setPreviewCity(cityId, night = false) {
     if (this.liveMatch()) return;
     if (!cityId) {
       if (this.match?.mode === 'attract') {
@@ -257,7 +257,7 @@ export class Engine {
     }
     const id = cityById(cityId).id;
     this.stage.clear();
-    this.startAttract(id);
+    this.startAttract(id, night);
     this.previewCityId = id;
     this.previewTime = 0;
     this.match.cameraOverride = (camera) => {
@@ -300,6 +300,7 @@ export class Engine {
       mode: config.mode,
       players: (config.players || []).map((p) => ({ ...p })),
       city: config.city || 'reno',
+      night: !!config.night,
       difficulty: config.difficulty || this.settings.difficulty,
     };
     this.stage.clear();

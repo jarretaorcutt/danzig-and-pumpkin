@@ -8,6 +8,9 @@
 // Lanes: k kick, s snare, x rim, h hat, o open hat, r ride, c crash, t/m/l toms, p clap, w cowbell, q shaker,
 // T timpani.
 
+import { tahoe } from './song-tahoe.js';
+import { mountrose } from './song-mountrose.js';
+
 const rep = (n, ...bars) => Array.from({ length: n * bars.length }, (_, i) => bars[i % bars.length]);
 const crash1 = (n) => ['X...............', ...rep(n - 1, '................')];
 
@@ -714,4 +717,4 @@ const northpole = {
   },
 };
 
-export const SONGS = { title, select, reno, sanfrancisco, northpole, boss, victory };
+export const SONGS = { title, select, reno, sanfrancisco, tahoe, mountrose, northpole, boss, victory };

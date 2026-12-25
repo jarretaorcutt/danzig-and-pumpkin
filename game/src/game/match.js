@@ -66,7 +66,8 @@ export class Match {
     this.stage = config.stage || 0;
     this.stageDef = this.mode === 'story' ? STORY[this.stage] : null;
     this.cityId = this.stageDef ? this.stageDef.city : this.mode === 'attract' ? (config.city || 'reno') : (config.city || 'reno');
-    this.city = config.cityInstance || createCity(this.cityId, { scene: this.scene, bus: this.bus, fx: this.fx, quality: this.quality });
+    this.night = !!(this.stageDef ? this.stageDef.night : config.night);
+    this.city = config.cityInstance || createCity(this.cityId, { scene: this.scene, bus: this.bus, fx: this.fx, quality: this.quality, night: this.night });
     this.fx.setGroundHeight?.((x, z) => this.city.groundHeight(x, z));
 
     this.fighters = [];
@@ -631,7 +632,7 @@ export class Match {
         canRetry = !won;
         title = won ? (final ? 'THE BIGGEST LITTLE HEROES' : 'STAGE CLEAR') : 'DEFEATED';
         sub = won
-          ? (final ? 'Reno, San Francisco and the North Pole are safe. Every pet in the family now demands breakfast.' : `${rosterById(this.stageDef.foe).name} has been sent packing.`)
+          ? (final ? 'Reno, San Francisco, Lake Tahoe and Mount Rose are safe. Every pet in the family now demands breakfast.' : `${rosterById(this.stageDef.foe).name} has been sent packing.`)
           : 'Shake it off. Good pets try again.';
       } else {
         const anyHuman = humans.length > 0;
@@ -791,6 +792,7 @@ export class Match {
     this.projectiles.update(dt);
     this.military.update(dt);
     this.pickups.update(dt);
+    if (fighting) this.city.play?.(dt, this);
 
     this.elapsed += fighting ? dt : 0;
     if (this.destroyComboT > 0) {

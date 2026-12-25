@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { open } from './harness.mjs';
 
 const city = process.argv[2] || 'reno';
-const only = process.argv.slice(3);
+const night = process.argv.includes('--night'); // for cities that also have a daytime look
+const only = process.argv.slice(3).filter((a) => a !== '--night');
 
 execFileSync('node', ['build.mjs', '--entry', 'test/world-view.entry.js', '--out', 'test/out/world-view.html', '--stubs', 'fx,monsters,audio,ui'], { stdio: 'inherit' });
 
@@ -29,6 +30,18 @@ const VIEWS = {
     ferry: [-20, 38, -116, 12, 26, -200],
     west: [120, 80, 60, -200, 40, -60],
   },
+  tahoe: {
+    main: [0, 62, 138, 0, 30, -40],
+    high: [130, 170, 210, -10, 0, -30],
+    eye: [-70, 26, 22, 30, 20, -30, 55],
+  },
+  // ---
+  mountrose: {
+    main: [0, 62, 138, 0, 30, -40],
+    high: [130, 170, 210, -10, 0, -30],
+    eye: [-70, 26, 22, 30, 20, -30, 55],
+  },
+  // ---
   northpole: {
     main: [0, 62, 138, 0, 30, -40],
     high: [130, 170, 210, -10, 0, -30],
@@ -39,7 +52,7 @@ const VIEWS = {
   },
 };
 
-const t = await open('test/out/world-view.html', { width: 1280, height: 720, query: `?city=${city}` });
+const t = await open('test/out/world-view.html', { width: 1280, height: 720, query: `?city=${city}${night ? '&night=1' : ''}` });
 await t.page.waitForFunction(() => window.__ready, { timeout: 60000 });
 const names = only.length ? only : Object.keys(VIEWS[city]);
 for (const name of names) {
@@ -48,7 +61,7 @@ for (const name of names) {
   } else {
     await t.page.evaluate((v) => window.__w.view(...v), VIEWS[city][name]);
   }
-  await t.shot(`test/out/world-${city}-${name}.png`);
+  await t.shot(`test/out/world-${city}${night ? '-night' : ''}-${name}.png`);
 }
 console.log(await t.page.evaluate(() => ({ build: window.__w.buildMs, ...window.__w.info(), frameMs: window.__w.frameMs(30) })));
 console.log('errors:', t.errors.slice(0, 6));

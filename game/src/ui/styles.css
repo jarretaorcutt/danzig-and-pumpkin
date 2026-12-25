@@ -499,7 +499,10 @@
 /* ---------------------------------------------------------------- city + difficulty */
 .dp-city-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,7,20,.8) 0%, rgba(13,7,20,.2) 24%, rgba(13,7,20,.15) 52%, rgba(13,7,20,.92) 100%); }
 .dp-city.is-story .dp-city-shade { background: rgba(13,7,20,.78); }
-.dp-root .dp-poster { pointer-events: auto; position: absolute; top: 94px; bottom: 64px; width: 238px; }
+/* an accordion: the chosen city opens, the others show a strip of their poster */
+.dp-poster-row { position: absolute; left: 30px; width: 744px; top: 94px; bottom: 64px; display: flex; gap: 10px; }
+.dp-root .dp-poster { pointer-events: auto; position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+.dp-root .dp-poster.is-on { flex-grow: 2.4; }
 .dp-poster-deal { position: absolute; inset: 0; display: block; transition: transform .24s cubic-bezier(.2,1.5,.4,1); animation: dp-poster-deal .42s calc(var(--i) * 70ms + 40ms) cubic-bezier(.2,1.2,.4,1) backwards; }
 @keyframes dp-poster-deal { from { translate: 0 -720px; rotate: -16deg; } to { translate: 0 0; rotate: 0deg; } }
 .dp-poster-in { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--ink); border: 6px solid var(--paper); box-shadow: 12px 14px 0 rgba(0,0,0,.55); }
@@ -508,12 +511,8 @@
 .dp-poster-glow { position: absolute; inset: 0; opacity: 0; box-shadow: 0 0 0 6px var(--acid), 0 0 60px 14px var(--c); transition: opacity .18s; }
 .dp-poster-foil { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
 .dp-poster-foil i { position: absolute; left: 0; top: -10%; bottom: -10%; width: 34%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent); transform: translateX(-140%) skewX(-18deg); }
-.dp-root .dp-poster-0 { left: 30px; }
-.dp-root .dp-poster-1 { left: 277px; }
-.dp-root .dp-poster-2 { left: 524px; }
-.dp-poster-0 .dp-poster-deal { transform: rotate(-2deg) scale(.95); }
-.dp-poster-1 .dp-poster-deal { transform: rotate(1.2deg) scale(.95); }
-.dp-poster-2 .dp-poster-deal { transform: rotate(-1.2deg) scale(.95); }
+.dp-poster:nth-child(odd) .dp-poster-deal { transform: rotate(-.8deg) scale(.97); }
+.dp-poster:nth-child(even) .dp-poster-deal { transform: rotate(.7deg) scale(.97); }
 .dp-root .dp-poster.is-on { z-index: 2; }
 .dp-poster.is-on .dp-poster-deal { transform: rotate(0deg) scale(1.045); }
 .dp-poster.is-on .dp-poster-in { border-color: var(--acid); }
@@ -527,8 +526,12 @@
 .dp-poster-name { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; display: block; text-align: center; padding-top: 7px; background: var(--ink); border-top: 6px solid var(--c); }
 .dp-poster-name strong { display: block; font-family: var(--disp); font-weight: 400; font-size: 34px; line-height: 1.24; letter-spacing: .03em; white-space: nowrap; }
 .dp-poster-name strong.is-long { font-size: 31px; line-height: 1.36; }
+.dp-poster:not(.is-on) .dp-poster-name strong { font-size: 17px; line-height: 1.12; letter-spacing: .02em; white-space: normal; height: 62px; display: flex; align-items: center; justify-content: center; }
+.dp-poster:not(.is-on) .dp-poster-name small { display: none; }
+.dp-time { display: flex; justify-content: center; margin-top: 8px; }
+.dp-time.is-off { visibility: hidden; }
 .dp-poster-name small { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
-.dp-city-center { position: absolute; left: 790px; right: 24px; top: 112px; text-align: center; }
+.dp-city-center { position: absolute; left: 790px; right: 24px; top: 84px; text-align: center; }
 .dp-city-now {
   font-family: var(--disp); font-size: 112px; line-height: 1.08; white-space: nowrap; transform: skewX(-8deg) rotate(-2deg);
   -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--pink), 10px 10px 0 var(--city);
@@ -539,7 +542,7 @@
 .dp-city-center.is-new .dp-city-tag { animation: dp-enter-right .28s .05s cubic-bezier(.2,1.2,.4,1) backwards; }
 .dp-city-center.is-new .dp-city-blurb { animation: dp-rise .3s .1s backwards; }
 @keyframes dp-city-slam { from { scale: 1.7; opacity: 0; } to { scale: 1; opacity: 1; } }
-.dp-city-blurb { max-width: 430px; margin: 14px auto 0; font-size: 18px; font-weight: 600; text-shadow: 0 2px 6px #000, 0 0 14px #000, 0 0 4px #000; }
+.dp-city-blurb { max-width: 450px; margin: 8px auto 0; font-size: 18px; font-weight: 600; text-shadow: 0 2px 6px #000, 0 0 14px #000, 0 0 4px #000; }
 .dp-city-bottom { position: absolute; left: 790px; right: 24px; bottom: 56px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .dp-mini-row { display: flex; align-items: center; gap: 9px; }
 .dp-fighter-mini { position: relative; }
@@ -570,7 +573,8 @@
 .dp-compact .dp-fighter-mini > div { width: 52px; height: 52px; }
 .dp-compact .dp-diff-label { display: none; }
 .dp-compact .dp-btn-fight { font-size: 40px; }
-.dp-compact .dp-root .dp-poster, .dp-root.dp-compact .dp-poster { top: 76px; bottom: 48px; }
+.dp-compact .dp-poster-row { top: 76px; bottom: 48px; }
+.dp-compact .dp-time { margin-top: 8px; }
 
 .dp-ladder { position: absolute; left: 44px; right: 44px; top: 128px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; }
 .dp-rung {

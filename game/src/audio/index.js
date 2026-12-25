@@ -25,7 +25,7 @@ const DRUM_PAN = { h: 0.22, o: 0.22, r: 0.3, c: 0, t: -0.28, m: 0.04, l: 0.3, w:
 /** Menu and result tracks: nothing from a match should still be buzzing under these. */
 const QUIET_TRACKS = ['title', 'select', 'victory'];
 /** City air under a match, by music track (the boss fight is in Reno). */
-const AMBIENCE = { reno: 'amb_city', boss: 'amb_city', sanfrancisco: 'amb_city', northpole: 'amb_winter' };
+const AMBIENCE = { reno: 'amb_city', boss: 'amb_city', sanfrancisco: 'amb_city', tahoe: 'amb_winter', mountrose: 'amb_winter', northpole: 'amb_winter' };
 const AMBIENCE_LEVEL = { amb_city: 0.2, amb_winter: 0.24 };
 const PREP_ORDER = [
   // The slowest to compute go first, so any hitch happens behind the loading screen.

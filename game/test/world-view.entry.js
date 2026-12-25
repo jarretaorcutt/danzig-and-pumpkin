@@ -39,7 +39,7 @@ bus.on('prop:destroy', () => events.prop++);
 
 const fx = createFX(scene, camera);
 const t0 = performance.now();
-const city = createCity(cityId, { scene, bus, fx, quality });
+const city = createCity(cityId, { scene, bus, fx, quality, night: params.has('night') });
 const buildMs = performance.now() - t0;
 
 const monsters = [createMonster('danzig'), createMonster('pumpkin')];

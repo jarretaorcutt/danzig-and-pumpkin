@@ -15,11 +15,13 @@ import { createWeather } from './weather.js';
 import { buildReno } from './reno.js';
 import { buildNorthPole } from './northpole.js';
 import { buildSanFrancisco } from './sanfrancisco.js';
+import { buildTahoe } from './tahoe.js';
+import { buildMountRose } from './mountrose.js';
 
 installHeightFog(); // before any material compiles
 
-const BUILDERS = { reno: buildReno, sanfrancisco: buildSanFrancisco, northpole: buildNorthPole };
-const SEEDS = { reno: 1868, sanfrancisco: 1906, northpole: 1225 };
+const BUILDERS = { reno: buildReno, sanfrancisco: buildSanFrancisco, tahoe: buildTahoe, mountrose: buildMountRose, northpole: buildNorthPole };
+const SEEDS = { reno: 1868, sanfrancisco: 1906, tahoe: 6225, mountrose: 10785, northpole: 1225 };
 
 /** Wrap fx so a missing effect can never break the city. */
 function safeFx(fx) {
@@ -48,8 +50,9 @@ function segmentHitsBox(p0, x1, y1, z1, a, m) {
   return tmin <= tmax;
 }
 
-export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
+export function createCity(cityId, { scene, bus, fx, quality = 'high', night = false } = {}) {
   const meta = cityById(cityId);
+  const dark = !meta.day || !!night; // cities without a daytime look are always night
   const low = quality === 'low';
   const high = quality === 'high';
   const effects = safeFx(fx);
@@ -76,7 +79,7 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
   let sys = null;
 
   const C = {
-    id: meta.id, quality, low, group, U, parts, material, painter, fx: effects, bus,
+    id: meta.id, quality, low, night: dark, scene, group, U, parts, material, painter, fx: effects, bus,
     rand: rng(SEEDS[meta.id] ?? 1868),
     groundStatic: () => 0,
     followers: [], anims: [], disposables, lightsDirty: false,
@@ -157,7 +160,7 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
     envSky: sky, envIntensity: theme.look.envIntensity, grade: theme.look.grade,
   };
   scene.userData.look = look;
-  const weather = createWeather({ id: meta.id, U, quality, theme });
+  const weather = createWeather({ id: meta.id, U, quality, theme, layout });
   group.add(weather.group);
 
   const hemi = new THREE.HemisphereLight(theme.hemi[0], theme.hemi[1], theme.hemi[2]);
@@ -267,7 +270,10 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
   const city = {
     id: meta.id,
     name: meta.name,
+    night: dark,
     group,
+    /** Things in this city that take part in the fight (an avalanche, a gondola). Called every step while a round is on. */
+    play: layout.play ? (dt, match) => layout.play(dt, match) : null,
     bounds: { minX: -ARENA_HALF, maxX: ARENA_HALF, minZ: -ARENA_HALF, maxZ: ARENA_HALF },
     spawnPoints: layout.spawns,
     groundHeight,
@@ -285,6 +291,8 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high' } = {}) {
       sys.damage(center, radius, power, dir, result);
       result.score += result.blocks * 10;
       result.score += props.damage(center, radius, power, dir);
+      // moving scenery that is not a building or a prop (balloons, cabins, boats) returns the score it was worth
+      if (layout.onDamage) result.score += layout.onDamage(center, radius, power, dir) || 0;
       if (result.blocks) bus?.emit('block:destroy', { position: center.clone(), count: result.blocks });
       return result;
     },
