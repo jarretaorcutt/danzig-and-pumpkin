@@ -72,7 +72,7 @@ export class Match {
 
     this.fighters = [];
     this.bodies = [];
-    this.counts = { tanks: 0, helis: 0, collapses: 0, blocks: 0 };
+    this.counts = { tanks: 0, helis: 0, ground: 0, bosses: 0, jackpots: 0, collapses: 0, blocks: 0 };
     this.score = 0;
     this.destroyCombo = 0;
     this.destroyComboT = 0;
@@ -100,7 +100,6 @@ export class Match {
     this.superF = null;
     this.timeScale = 1;
     this.dropT = 9;
-    this.spawnT = 3;
     this.alertStep = 0;
     this.results = null;
     this.cameraOverride = null;
@@ -620,8 +619,8 @@ export class Match {
         { label: 'Score', value: this.score },
         { label: 'Destroyed', value: `${Math.round(this.city.destructionPercent())}%` },
         { label: 'Buildings flattened', value: this.counts.collapses },
-        { label: 'Tanks wrecked', value: this.counts.tanks },
-        { label: 'Helicopters downed', value: this.counts.helis },
+        { label: this.military.response.flavor.stats.ground, value: this.counts.ground },
+        { label: this.military.response.flavor.stats.air, value: this.counts.helis },
         { label: 'Best destruction combo', value: this.maxDestroyCombo },
       );
     } else {
@@ -691,27 +690,11 @@ export class Match {
         this.pickups.airdrop(kinds[Math.floor(this.rng() * kinds.length)]);
       }
     }
-    let tanks = 0, helis = 0;
     if (this.mode === 'rampage') {
-      const t = this.elapsed;
-      tanks = t > 6 ? Math.min(6, 2 + Math.floor((t - 6) / 22)) : 0;
-      helis = t > 30 ? Math.min(4, 1 + Math.floor((t - 30) / 28)) : 0;
-      this.militaryRate = 0.85 + t / 150;
-      if (this.alertStep === 0 && t > 6) this.alert('THE ARMY IS HERE!');
-      else if (this.alertStep === 1 && t > 30) this.alert('AIR SUPPORT INBOUND!');
-      else if (this.alertStep === 2 && this.timer <= 30) this.alert('30 SECONDS!');
-      else if (this.alertStep === 3 && this.timer <= 10) this.alert('10 SECONDS!');
-    } else if (this.mode === 'story' && this.stage >= 2) {
-      tanks = this.stage === 3 ? 0 : this.elapsed > 8 ? 2 : 0;
-      helis = this.stage === 3 && this.elapsed > 10 ? 1 : 0;
-      this.militaryRate = 0.55;
+      if (this.alertStep === 0 && this.timer <= 30) this.alert('30 SECONDS!');
+      else if (this.alertStep === 1 && this.timer <= 10) this.alert('10 SECONDS!');
     }
-    this.spawnT -= dt;
-    if (this.spawnT <= 0) {
-      if (this.military.count('tank') < tanks) { this.military.spawn('tank'); this.spawnT = this.mode === 'rampage' ? 2.2 : 9; }
-      else if (this.military.count('heli') < helis) { this.military.spawn('heli'); this.spawnT = this.mode === 'rampage' ? 3.5 : 14; }
-      else this.spawnT = 1;
-    }
+    this.military.response.update(dt);
   }
 
   alert(text) {
