@@ -443,20 +443,23 @@ function lakeProps(C) {
 
 /** A tall neon blade sign up one corner of a tower. */
 function blade(C, s, g, { x, z, y0, y1, w = 7, color, letters, glowKey, cells }) {
-  const h = y1 - y0, H = 768, W = Math.round((H * w) / h);
+  const h = y1 - y0, H = 900, W = Math.round((H * w) / h);
+  // Painted, not neon: soft glowing strokes this narrow burn out to a white bar.
   const rect = C.atlas.rect(W, H, (ctx) => {
-    ctx.fillStyle = '#0c0820';
+    ctx.fillStyle = '#5a1420';
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 14;
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 8;
     ctx.strokeRect(9, 9, W - 18, H - 18);
     const n = letters.length, step = (H - 50) / n;
-    [...letters].forEach((c, i) => neonText(ctx, c, W / 2, 25 + (i + 0.5) * step, { size: Math.min(step * 0.98, W * 0.8), color, maxWidth: W * 0.8, blur: 12 }));
+    ctx.font = `${Math.round(Math.min(step * 0.9, W * 1.05))}px Impact, "Arial Black", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd77a';
+    [...letters].forEach((c, i) => ctx.fillText(c, W / 2, 28 + (i + 0.5) * step, W * 0.74));
   });
   C.sys.trim('box', { x, y: (y0 + y1) / 2, z: z - 0.9, sx: w + 0.6, sy: h + 0.6, sz: 1.6, color: 0x1a1428, cell: cells[0] });
-  wallSign(C, s, cells, rect, { x, y: (y0 + y1) / 2, z, w, h, color: 0xffd070, glowKey, anim: [ANIM.FLICKER, x * 0.02, 0] });
+  wallSign(C, s, cells, rect, { x, y: (y0 + y1) / 2, z, w, h, color: 0x9a8468, glowKey, anim: [ANIM.FLICKER, x * 0.02, 0] });
 }
 
 function porte(C, g, color, neon) {
