@@ -48,6 +48,7 @@ function dropPower(f) {
 
 /** A clean slate: every reset, every round. */
 export function clearBuffs(f) {
+  f.shield = 0;
   dropShield(f, false);
   dropPower(f);
   f.shieldT = 0;
