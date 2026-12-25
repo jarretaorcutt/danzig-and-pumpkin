@@ -20,6 +20,13 @@ const PLAN = {
     after: [90, 120, 130, -10, 0, -80],
     close: [-6, 22, -52, -46, 18, -112, 58],
   },
+  tahoe: {
+    view: [30, 52, 84, 60, 28, -70, 52],
+    chew: [[74, -78], [132, -78], [14, -56]],
+    topple: [[74, -80], [132, -80]],
+    after: [60, 110, 140, 20, 0, -60],
+    close: [20, 24, -20, 80, 14, -90, 58],
+  },
 }[city];
 
 const t = await open('test/out/world-view.html', { width: 1280, height: 720, query: `?city=${city}` });

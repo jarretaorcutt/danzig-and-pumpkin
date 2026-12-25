@@ -46,6 +46,20 @@ const VIEWS = {
     main: [0, 62, 138, 0, 30, -40],
     high: [130, 170, 210, -10, 0, -30],
     eye: [-70, 26, 22, 30, 20, -30, 55],
+    line: [22, 24, 62, 30, 14, -40, 55],
+    strip: [40, 40, 70, 128, 34, -80, 55],
+    bay: [-70, 44, -30, -130, 4, -200, 50],
+    harbor: [-116, 26, -30, -136, 0, -110, 58],
+    marina: [10, 34, -30, -40, 4, -130, 55],
+    village: [-96, 60, 96, -170, 8, 190, 55],
+    golf: [-110, 34, 6, -150, 6, 66, 55],
+    lodges: [-150, 34, -128, -196, 8, -44, 55],
+    south: [0, 70, -60, 10, 10, 120, 55],
+    gondola: [110, 60, 20, 300, 60, -220, 50],
+    boat: [-44, 16, -122, -84, 5, -160, 55],
+    plaza: [30, 30, 84, 82, 6, 34, 55],
+    green: [24, 26, 84, -28, 4, 42, 55],
+    storm: [0, 62, 138, 0, 30, -40], // a view called storm... starts with 50 s of fighting, enough to bring the weather in
   },
   // ---
   mountrose: {
@@ -71,6 +85,7 @@ for (const name of names) {
   if (name.startsWith('preview')) {
     await t.page.evaluate((s) => window.__w.preview(s), Number(name.slice(7) || 0));
   } else {
+    if (name.startsWith('storm')) await t.page.evaluate(() => window.__w.city.play?.(50, null));
     await t.page.evaluate((v) => window.__w.view(...v), VIEWS[city][name]);
   }
   await t.shot(`test/out/world-${city}${night ? '-night' : ''}-${name}.png`);

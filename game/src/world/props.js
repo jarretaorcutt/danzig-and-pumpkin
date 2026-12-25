@@ -571,6 +571,12 @@ export const PROP_KINDS = {
   toywagon: { type: 'car', mass: 1.4, damage: 85, halfH: 2.4, radius: 4, vehicle: true },
   rubble: { type: 'rubble', mass: 1.6, damage: 90, halfH: 2, radius: 2.6 },
   billboard: { type: 'billboard', mass: 1.8, damage: 100, halfH: 6, radius: 6 },
+  // Lake Tahoe brings its own models for these (see lakeProps in tahoe.js)
+  tallpine: { type: 'tree', mass: 1.9, damage: 85, halfH: 12, radius: 2.6, plant: true },
+  boulder: { type: 'boulder', mass: 2, damage: 105, halfH: 2.6, radius: 3.2 },
+  bigboulder: { type: 'boulder', mass: 3, damage: 140, halfH: 4.4, radius: 5 },
+  sailboat: { type: 'sailboat', mass: 1.4, damage: 85, halfH: 6.6, radius: 4 },
+  buoy: { type: 'buoy', mass: 0.8, damage: 60, halfH: 2.4, radius: 1.8 },
 };
 
 export class Props {
