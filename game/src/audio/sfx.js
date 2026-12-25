@@ -974,6 +974,120 @@ function lose() {
   return done([L, R], 0.66, { out: 0.3 });
 }
 
+// ---------------------------------------------------------------- the city's response, slot machines
+
+/** Patrol siren: a rising wail and a few quick yelps, heard down the block. */
+function siren() {
+  const dur = 1.9;
+  const a = new Osc(), b = new Osc(0.3);
+  const f = curve([[0, 520], [0.55, 1180], [0.8, 760], [0.95, 1240], [1.1, 740], [1.25, 1240], [1.4, 740], [1.55, 1240], [1.9, 560]]);
+  const env = curve([[0, 0], [0.08, 0.8], [1.5, 0.9], [dur, 0]]);
+  const lp = new SVF(2600, 0.9);
+  const out = render(dur, (t) => lp.lp(a.square(f(t), 0.42) * 0.5 + b.tri(f(t) * 1.006) * 0.7) * env(t));
+  const [L, R] = reverb(out, { room: 0.72, damp: 0.5, wet: 0.3, tail: 0.4 });
+  return done([L, R], 0.5, { out: 0.15 });
+}
+
+/** Robots talking among themselves: a run of clipped chirps over a servo whirr. */
+function robot(v) {
+  const r = rng(401 + v * 17);
+  const out = silence(1.0);
+  let at = 0.01;
+  for (let i = 0; i < 8; i++) {
+    const len = r.range(0.05, 0.12);
+    const f = 420 * 2 ** (Math.floor(r() * 9) / 4);
+    mix(out, blip(f, len, { shape: i % 3 ? 'square' : 'tri', release: 0.012, bend: r.range(-0.4, 0.6) }), at, 0.6);
+    at += len * r.range(0.8, 1.15);
+  }
+  const s = new Osc();
+  const f = curve([[0, 160], [0.3, 390], [0.62, 240], [1, 420]]);
+  mix(out, render(1, (t) => s.saw(f(t)) * 0.12 * Math.min(1, t / 0.05, (1 - t) / 0.1)), 0, 1);
+  const [L, R] = reverb(out, { room: 0.5, wet: 0.14, tail: 0.2 });
+  return done([L, R], 0.5, { out: 0.06 });
+}
+
+/** The elves' alarm: sleigh bells and a tin horn. */
+function jingle() {
+  const out = silence(1.3);
+  const r = rng(421);
+  for (let i = 0; i < 9; i++) {
+    const f = r.range(2900, 4300);
+    mix(out, partials(0.3, [[f, 0.4, 16], [f * 1.41, 0.3, 20], [f * 2.17, 0.18, 26]]), i * 0.125, i % 2 ? 0.5 : 0.85);
+  }
+  [[67, 0, 0.16], [67, 0.18, 0.1], [74, 0.3, 0.5]].forEach(([m, t, d]) => mix(out, blip(midiHz(m), d, { shape: 'square', attack: 0.02, release: 0.08 }), t, 0.55));
+  const [L, R] = reverb(out, { room: 0.66, wet: 0.22, tail: 0.3 });
+  return done([L, R], 0.5, { out: 0.12 });
+}
+
+function zap() {
+  const a = new Osc(), b = new Osc(0.25);
+  const out = render(0.34, (t) => {
+    const f = 180 + 2600 * Math.exp(-t * 19);
+    return (a.saw(f) * 0.6 + b.sin(f * 1.5) * 0.6) * Math.exp(-t * 12) * Math.min(1, t / 0.002);
+  });
+  mix(out, noise(0.05, { type: 'hp', fc: 3000, amp: exp(70), seed: 431 }), 0, 0.5);
+  drive(out, 1.5);
+  return done([out], 0.5);
+}
+
+/** A swarm of small rotors: several detuned whines beating against each other. */
+function droneLoop() {
+  const voices = [212, 218, 227, 233, 241, 254];
+  const chs = loopBuffer(1, 0.2, (t, c) => {
+    let v = 0;
+    for (let i = 0; i < voices.length; i++) {
+      const wob = 1 + 0.3 * Math.sin(TAU * (3 + i) * t + i * 2 + c);
+      v += (Math.sin(TAU * voices[i] * t + i) + 0.6 * Math.sin(TAU * voices[i] * 2 * t + i * c) + 0.35 * Math.sin(TAU * voices[i] * 4 * t)) * wob * 0.16;
+    }
+    return v;
+  }, (seed) => noise(1.2, { type: 'bp', fc: 2400, q: 1.2, amp: () => 0.35, seed }), 441);
+  for (const c of chs) drive(c, 1.6);
+  normalize(chs, 0.5);
+  return { ch: chs, sr: SR, loop: true };
+}
+
+/** Reels: a ratchet that starts fast and runs out of breath, with a lever clunk in front. */
+function slotSpin() {
+  const out = silence(2.3);
+  mix(out, thump({ dur: 0.25, from: 190, to: 60, speed: 26, decay: 16 }), 0, 0.8);
+  mix(out, partials(0.25, [[840, 0.4, 24], [1310, 0.3, 30]]), 0.02, 0.8);
+  for (let t = 0.12, i = 0; t < 2.1; t += 0.034 + 0.05 * (t / 2.1) ** 3, i++) {
+    mix(out, partials(0.03, [[1700 + (i % 3) * 260, 0.6, 130], [3300, 0.3, 190]]), t, 0.5);
+    if (i % 4 === 0) mix(out, blip(midiHz(76 + [0, 4, 7, 12][(i / 4) % 4]), 0.07, { shape: 'square', release: 0.03 }), t, 0.22);
+  }
+  const [L, R] = reverb(out, { room: 0.4, wet: 0.1, tail: 0.1 });
+  return done([L, R], 0.5, { out: 0.08 });
+}
+
+/** A handful of coins hitting the pavement. */
+function coins(v) {
+  const st = stereoCopy(silence(0.9));
+  const r = rng(461 + v * 11);
+  for (let i = 0; i < 13; i++) {
+    const at = r() ** 1.4 * 0.6, f = r.range(2500, 4300), pan = r();
+    const ting = partials(0.22, [[f, 0.7, r.range(14, 26)], [f * 1.47, 0.4, 30], [f * 2.09, 0.25, 36]]);
+    mix(st[0], ting, at, (1 - pan * 0.7) * (1 - at));
+    mix(st[1], ting, at, (0.3 + pan * 0.7) * (1 - at));
+  }
+  return done(st, 0.42, { out: 0.1 });
+}
+
+/** Three of a kind: bells, a brass run up the scale and a long shower of coins. */
+function jackpot() {
+  const dur = 3.2;
+  const st = stereoCopy(silence(dur));
+  [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => st.forEach((c, k) => {
+    mix(c, brassNote(n, i === 6 ? 1.1 : 0.2).ch[k], i * 0.1, 0.7);
+    mix(c, blip(midiHz(n + 12), i === 6 ? 0.9 : 0.16, { shape: 'square', release: 0.12 }), i * 0.1 + k * 0.006, 0.3);
+  }));
+  for (let i = 0; i < 22; i++) {
+    const bell = partials(0.4, [[1865 * (i % 2 ? 1.122 : 1), 0.5, 9], [3140, 0.25, 14], [4710, 0.16, 18]]);
+    st.forEach((c, k) => mix(c, bell, 0.55 + i * 0.085, (k === i % 2 ? 0.5 : 0.25) * (1 - i / 30)));
+  }
+  for (let v = 0; v < 6; v++) { const c = coins(v).ch; mix(st[0], c[0], 0.6 + v * 0.36, 0.9); mix(st[1], c[1], 0.62 + v * 0.36, 0.9); }
+  return done(st, 0.72, { out: 0.4 });
+}
+
 // ---------------------------------------------------------------- table
 
 /** name -> { make(variant), variants, gap (min seconds between repeats), max (voices), jitter (pitch), pri } */
@@ -1014,6 +1128,14 @@ export const RECIPES = {
   splash: { make: splash, gap: 0.1, max: 3, jitter: 0.08, pri: 1 },
   tank_fire: { make: tankFire, gap: 0.07, max: 4, jitter: 0.07, pri: 2 },
   heli_loop: { make: heliLoop, gap: 0.2, max: 4, jitter: 0, pri: 1, loop: true },
+  siren: { make: siren, gap: 1.2, max: 2, jitter: 0.04, pri: 2 },
+  robot: { make: robot, variants: 3, gap: 0.2, max: 3, jitter: 0.08, pri: 2 },
+  jingle: { make: jingle, gap: 0.8, max: 2, jitter: 0.04, pri: 2 },
+  zap: { make: zap, gap: 0.05, max: 5, jitter: 0.08, pri: 1 },
+  drone_loop: { make: droneLoop, gap: 0.2, max: 3, jitter: 0, pri: 1, loop: true },
+  slot_spin: { make: slotSpin, gap: 0.2, max: 3, jitter: 0.02, pri: 4 },
+  coins: { make: coins, variants: 3, gap: 0.09, max: 4, jitter: 0.08, pri: 2 },
+  jackpot: { make: jackpot, gap: 0.5, max: 1, jitter: 0, pri: 6, duck: 0.6 },
   missile: { make: missile, gap: 0.08, max: 4, jitter: 0.08, pri: 2 },
   pickup: { make: pickup, gap: 0.06, max: 3, jitter: 0, pri: 3 },
   heal: { make: heal, gap: 0.15, max: 2, jitter: 0, pri: 3 },

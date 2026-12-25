@@ -121,7 +121,7 @@ export function createBrain(m, f, difficulty = 'normal') {
     }
     if (best && rng() < p.pickup) { goal = best; goalT = 4; return; }
     for (const u of m.military.units) {
-      if (u.kind === 'tank' && Math.hypot(u.pos.x - f.pos.x, u.pos.z - f.pos.z) < 45 && rng() < 0.2) { goal = u; goalT = 3; return; }
+      if (u.grab && Math.hypot(u.pos.x - f.pos.x, u.pos.z - f.pos.z) < 45 && rng() < 0.2) { goal = u; goalT = 3; return; }
     }
   }
 
@@ -247,7 +247,7 @@ export function createBrain(m, f, difficulty = 'normal') {
         const gx = goal.pos.x - f.pos.x, gz = goal.pos.z - f.pos.z;
         const gd = Math.hypot(gx, gz);
         moveDir(gx, gz);
-        if (goal.kind === 'tank' && gd < f.radius + 10) { cmd.grab = true; goal = null; }
+        if (goal.grab && gd < f.radius + 10) { cmd.grab = true; goal = null; }
         unstick(dt, gx, gz);
         return cmd;
       }

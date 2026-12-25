@@ -272,6 +272,7 @@ export function createCity(cityId, { scene, bus, fx, quality = 'high', night = f
     name: meta.name,
     night: dark,
     group,
+    props,
     /** Things in this city that take part in the fight (an avalanche, a gondola). Called every step while a round is on. */
     play: layout.play ? (dt, match) => layout.play(dt, match) : null,
     bounds: { minX: -ARENA_HALF, maxX: ARENA_HALF, minZ: -ARENA_HALF, maxZ: ARENA_HALF },

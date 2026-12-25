@@ -33,6 +33,7 @@ export const SFX = [
   'beam_start', 'beam_loop', 'sonic', 'projectile', 'vacuum_loop', 'charge',
   'crumble', 'collapse', 'explosion', 'glass', 'splash',
   'tank_fire', 'heli_loop', 'missile',
+  'siren', 'robot', 'jingle', 'zap', 'drone_loop', 'slot_spin', 'coins', 'jackpot',
   'pickup', 'heal', 'rage', 'ko',
   'ui_move', 'ui_select', 'ui_back', 'round', 'fight', 'win', 'lose',
 ];

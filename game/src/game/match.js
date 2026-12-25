@@ -11,6 +11,7 @@ import { createBrain, PROFILES } from './ai.js';
 import { createProjectiles } from './projectiles.js';
 import { createMilitary } from './military.js';
 import { createPickups } from './pickups.js';
+import { createJackpot } from './jackpot.js';
 
 const P = new THREE.Vector3();
 const D = new THREE.Vector3();
@@ -72,7 +73,7 @@ export class Match {
 
     this.fighters = [];
     this.bodies = [];
-    this.counts = { tanks: 0, helis: 0, collapses: 0, blocks: 0 };
+    this.counts = { tanks: 0, helis: 0, ground: 0, bosses: 0, jackpots: 0, collapses: 0, blocks: 0 };
     this.score = 0;
     this.destroyCombo = 0;
     this.destroyComboT = 0;
@@ -88,6 +89,7 @@ export class Match {
     this.military = createMilitary(this);
     this.projectiles = createProjectiles(this);
     this.pickups = createPickups(this);
+    this.jackpot = createJackpot(this);
 
     this.phase = 'setup';
     this.phaseT = 0;
@@ -100,7 +102,6 @@ export class Match {
     this.superF = null;
     this.timeScale = 1;
     this.dropT = 9;
-    this.spawnT = 3;
     this.alertStep = 0;
     this.results = null;
     this.cameraOverride = null;
@@ -121,6 +122,7 @@ export class Match {
     this.unsubscribe = [
       this.bus.on('building:collapse', (e) => this.onCollapse(e)),
       this.bus.on('block:destroy', (e) => { this.counts.blocks += e?.count || 1; }),
+      this.bus.on('slot:smash', (e) => this.jackpot.smash(e)),
     ];
 
     this.setupFighters();
@@ -211,6 +213,7 @@ export class Match {
     this.military.clear();
     this.projectiles.clear();
     this.pickups.clear();
+    this.jackpot.clear();
     this.marks.clear();
     for (const f of this.fighters) f.dispose();
     this.fighters.length = 0;
@@ -275,7 +278,7 @@ export class Match {
     if (r.score > 0 && this.mode === 'rampage' && this.phase === 'fight') {
       if (r.collapsed > 0) this.bumpCombo(r.collapsed * 3);
       else if (r.blocks > 0) this.bumpCombo(1);
-      const gained = Math.round(r.score * this.multiplier());
+      const gained = Math.round(r.score * this.multiplier() * this.magnetism());
       this.score += gained;
       this.pendingScore += gained;
       this.pendingScorePos.set(center.x, center.y + 9, center.z);
@@ -284,6 +287,22 @@ export class Match {
   }
 
   multiplier() { return Math.min(5, 1 + Math.floor(this.destroyCombo / 6) * 0.5); }
+
+  /** The coin magnet: half as much again on everything while anybody has one. */
+  magnetism() {
+    for (const f of this.fighters) if (f.magnetT > 0) return 1.5;
+    return 1;
+  }
+
+  /** Points that do not count as smashing anything (coins off the street). */
+  bonusScore(points) {
+    if (this.mode !== 'rampage' || this.phase !== 'fight') return;
+    const gained = Math.round(points * this.magnetism());
+    this.score += gained;
+    this.pendingScore += gained;
+    const f = this.fighters[0];
+    this.pendingScorePos.set(f.pos.x, f.pos.y + f.height + 4, f.pos.z);
+  }
 
   bumpCombo(n) {
     const before = this.multiplier();
@@ -300,7 +319,7 @@ export class Match {
   addScore(points, at, label = false) {
     if (this.mode !== 'rampage' || this.phase !== 'fight') return;
     this.bumpCombo(label ? 3 : 1);
-    const gained = Math.round(points * this.multiplier());
+    const gained = Math.round(points * this.multiplier() * this.magnetism());
     this.score += gained;
     if (at && label) {
       P.set(at.x, at.y + 10, at.z);
@@ -554,6 +573,7 @@ export class Match {
     this.military.clear();
     this.projectiles.clear();
     this.pickups.clear();
+    this.jackpot.clear();
     this.marks.clear();
     this.fx.clear();
     this.cameraDir.release(0);
@@ -620,10 +640,11 @@ export class Match {
         { label: 'Score', value: this.score },
         { label: 'Destroyed', value: `${Math.round(this.city.destructionPercent())}%` },
         { label: 'Buildings flattened', value: this.counts.collapses },
-        { label: 'Tanks wrecked', value: this.counts.tanks },
-        { label: 'Helicopters downed', value: this.counts.helis },
+        { label: this.military.response.flavor.stats.ground, value: this.counts.ground },
+        { label: this.military.response.flavor.stats.air, value: this.counts.helis },
         { label: 'Best destruction combo', value: this.maxDestroyCombo },
       );
+      if (this.counts.jackpots) stats.push({ label: 'Jackpots', value: this.counts.jackpots });
     } else {
       won = !!winner && (this.mode === 'story' ? winner.team === 0 : winner.human);
       if (this.mode === 'story') {
@@ -691,27 +712,11 @@ export class Match {
         this.pickups.airdrop(kinds[Math.floor(this.rng() * kinds.length)]);
       }
     }
-    let tanks = 0, helis = 0;
     if (this.mode === 'rampage') {
-      const t = this.elapsed;
-      tanks = t > 6 ? Math.min(6, 2 + Math.floor((t - 6) / 22)) : 0;
-      helis = t > 30 ? Math.min(4, 1 + Math.floor((t - 30) / 28)) : 0;
-      this.militaryRate = 0.85 + t / 150;
-      if (this.alertStep === 0 && t > 6) this.alert('THE ARMY IS HERE!');
-      else if (this.alertStep === 1 && t > 30) this.alert('AIR SUPPORT INBOUND!');
-      else if (this.alertStep === 2 && this.timer <= 30) this.alert('30 SECONDS!');
-      else if (this.alertStep === 3 && this.timer <= 10) this.alert('10 SECONDS!');
-    } else if (this.mode === 'story' && this.stage >= 2) {
-      tanks = this.stage === 3 ? 0 : this.elapsed > 8 ? 2 : 0;
-      helis = this.stage === 3 && this.elapsed > 10 ? 1 : 0;
-      this.militaryRate = 0.55;
+      if (this.alertStep === 0 && this.timer <= 30) this.alert('30 SECONDS!');
+      else if (this.alertStep === 1 && this.timer <= 10) this.alert('10 SECONDS!');
     }
-    this.spawnT -= dt;
-    if (this.spawnT <= 0) {
-      if (this.military.count('tank') < tanks) { this.military.spawn('tank'); this.spawnT = this.mode === 'rampage' ? 2.2 : 9; }
-      else if (this.military.count('heli') < helis) { this.military.spawn('heli'); this.spawnT = this.mode === 'rampage' ? 3.5 : 14; }
-      else this.spawnT = 1;
-    }
+    this.military.response.update(dt);
   }
 
   alert(text) {
@@ -792,6 +797,7 @@ export class Match {
     this.projectiles.update(dt);
     this.military.update(dt);
     this.pickups.update(dt);
+    this.jackpot.update(dt);
     if (fighting) this.city.play?.(dt, this);
 
     this.elapsed += fighting ? dt : 0;

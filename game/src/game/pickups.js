@@ -1,14 +1,16 @@
-// Bone = heal, fish = energy, catnip = rage, toy = a bit of everything (Shiloh's favourite). Parachuted in or shaken loose from collapsing buildings.
+// Bone = heal, fish = energy, catnip = rage, toy = a bit of everything (Shiloh's favourite). Slot machines add seven, bell,
+// cherry and magnet (buffs.js), and golden versions of anything after a jackpot. Parachuted in or shaken loose from collapsing buildings.
 import * as THREE from 'three';
 import { makePickup, PICKUP_COLORS } from './models.js';
+import { giveBuff } from './buffs.js';
 
 const P = new THREE.Vector3();
-const TYPES = ['bone', 'fish', 'catnip', 'toy'];
-const RANDOM = 3; // toys never turn up by accident
+const TYPES = ['bone', 'fish', 'catnip', 'toy', 'seven', 'bell', 'cherry', 'magnet'];
+const RANDOM = 3; // the rest never turn up by accident
 const LIFETIME = 24;
 const MAX = 5;
 
-const modelPool = { bone: [], fish: [], catnip: [], toy: [] };
+const modelPool = Object.fromEntries(TYPES.map((t) => [t, []]));
 
 export function createPickups(m) {
   const items = [];
@@ -21,13 +23,14 @@ export function createPickups(m) {
     items.splice(i, 1);
   }
 
-  function spawn(type, x, z, fromY = 110) {
+  function spawn(type, x, z, fromY = 110, gold = false) {
     if (items.length >= MAX) remove(0);
     const kind = TYPES.includes(type) ? type : TYPES[Math.floor(m.rng() * RANDOM)];
     const model = modelPool[kind].pop() || makePickup(kind);
-    const it = { type: kind, model, pos: new THREE.Vector3(x, fromY, z), age: 0, falling: true, taken: false };
+    const it = { type: kind, model, pos: new THREE.Vector3(x, fromY, z), age: 0, falling: true, taken: false, gold };
     model.group.position.copy(it.pos);
     model.group.visible = true;
+    model.group.scale.setScalar(gold ? 1.25 : 1);
     model.chute.visible = fromY > 40;
     m.scene.add(model.group);
     items.push(it);
@@ -54,11 +57,11 @@ export function createPickups(m) {
     const color = PICKUP_COLORS[it.type];
     P.set(f.pos.x, f.pos.y + f.height + 6, f.pos.z);
     if (it.type === 'bone') {
-      f.heal(0.22);
+      f.heal(it.gold ? 0.5 : 0.22);
       m.fx.text(P, '+HEALTH', { color, size: 1.5 });
       m.audio.sfx('heal', { pan: m.pan(f.pos) });
     } else if (it.type === 'fish') {
-      f.energy = Math.min(1, f.energy + 0.7);
+      f.energy = Math.min(1, f.energy + (it.gold ? 1 : 0.7));
       m.fx.text(P, '+ENERGY', { color, size: 1.5 });
       m.audio.sfx('pickup', { pan: m.pan(f.pos) });
     } else if (it.type === 'toy') {
@@ -72,8 +75,11 @@ export function createPickups(m) {
       }
       m.fx.text(P, f.id === 'shiloh' ? 'MINE!' : '+TOY', { color, size: 1.5 });
       m.audio.sfx('squeak', { pan: m.pan(f.pos) });
+    } else if (it.type !== 'catnip') {
+      m.fx.text(P, giveBuff(f, it.type, it.gold), { color, size: it.gold ? 2 : 1.6 });
+      m.audio.sfx('rage', { pan: m.pan(f.pos), volume: 0.45, pitch: 1.3 });
     } else {
-      f.addRage(0.55);
+      f.addRage(it.gold ? 1 : 0.55);
       m.fx.text(P, '+RAGE', { color, size: 1.5 });
       m.audio.sfx('pickup', { pan: m.pan(f.pos), pitch: 0.8 });
     }

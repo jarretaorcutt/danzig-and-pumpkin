@@ -482,7 +482,50 @@ export function createProjectiles(shared, textures, particles, Q = 1) {
         });
       };
     },
+
+    /** The city's own ammunition: blue robot bolts, foam, snowballs, corks and walnuts. */
+    bolt() {
+      const geo = keep(new THREE.CapsuleGeometry(0.42, 3.4, 4, 10).rotateX(Math.PI / 2));
+      const mat = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 2.6, 4.2) }));
+      const halo = glowSprite(0x38b0ff, 1.5, 7, 0.75);
+      return () => {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(geo, mat), halo());
+        return wake(g, 3, (x, y, z) => mote(x, y, z, 0, 1, 0.25, 0.3, 0.9, 1.8, 1));
+      };
+    },
+    foam: () => lump(0xffffff, 0x9fc4dc, 1.7, 0.24, 41, (x, y, z) => mote(x, y, z, 1, 0.9, 0.5, 1, 1.1, 1.2, 3, 1, 12)),
+    snowball: () => lump(0xe4f0fb, 0x7fb0dc, 1.9, 0.1, 42, (x, y, z) => { cloud(x, y, z, 1, 3, 0.6, 0.7, 0.78, 0.88, 0.5, 6); particles.puff(); }),
+    walnut: () => lump(0x8a5a30, 0xb07a3c, 1.7, 0.17, 43, (x, y, z) => { cloud(x, y, z, 0.8, 2, 0.4, 0.5, 0.42, 0.34, 0.4); particles.puff(); }),
+    cork() {
+      const parts = [
+        tinted(new THREE.CylinderGeometry(1.15, 0.85, 2.6, 16).rotateX(Math.PI / 2), 0xd0a060),
+        tinted(new THREE.CylinderGeometry(1.2, 1.12, 0.35, 16).rotateX(Math.PI / 2).translate(0, 0, 0.8), 0xb03028),
+      ];
+      const geo = keep(placed(parts.map((p) => [p, 0, 0, 0])));
+      for (const p of parts) p.dispose();
+      const mat = keep(rimMaterial({ vertexColors: true, roughness: 0.8, emissive: 0x201408 }, 0xffb060, 2.2));
+      return () => {
+        const g = new THREE.Group();
+        const spin = solid(geo, mat);
+        animate(spin, shared.time, (o, t) => o.rotation.set(t * 9, 0, 0));
+        g.add(spin);
+        return wake(g, 2.2, (x, y, z) => { cloud(x, y, z, 0.8, 2.2, 0.5, 0.8, 0.78, 0.74, 0.5); particles.puff(); });
+      };
+    },
   };
+
+  function lump(color, rim, radius, rough, seed, trail) {
+    const geo = keep(tinted(lumpy(radius, 4, rough, seed), color));
+    const mat = keep(rimMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x18202a }, rim, 2));
+    return () => {
+      const g = new THREE.Group();
+      const spin = solid(geo, mat);
+      animate(spin, shared.time, (o, t) => o.rotation.set(t * 6, t * 4, 0));
+      g.add(spin);
+      return wake(g, 2.2, trail);
+    };
+  }
 
   function make(type) {
     const key = builders[type] ? type : 'boulder';

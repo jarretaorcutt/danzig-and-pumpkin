@@ -62,10 +62,10 @@ export function createProjectiles(m) {
       vel.set(Math.sin(thrower.yaw) * 135, 16, Math.cos(thrower.yaw) * 135);
     }
     const tank = item.kind === 'tank';
-    const damage = tank ? 118 : clamp(item.damage || 90, 60, 130);
+    const damage = tank ? item.damage : clamp(item.damage || 90, 60, 130);
     spawn({
       type: item.kind, mesh: item.object, owner: thrower, pos: from, vel, gravity, radius: Math.max(3, item.half || 3),
-      ttl: 4, spin: 7, item, splash: 10, cityR: 12, cityPower: 92,
+      ttl: 4, spin: item.big ? 4 : 7, item, splash: item.big ? 17 : 10, cityR: 12, cityPower: 92,
       hit: { dmg: damage, kb: 105, lift: 44, stun: 0.6, hitstop: 0.12, shake: 2.8, knockdown: true, heavyFx: true, sfx: 'heavy' },
     });
   }
@@ -102,15 +102,35 @@ export function createProjectiles(m) {
         m.audio.sfx('explosion', { pan: m.pan(at), volume: 0.6, pitch: 1.25 });
         break;
       case 'tank':
-        m.fx.explosion(at, 2);
+        m.fx.explosion(at, p.item?.big ? 3 : 2);
         m.fx.fire(at, 1.4, 2.5);
-        m.fx.debris(at, { count: 18, color: 0x55603a, size: 1.1 });
+        m.fx.debris(at, { count: 18, color: p.item?.color ?? 0x55603a, size: 1.1 });
         m.audio.sfx('explosion', { pan: m.pan(at) });
         m.shake(3, 0.35);
         m.military.wrecked(p.item, owner);
         break;
+      case 'bolt':
+        m.fx.sparks(at, null, 0x50c0ff, 12);
+        break;
+      case 'foam':
+        m.fx.splash(at, 0.6);
+        m.audio.sfx('splash', { pan: m.pan(at), volume: 0.5 });
+        break;
+      case 'snowball':
+        m.fx.debris(at, { count: 12, color: 0xe8f4ff, size: p.radius * 0.45 });
+        m.fx.dust(at, p.radius * 0.8);
+        m.audio.sfx('crumble', { pan: m.pan(at), volume: 0.6, pitch: 1.4 });
+        break;
+      case 'cork':
+      case 'walnut':
+        m.fx.debris(at, { count: 10, color: p.type === 'cork' ? 0xc8985a : 0x7a4a26, size: 0.7 });
+        m.fx.dust(at, 1.2);
+        m.audio.sfx('crumble', { pan: m.pan(at), volume: 0.6, pitch: 1.6 });
+        break;
       case 'prop':
+        m.damager = owner; // whose slot machine it was
         m.city.releaseProp(p.item.prop, P.copy(at));
+        m.damager = null;
         m.fx.dust(at, 1.6);
         m.audio.sfx('crumble', { pan: m.pan(at) });
         m.shake(1.8, 0.24);

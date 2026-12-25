@@ -20,7 +20,7 @@ const LOOKAHEAD = 0.45;
 const MAX_VOICES = 28;
 const SFX_LEVEL = 0.92;
 const MUSIC_LEVEL = 0.42;
-const LOOP_LIFE = { beam_loop: 25, vacuum_loop: 25, heli_loop: 180 };
+const LOOP_LIFE = { beam_loop: 25, vacuum_loop: 25, heli_loop: 180, drone_loop: 180 };
 const DRUM_PAN = { h: 0.22, o: 0.22, r: 0.3, c: 0, t: -0.28, m: 0.04, l: 0.3, w: -0.3, q: 0.36, x: -0.12, p: 0, T: -0.1, k: 0, s: 0 };
 /** Menu and result tracks: nothing from a match should still be buzzing under these. */
 const QUIET_TRACKS = ['title', 'select', 'victory'];

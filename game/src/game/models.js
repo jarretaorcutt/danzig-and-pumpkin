@@ -2,9 +2,12 @@
 // Geometry and materials are built once and shared by every instance.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { vehicleSpares } from './vehicles.js';
+import { jackpotSpares } from './jackpot.js';
+import { makeShield } from './buffs.js';
 
 const cache = new Map();
-const once = (key, make) => {
+export const once = (key, make) => {
   let v = cache.get(key);
   if (!v) cache.set(key, (v = make()));
   return v;
@@ -16,7 +19,7 @@ const E = new THREE.Euler();
 const C = new THREE.Color();
 
 /** Transform a primitive, paint it with one colour and make it mergeable. */
-function part(geometry, color, [x, y, z] = [0, 0, 0], [rx, ry, rz] = [0, 0, 0], [sx, sy, sz] = [1, 1, 1]) {
+export function part(geometry, color, [x, y, z] = [0, 0, 0], [rx, ry, rz] = [0, 0, 0], [sx, sy, sz] = [1, 1, 1]) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   geometry.dispose();
   g.deleteAttribute('uv');
@@ -61,7 +64,7 @@ const lamp = (name, color, intensity = 3) => once(`mat-lamp-${name}`, () => new 
 
 // ---- tank -------------------------------------------------------------------------------------------
 /** An endless track seen from the side: a closed band round the wheels, plus its grousers. */
-function track(out, x, width, links) {
+export function track(out, x, width, links) {
   const path = [[-4.9, 0.2], [4.7, 0.2], [6.45, 1.35], [6.5, 1.95], [5.9, 2.4], [-6.0, 2.4], [-6.6, 1.9], [-6.5, 1.3]];
   const shape = new THREE.Shape(path.map(([z, y]) => new THREE.Vector2(z, y)));
   shape.holes.push(new THREE.Path(path.map(([z, y]) => new THREE.Vector2(z * 0.95, 1.3 + (y - 1.3) * 0.7)).reverse()));
@@ -76,10 +79,18 @@ function track(out, x, width, links) {
   }
 }
 
-function tankGeometry(low) {
-  return once(low ? 'tank-low' : 'tank', () => {
+/** Paint jobs: hull, dark, light and stripe. Everything else about the tank stays the same. */
+const TANK_PAINT = {
+  army: [0x6c7c3e, 0x46512c, 0x8a9a52, 0xe0c878],
+  lake: [0x5c7f8c, 0x2f4a56, 0xb8cdd0, 0xf0e6c8],
+  toy: [0xc8202c, 0x1c7a40, 0xe84a50, 0xf6d048],
+};
+
+function tankGeometry(low, skin) {
+  return once(`tank-${skin}${low ? '-low' : ''}`, () => {
     const hull = [], seg = low ? 8 : 16;
-    const olive = 0x6c7c3e, dark = 0x46512c, light = 0x8a9a52, rubber = 0x1d1e21, steel = 0x7b8076, sand = 0xe0c878, white = 0xf2efe2, wood = 0x8a6238;
+    const [olive, dark, light, sand] = TANK_PAINT[skin];
+    const rubber = 0x1d1e21, steel = 0x7b8076, white = 0xf2efe2, wood = 0x8a6238;
     for (const side of [-1, 1]) {
       const x = side * 3.15;
       track(hull, x, 1.9, low ? 12 : 44);
@@ -146,6 +157,13 @@ function tankGeometry(low) {
       for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; turret.push(part(box(0.24, 0.24, 0.16), 0x9fd0e0, [-0.95 + Math.sin(a) * 0.95, 2.5, -0.9 + Math.cos(a) * 0.95], [0, a, 0])); }
     }
 
+    if (skin === 'toy') {
+      // the elves' version winds up at the back and has a cork in the barrel
+      hull.push(part(cyl(0.25, 0.25, 2.2, 8), 0xc8962a, [0, 3.4, -6.9], [Math.PI / 2, 0, 0]), part(ball(0.6, 10, 8), 0xf2c040, [0, 3.4, -8.0]));
+      for (const side of [-1, 1]) hull.push(part(new THREE.TorusGeometry(1.1, 0.34, 8, 20), 0xf2c040, [side * 1.25, 3.4, -8.0]));
+      turret.push(part(cyl(0.62, 0.44, 1.1, 12), 0xd8a468, [0, 1.05, 9.8], [Math.PI / 2, 0, 0]));
+    }
+
     const lights = [];
     for (const side of [-1, 1]) lights.push(part(ball(0.36, 8, 6), 0xffffff, [side * 1.55, 3.5, 5.25], [0, 0, 0], [1, 0.85, 0.6]));
     return { hull: merge(hull), turret: merge(turret), lights: merge(lights) };
@@ -155,8 +173,8 @@ function tankGeometry(low) {
 export const TANK_SCALE = 1.12;
 
 /** Origin is at the vehicle's centre so it can be carried and spun; `halfHeight` sits it on the ground. */
-export function makeTank(quality) {
-  const g = tankGeometry(quality === 'low');
+export function makeTank(quality, skin = 'army') {
+  const g = tankGeometry(quality === 'low', skin);
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.position.y = -2.7;
@@ -173,10 +191,19 @@ export function makeTank(quality) {
 }
 
 // ---- helicopter --------------------------------------------------------------------------------------
-function heliGeometry(low) {
-  return once(low ? 'heli-low' : 'heli', () => {
+/** Paint jobs: fuselage, dark parts, markings. */
+const HELI_PAINT = {
+  army: [0x5f7080, 0x343c46, 0xff8a24],
+  lake: [0xf2f4f6, 0x1f6a4a, 0xe8b030],
+  ski: [0xd8202c, 0x2a2f38, 0xffffff],
+  toy: [0x1f8a48, 0xb01c28, 0xf6d048],
+};
+
+function heliGeometry(low, skin) {
+  return once(`heli-${skin}${low ? '-low' : ''}`, () => {
     const body = [];
-    const slate = 0x5f7080, dark = 0x343c46, black = 0x121417, orange = 0xff8a24, steel = 0x9aa2aa, white = 0xf0f2f4;
+    const [slate, dark, orange] = HELI_PAINT[skin];
+    const black = 0x121417, steel = 0x9aa2aa, white = 0xf0f2f4;
     const outline = [[0.01, -4.6], [1.0, -4.2], [1.75, -2.4], [2.25, 0.2], [2.2, 2.2], [1.7, 4.2], [0.95, 5.5], [0.01, 6.1]]
       .map(([r, y]) => new THREE.Vector2(r, y));
     body.push(part(new THREE.LatheGeometry(outline, low ? 12 : 16), slate, [0, 0, 0], [Math.PI / 2, 0, 0], [0.92, 1, 1.08]));
@@ -248,8 +275,8 @@ function heliGeometry(low) {
   });
 }
 
-export function makeHelicopter(quality) {
-  const g = heliGeometry(quality === 'low');
+export function makeHelicopter(quality, skin = 'army') {
+  const g = heliGeometry(quality === 'low', skin);
   const glassMat = once('mat-glass', () => new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.08, metalness: 0.85, emissive: 0x16466e, emissiveIntensity: 0.45,
   }));
@@ -275,7 +302,7 @@ export function makeHelicopter(quality) {
 }
 
 // ---- pickups -----------------------------------------------------------------------------------------
-export const PICKUP_COLORS = { bone: 0xff8a7a, fish: 0x48c8ff, catnip: 0x74ff62, toy: 0xff7ac0 };
+export const PICKUP_COLORS = { bone: 0xff8a7a, fish: 0x48c8ff, catnip: 0x74ff62, toy: 0xff7ac0, seven: 0xff3a3a, bell: 0xffd23c, cherry: 0xff3f9a, magnet: 0xa070ff };
 
 function pickupGeometry(type) {
   return once(`pickup-${type}`, () => {
@@ -302,6 +329,35 @@ function pickupGeometry(type) {
         parts.push(part(ball(0.44, 10, 8), 0xffffff, [2.0, 0.35, side * 0.6]));
         parts.push(part(ball(0.23, 8, 6), 0x0a0a12, [2.14, 0.37, side * 0.94]));
       }
+    } else if (type === 'seven') {
+      const s = new THREE.Shape();
+      s.moveTo(-1.9, 2.6); s.lineTo(1.9, 2.6); s.lineTo(1.9, 1.5); s.quadraticCurveTo(0.35, -0.2, 0.2, -2.6); s.lineTo(-1.2, -2.6); s.quadraticCurveTo(-0.9, -0.4, 0.45, 1.3); s.lineTo(-1.9, 1.3); s.closePath();
+      const cut = (depth, bevel) => new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: 0.14, bevelSegments: 2, curveSegments: 8 });
+      parts.push(part(cut(0.5, 0.34), 0xffd040, [0, 0, -0.25]));
+      for (const side of [-1, 1]) parts.push(part(cut(0.16, 0.05), 0xf01c28, [0, 0, side * 0.42 - 0.08]));
+    } else if (type === 'bell') {
+      const outline = [[0.02, 2.2], [0.75, 2.05], [1.25, 1.5], [1.45, 0.4], [1.65, -0.7], [2.2, -1.5], [2.35, -1.75], [2.2, -1.95], [1.9, -1.8]].reverse().map(([r, y]) => new THREE.Vector2(r, y));
+      parts.push(part(new THREE.LatheGeometry(outline, 26), 0xffc62c));
+      parts.push(part(new THREE.TorusGeometry(1.72, 0.12, 8, 26), 0xfff0a8, [0, -0.75, 0], [Math.PI / 2, 0, 0]));
+      parts.push(part(ball(0.55, 14, 10), 0xc87818, [0, -2.0, 0]));
+      parts.push(part(new THREE.TorusGeometry(0.42, 0.15, 8, 16), 0xc87818, [0, 2.5, 0]));
+      parts.push(part(ball(0.36, 10, 8), 0xf02838, [-0.55, 2.35, 0.3], [0, 0, 0.5], [1.6, 0.8, 0.7]), part(ball(0.36, 10, 8), 0xf02838, [0.55, 2.35, 0.3], [0, 0, -0.5], [1.6, 0.8, 0.7]));
+    } else if (type === 'cherry') {
+      for (const s of [-1, 1]) {
+        const at = s < 0 ? [-1.35, -1.2, 0] : [1.3, -0.7, 0.3];
+        parts.push(part(ball(1.25, 20, 14), 0xe8142c, at));
+        parts.push(part(ball(0.3, 10, 8), 0xffb0b8, [at[0] - 0.45, at[1] + 0.6, at[2] + 0.85]));
+        const stem = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(at[0], at[1] + 1.1, at[2]), new THREE.Vector3(at[0] * 0.7, 1.4, 0), new THREE.Vector3(0.5, 2.5, 0)), 10, 0.13, 6);
+        parts.push(part(stem, 0x4a8a2a));
+      }
+      parts.push(part(ball(1, 14, 8), 0x3fae3a, [-0.55, 2.35, 0], [0, 0, 0.35], [1.25, 0.5, 0.18]));
+    } else if (type === 'magnet') {
+      parts.push(part(new THREE.TorusGeometry(1.5, 0.62, 12, 24, Math.PI), 0x8a48e8, [0, 0.5, 0]));
+      for (const s of [-1, 1]) {
+        parts.push(part(cyl(0.62, 0.62, 1.5, 14), 0x8a48e8, [s * 1.5, -0.25, 0]));
+        parts.push(part(cyl(0.64, 0.64, 0.95, 14), 0xe8ecf4, [s * 1.5, -1.45, 0]));
+      }
+      parts.push(part(cyl(0.7, 0.7, 0.16, 18), 0xffd040, [0, -2.3, 0], [Math.PI / 2, 0, 0.2]), part(cyl(0.5, 0.5, 0.16, 18), 0xffd040, [0.3, -0.9, 0.2], [Math.PI / 2, 0.4, 0]));
     } else if (type === 'toy') {
       // a rattle leaning on a red ball
       parts.push(part(ball(1.7, 20, 14), 0xe83038, [1.1, -0.9, 0]));
@@ -403,7 +459,7 @@ export function makePickup(type) {
   const group = new THREE.Group();
   const mat = once(`mat-pickup-${type}`, () => new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.42, metalness: 0.05,
-    emissive: color, emissiveIntensity: type === 'bone' ? 0.16 : 0.26,
+    emissive: color, emissiveIntensity: type === 'bone' ? 0.16 : ['fish', 'catnip', 'toy'].includes(type) ? 0.26 : 0.09,
   }));
   const item = new THREE.Mesh(pickupGeometry(type), mat);
   item.scale.setScalar(type === 'bone' ? 1.2 : 1.25);
@@ -465,7 +521,7 @@ export function makeSpares(quality) {
     const g = new THREE.Group(), geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3));
     g.name = 'spares';
     const add = (o) => g.add(o.isObject3D ? o : o.group);
-    add(makeTank(quality)); add(makeHelicopter(quality)); add(makeCouch()); add(makeMark('ring')); add(makeMark('line'));
+    add(makeTank(quality)); add(makeHelicopter(quality)); vehicleSpares(quality).forEach(add); jackpotSpares().forEach(add); add(makeShield()); add(makeCouch()); add(makeMark('ring')); add(makeMark('line'));
     for (const type of Object.keys(PICKUP_COLORS)) add(makePickup(type));
     // plain toys and props carried by the pets
     for (const o of [{}, { side: THREE.DoubleSide }, { vertexColors: true }, { transparent: true }]) {

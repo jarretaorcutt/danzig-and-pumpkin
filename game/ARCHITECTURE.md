@@ -96,7 +96,7 @@ dispose()                                       // remove everything it added; r
 ```
 - The city adds its own lights, sky, weather, fog and background, and sets `scene.userData.look`
   ([below](#sceneuserdatalook)). Shadows: monsters cast, ground and roofs receive.
-- Emits `building:collapse {position,size}`, `block:destroy {position,count}`, `prop:destroy {position,type}`,
+- Emits `building:collapse {position,size}`, `block:destroy {position,count}`, `prop:destroy {position,type}`, `slot:smash {position,yaw}`,
   and drives collapse dust/debris itself through `fx`.
 
 ## fx/index.js
@@ -332,7 +332,7 @@ per particle on the CPU.
 - Boot: loading screen, prewarm, title with a live 3D attract scene behind it.
 - **Versus**: best of 3 rounds, 99 s. **Free-for-all**: 3-4 monsters, last one standing. **Story**: the `STORY`
   ladder with intro cards, retry on loss, finale with the other pet as an ally (team 0). **Rampage**: 120 s of
-  demolition for score, 1-2 players, escalating tanks and helicopters, combo multiplier, hi score in localStorage.
+  demolition for score, 1-2 players, an escalating response, combo multiplier, hi score in localStorage.
 - Combat: three-hit light combo, smash (knockdown), air slam, dash attack, block, grab -> pummel -> throw (also
   breaks block), pick up and throw tanks/cars/props, hit-stop and camera shake on hits, knockback that sends
   monsters crashing THROUGH buildings (call city.damage along the path), knockdown + getup invulnerability,
@@ -340,6 +340,17 @@ per particle on the CPU.
 - Rampage feel: jump at a wall to **climb** it, punch chunks out while hanging on, leap off, ride it down when it
   collapses; stand and fight on rooftops.
 - Pickups (bone = heal, fish = energy, catnip = rage) from the sky and from collapsed buildings.
+- **The response** (`response.js`): four levels in rampage (patrol cars and barricades, armoured trucks and a van, tanks and
+  helicopters, something big and silly), three lighter ones in story stages 3 to 5. Destruction, score and time push it up, never
+  faster than one step per 12 s; each step shows a banner, sounds, and emits `news {type:'response', value: level}`.
+  `flavors.js` dresses the same seven kinds (`patrol barrier truck van tank heli boss`) for every city: models, banners, sounds and
+  the names in the results. `vehicles.js` builds the models, `military.js` makes them fight, break and be thrown. Look at them with
+  `node test/vehicles.mjs` (turntable) and `node test/response-shots.mjs` (in the cities).
+- **Slot machines** (`jackpot.js`): `C.props.add('slot', x, z, { yaw })` places one, before or after `finalize()`. Smashed or thrown,
+  its reels spin and it pays coins and one power-up; three of a kind (18%) is a jackpot: coin rain, 3000 points, two golden
+  power-ups, `news {type:'jackpot', who, position, value: symbol}`. The power-ups only machines give live in `buffs.js`: seven
+  (double damage), bell (shield), cherry (free special), magnet (rampage only: pulls coins, score x1.5).
+  Pictures: `node test/slot-shots.mjs`; rules: `node test/engine-response.mjs`.
 - CPU AI with three difficulties that actually fights: approaches, combos, blocks, grabs, uses specials from
   range, grabs pickups, climbs now and then, and is beatable on normal by a first-timer who mashes a bit.
 - Camera: dynamic arena camera that keeps every human-relevant monster in frame and never ends up inside a

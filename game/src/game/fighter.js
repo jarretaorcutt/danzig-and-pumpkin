@@ -5,6 +5,7 @@ import { rosterById } from '../monsters/roster.js';
 import { ARENA_HALF, GRAVITY, HIT_T, RELEASE_T } from '../core/constants.js';
 import { clamp, clamp01, dampAngle, turnToward, wrapAngle, yawOf, lerp, smooth } from '../core/math.js';
 import { MOVES, TUNING } from './moves.js';
+import { clearBuffs, soak, tickBuffs } from './buffs.js';
 import { applyHit, strikeArc, strikeRadius, isEnemy, targetable, inArc } from './combat.js';
 import { createSpecial, createUltimate } from './powers.js';
 
@@ -74,6 +75,7 @@ export class Fighter {
 
   /** Full round reset. */
   reset(spawn, faceTarget) {
+    clearBuffs(this);
     this.exit(this.state, 'free');
     this.setRaging(false);
     this.state = 'free';
@@ -127,6 +129,7 @@ export class Fighter {
   }
 
   dispose() {
+    clearBuffs(this);
     this.exit(this.state, 'free');
     this.setRaging(false);
     this.model.dispose();
@@ -136,7 +139,7 @@ export class Fighter {
   get alive() { return this.hp > 0 && !this.removed; }
   get actionName() { return this.state === 'attack' && this.move ? this.move.name : this.state; }
 
-  powerMul() { return this.def.stats.power * this.powerScale * (this.raging ? 1.12 : 1); }
+  powerMul() { return this.def.stats.power * this.powerScale * (this.raging ? 1.12 : 1) * (this.powerT > 0 ? 2 : 1); }
 
   play(anim, duration, fade = 0.1) {
     this.model.play(anim, duration ? { duration, fade } : { fade });
@@ -220,17 +223,17 @@ export class Fighter {
   // ---- queries ------------------------------------------------------------------------------------
   nearestEnemy(range = Infinity, cone = Math.PI * 2, yaw = this.yaw, includeUnits = false) {
     let best = null, bestScore = Infinity;
-    const test = (e, radius) => {
+    const test = (e, radius, far = 1) => {
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z;
       const d = Math.hypot(dx, dz);
       if (d - radius > range) return;
       const off = Math.abs(wrapAngle(yawOf(dx, dz) - yaw));
       if (off > cone / 2 && d > this.radius + radius + 3) return;
-      const score = d * (1 + off * 0.5);
+      const score = d * (1 + off * 0.5) * far;
       if (score < bestScore) { bestScore = score; best = e; }
     };
     for (const f of this.m.fighters) if (isEnemy(this, f) && f.alive && f.state !== 'down') test(f, f.radius);
-    if (includeUnits) for (const u of this.m.military.units) if (u.alive) test(u, u.radius);
+    if (includeUnits) for (const u of this.m.military.units) if (u.alive && !u.minor) test(u, u.radius, u.kind === 'patrol' ? 1.5 : 1);
     return best;
   }
 
@@ -253,6 +256,7 @@ export class Fighter {
 
   // ---- damage -------------------------------------------------------------------------------------
   takeDamage(amount, attacker, blocked) {
+    amount = soak(this, amount);
     if (this.m.mode === 'attract') amount = Math.min(amount, Math.max(0, this.hp - this.maxHp * 0.4));
     else amount = Math.min(amount, this.hp);
     this.hp -= amount;
@@ -445,7 +449,8 @@ export class Fighter {
   }
 
   startSpecial() {
-    this.energy = clamp01(this.energy - TUNING.specialCost);
+    if (this.freeSpecials > 0) this.freeSpecials--;
+    else this.energy = clamp01(this.energy - TUNING.specialCost);
     this.setState('special');
     this.action = createSpecial(this);
   }
@@ -871,7 +876,7 @@ export class Fighter {
       return true;
     }
     for (const u of m.military.units) {
-      if (!u.alive || u.kind !== 'tank') continue;
+      if (!u.alive || !u.grab) continue;
       if (!inArc(this, u.pos.x, u.pos.y - u.height / 2, u.pos.z, u.radius, u.height, reach + 4, 2.8)) continue;
       this.startCarry(m.military.take(u));
       return true;
@@ -889,7 +894,7 @@ export class Fighter {
     this.carried = item;
     this.m.scene.add(item.object);
     const box = new THREE.Box3().setFromObject(item.object);
-    item.half = clamp((box.max.y - box.min.y) / 2 || 3, 1.5, 9);
+    item.half = item.hold || clamp((box.max.y - box.min.y) / 2 || 3, 1.5, 9);
     this.setState('carry');
     this.play('carryIdle', undefined, 0.16);
     this.m.audio.sfx('grab', { pan: this.m.pan(this.pos), pitch: 0.75 });
@@ -1207,6 +1212,7 @@ export class Fighter {
   }
 
   tickTimers(dt) {
+    tickBuffs(this, dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.dashCd > 0) this.dashCd -= dt;
     if (this.climbCd > 0) this.climbCd -= dt;
