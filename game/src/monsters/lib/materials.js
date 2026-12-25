@@ -177,7 +177,7 @@ const COATS = { scales: [1, 0.16], shell: [0.65, 0.14], metal: [0.6, 0.18] };
 export function createBodyMaterial(opts = {}) {
   const {
     pattern = 'fur', bump = 0.05, rim = 0xaabbff, rimStrength = 0.3, rimPower = 2.6,
-    fill = 0x1a1c28, ground = 0x0c0806, transparent = false, opacity = 1, edge = 0x000000, coated = true,
+    fill = 0x1a1c28, ground = 0x0c0806, transparent = false, opacity = 1, edge = 0x000000, coated = true, metalBump = 1,
   } = opts;
   const lacquer = !transparent && coated ? COATS[pattern] : null;
   const mat = new (lacquer ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
@@ -200,6 +200,8 @@ export function createBodyMaterial(opts = {}) {
     uRageColor: { value: new THREE.Color(0xff3018) },
     uGlow: { value: 1 },
     uBump: { value: bump },
+    uMetalBump: { value: metalBump }, // how much of the skin's relief shows on bare metal
+    uHot: { value: new THREE.Vector4(0.62, 0, 0.012, 0) }, // rgb = colour that lamps (emissive over 0.8) turn to, w = how far
   };
   const id = PATTERN[pattern] ?? 0;
   patchBody(mat, uniforms, id, false, coated);
@@ -258,7 +260,8 @@ varying vec3 vSurf;
 varying vec3 vBind;
 uniform vec3 uRimColor, uFill, uGround, uFlashColor, uRageColor, uGuardColor;
 uniform vec3 uEdge;
-uniform float uRimStrength, uRimPower, uFlash, uRage, uGuard, uGlow, uBump;
+uniform float uRimStrength, uRimPower, uFlash, uRage, uGuard, uGlow, uBump, uMetalBump;
+uniform vec4 uHot;
 #ifdef MFUR
 uniform highp sampler3D uStrands;
 uniform float uFurDensity, uFurStep, uClump, uFurRoot, uSheen, uThrough;
@@ -282,6 +285,9 @@ vec2 mpat = mpattern(vBind);
 #endif
 float mskin = mfade * (1.0 - smoothstep(0.013, 0.02, vSurf.z));
 diffuseColor.rgb *= mix(vec3(1.0), mpat.y * mtint, mskin);
+float mlamp = uHot.w * step(0.8, vSurf.z);
+vec3 mlight = mix(vColor.rgb, uHot.rgb * max(vColor.r, max(vColor.g, vColor.b)), mlamp);
+diffuseColor.rgb = mix(diffuseColor.rgb, uHot.rgb, mlamp);
 diffuseColor.rgb *= 1.0 - uFlash * 0.65;`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vSurf.x * mix(1.0, vSurf.y > 0.6 ? max(mgloss, 1.0) : mgloss, mskin), 0.05, 1.0);`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vSurf.y;`)
@@ -295,7 +301,7 @@ diffuseColor.rgb *= 1.0 - uFlash * 0.65;`)
   // strands lean and scatter: soften the clay normal toward the comb direction
   normal = normalize(normal + vComb * 0.28 + (vec3(strand.g, clump.g, fract(strand.g * 7.3)) - 0.5) * 0.26);
 #else
-  float hh = mpat.x * uBump * mfade;
+  float hh = mpat.x * uBump * mfade * (vSurf.y > 0.6 ? uMetalBump : 1.0);
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 R1 = cross(sy, normal), R2 = cross(normal, sx);
   float det = dot(sx, R1);
@@ -311,7 +317,7 @@ diffuseColor.rgb *= 1.0 - uFlash * 0.65;`)
   vec3 wN = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
   float fr = pow(max(1.0 - ndv, 1e-4), uRimPower);
   float upb = 0.5 + 0.5 * clamp(wN.y * 0.8 + 0.6, 0.0, 1.0);
-  totalEmissiveRadiance += vColor.rgb * vSurf.z * uGlow;
+  totalEmissiveRadiance += mlight * vSurf.z * uGlow;
   totalEmissiveRadiance += uRimColor * fr * uRimStrength * upb;
   totalEmissiveRadiance += diffuseColor.rgb * mix(uGround, uFill, wN.y * 0.5 + 0.5) * 2.0;
   {

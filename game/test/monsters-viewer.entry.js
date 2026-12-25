@@ -91,6 +91,7 @@ function setup(pw, ph) {
 function pose(m, panel) {
   const { anim = 'idle', t = 0.3, speed = 0, vy = 0 } = panel;
   m.setRage(!!panel.rage);
+  m.reboot = panel.reboot ?? 0; // Clawdius with his armour open
   m.play('idle', { fade: 0 });
   const rs = { speed, vy, grounded: true };
   for (let i = 0; i < 30; i++) m.update(1 / 60, rs);

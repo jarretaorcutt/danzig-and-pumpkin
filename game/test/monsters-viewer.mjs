@@ -1,5 +1,5 @@
 // Build the monster viewer and write contact sheets.
-//   node test/monsters-viewer.mjs <set> [id ...]      set: turn | face | anims1 | anims2 | anims3 | lineup
+//   node test/monsters-viewer.mjs <set> [id ...]      set: turn | face | cyborg | anims1 | anims2 | anims3 | lineup
 //   add --no-build to reuse the last bundle
 import { execFileSync } from 'node:child_process';
 import { open } from './harness.mjs';
@@ -32,6 +32,11 @@ for (const id of list === 'all' ? ALL : list) {
     const panels = [];
     for (const env of ['night', 'sunset']) for (const yaw of [0, -35, -90, 160]) panels.push({ id, env, yaw, anim: 'idle', t: 0.4 });
     sheets.push({ name: `turn-${id}`, spec: { panels, cols: 4, pw: 420, ph: 500 } });
+  } else if (set === 'cyborg') {
+    // the machine side up close, then rebooted
+    const panels = [];
+    for (const reboot of [0, 1]) for (const yaw of [15, 50, 100]) panels.push({ id, env: reboot ? 'night' : 'sunset', yaw, anim: 'idle', t: 0.4, reboot, zoom: 0.86 });
+    sheets.push({ name: `cyborg-${id}`, spec: { panels, cols: 3, pw: 560, ph: 500 } });
   } else if (set === 'face') {
     const panels = [];
     for (const env of ['night', 'sunset']) for (const yaw of [0, -35, -75]) panels.push({ id, env, yaw, anim: 'idle', t: 0.4, view: 'face' });
