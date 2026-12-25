@@ -29,6 +29,17 @@ const VIEWS = {
     coit: [90, 45, -20, 172, 30, -104],
     ferry: [-20, 38, -116, 12, 26, -200],
     west: [120, 80, 60, -200, 40, -60],
+    lombard: [-122, 40, 30, -186, 6, 90, 50],
+    sealions: [150, 14, -180, 182, 0, -226, 50],
+    alcatraz: [120, 40, -150, 196, 26, -368, 30],
+    cloud: [-120, 34, -30, -182, 24, -116, 50],
+    lab: [92, 30, -8, 184, 20, -24, 50],
+    robots: [-48, 9, 58, -14, 5, 20, 50],
+    loop: [-92, 20, -36, -118, 2, -62, 50],
+    ads: [0, 24, -40, 6, 46, 160, 62],
+    freeway: [-150, 60, 60, -300, 34, -120, 55],
+    fog: [10, 62, 140, 0, 34, -60],
+    fogeye: [-70, 26, 22, 30, 24, -40, 55],
   },
   tahoe: {
     main: [0, 62, 138, 0, 30, -40],
@@ -59,6 +70,8 @@ for (const name of names) {
   if (name.startsWith('preview')) {
     await t.page.evaluate((s) => window.__w.preview(s), Number(name.slice(7) || 0));
   } else {
+    // the San Francisco fog comes in half a minute into a round
+    if (name === 'fog') await t.page.evaluate(() => { window.__w.city.play(30, null); window.__w.step(600, 1 / 30, false); });
     await t.page.evaluate((v) => window.__w.view(...v), VIEWS[city][name]);
   }
   await t.shot(`test/out/world-${city}${night ? '-night' : ''}-${name}.png`);
