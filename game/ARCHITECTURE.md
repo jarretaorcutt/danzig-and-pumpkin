@@ -320,6 +320,7 @@ per particle on the CPU.
 ### Sky, fog and windows
 - `sky.js`: `skyMesh` (stars, moon or sun, marched clouds, aurora), `mountainRing`, `FogBanks`. `installHeightFog()`
   patches three.js's fog chunks once, before any material compiles; `setHeightFog(theme.mist)` sets it per city.
+  On low nothing is marched: clouds, milky way and northern lights come from small pictures made on the CPU, one tap each.
 - `facade.js`: one material for every building. Rooms are traced in the window's own shader (interior mapping), so they
   add no geometry.
 - `game/stage.js`: the select-screen backdrop, with a mirrored floor on high.

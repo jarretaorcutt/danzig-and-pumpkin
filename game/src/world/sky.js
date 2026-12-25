@@ -100,9 +100,114 @@ export function setHeightFog(o) {
 
 // ---------------------------------------------------------------------------- sky dome
 
+/** Bilinear read of channel `ch` of a tiling n x n picture (n a power of two) at texel (x, y). */
+function readTile(a, n, stride, x, y, ch = 0) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, w = n - 1;
+  const x0 = (ix & w) * stride + ch, x1 = ((ix + 1) & w) * stride + ch, y0 = (iy & w) * n * stride, y1 = ((iy + 1) & w) * n * stride;
+  const p = a[y0 + x0] + (a[y0 + x1] - a[y0 + x0]) * fx, q = a[y1 + x0] + (a[y1 + x1] - a[y1 + x0]) * fx;
+  return p + (q - p) * fy;
+}
+const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+let riverTex = null;
+/** Low quality: the milky way seen from below, painted once (square root of the light). a = how deep inside the band. */
+function milkyWay() {
+  if (riverTex) return riverTex;
+  const N = 512, src = noiseTexture().image.data, px = new Uint8Array(N * N * 4);
+  const mn = new THREE.Vector3(0.62, 0.42, 0.55).normalize(), m1 = new THREE.Vector3().crossVectors(mn, new THREE.Vector3(0, 1, 0)).normalize(), m2 = new THREE.Vector3().crossVectors(mn, m1);
+  const d = new THREE.Vector3(), noise = (u, v, ch) => readTile(src, 256, 4, u * 256 - 0.5, v * 256 - 0.5, ch) / 255;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const sx = ((x + 0.5) / N) * 2 - 1, sy = ((y + 0.5) / N) * 2 - 1, r2 = sx * sx + sy * sy, o = (y * N + x) * 4;
+    if (r2 > 1) continue;
+    d.set(2 * sx, 1 - r2, 2 * sy).divideScalar(1 + r2);
+    const u = Math.atan2(d.dot(m2), d.dot(m1)) / 6.2831853, v = d.dot(mn);
+    const wob = v + (noise(u * 3, v * 0.9, 0) - 0.5) * 0.16, w2 = wob * wob, band = Math.exp(-w2 * 26);
+    const fine = noise(u * 11, v * 3.1, 0), lane = smoothstep(0.42, 0.72, noise(u * 3, v * 0.9, 2) * 0.6 + noise(u * 11, v * 3.1, 2) * 0.4) * Math.exp(-w2 * 160);
+    const k = (0.25 + 1.2 * fine * noise(u * 3, v * 0.9, 1)) * band * (1 - 0.8 * lane) * smoothstep(0.04, 0.34, d.y) * 0.85, core = Math.exp(-w2 * 90);
+    px[o] = Math.sqrt((0.10 + 0.24 * core) * k) * 255; px[o + 1] = Math.sqrt((0.12 + 0.12 * core) * k) * 255; px[o + 2] = Math.sqrt((0.30 + 0.02 * core) * k) * 255; px[o + 3] = band * 255;
+  }
+  riverTex = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  riverTex.magFilter = riverTex.minFilter = THREE.LinearFilter;
+  riverTex.needsUpdate = true;
+  return riverTex;
+}
+
+const COLUMNS = 2048, CURTAINS = 2;
+let curtainTex = null;
+/**
+ * Low quality: where the northern lights hang at time `now`, per compass direction, by the same formulas as
+ * auroraCurtains(). r = height of the hem, g = brightness of the ray, b = how much curtain there is.
+ */
+function curtains(now) {
+  if (!curtainTex) {
+    curtainTex = new THREE.DataTexture(new Uint16Array(COLUMNS * CURTAINS * 4), COLUMNS, CURTAINS, THREE.RGBAFormat, THREE.HalfFloatType);
+    curtainTex.wrapS = THREE.RepeatWrapping;
+    curtainTex.magFilter = curtainTex.minFilter = THREE.LinearFilter;
+  }
+  const src = noiseTexture().image.data, out = curtainTex.image.data, half = THREE.DataUtils.toHalfFloat;
+  const noise = (u, v, ch) => readTile(src, 256, 4, u * 256 - 0.5, v * 256 - 0.5, ch) / 255;
+  for (let k = 0, o = 0; k < CURTAINS; k++) {
+    const t = now * (1 + 0.3 * k);
+    for (let i = 0; i < COLUMNS; i++, o += 4) {
+      const az = (i + 0.5) / COLUMNS, w = az * 6.2831853;
+      const x = az + 0.022 * Math.sin(w * 9 + t * 0.16 + k * 2) + 0.012 * Math.sin(w * 21 - t * 0.23 + k);
+      const ray = noise(x * 11 - t * 0.0021, k * 0.37 + t * 0.0009, 3);
+      out[o] = half(0.17 + 0.105 * k + (noise(x * 2 + t * 0.0012, k * 0.31 + 0.1, 0) - 0.5) * 0.5 + 0.03 * Math.sin(w * 5 + t * 0.12 + k * 1.7));
+      out[o + 1] = half(0.12 + 3.4 * ray * ray * noise(x * 5 + t * 0.003, k * 0.23 + 0.5, 1));
+      out[o + 2] = half(smoothstep(0.42, 0.62, noise(x * 2 - t * 0.0008, k * 0.41 + 0.7, 1)));
+    }
+  }
+  curtainTex.needsUpdate = true;
+  return curtainTex;
+}
+
+const cloudTiles = new Map();
+/**
+ * Low quality: the cloud layer worked out once into a tiling texture, so the sky reads it with one tap per pixel
+ * instead of marching. r = light, g = underside colour, b = dark colour, all already weighted by how much cloud there is.
+ */
+function cloudTile(cover, L) {
+  const id = `${cover}:${L.x.toFixed(3)}:${L.z.toFixed(3)}`;
+  if (cloudTiles.has(id)) return cloudTiles.get(id);
+  const N = 512, STEPS = 8, M = 256, src = noiseTexture().image.data, c = new Float32Array(N * N), px = new Uint8Array(N * N * 4);
+  // the fine noise repeats four times across the tile, so soften it first
+  const F = M / 4, fine = new Float32Array(F * F);
+  for (let i = 0; i < M * M; i++) fine[(((i / M) | 0) >> 2) * F + ((i % M) >> 2)] += src[i * 4 + 1] / 4080;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    c[y * N + x] = readTile(src, M, 4, (x * M) / N, (y * M) / N) / 255 * 0.66 + readTile(fine, F, 1, (x * F * 4) / N, (y * F * 4) / N) * 0.34;
+  }
+  const sx = Math.round(L.x * 0.034 * N), sz = Math.round(L.z * 0.034 * N), wrap = N - 1;
+  const layers = Array.from({ length: STEPS }, (_, i) => {
+    const f = (i + 0.5) / STEPS;
+    return { thr: 1 - cover + 0.17 * f * f + 0.1 * (1 - smoothstep(0, 0.25, f)), dark: smoothstep(0, 0.7, f) };
+  });
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const o = y * N + x, here = c[o], toLight = c[((y + sz) & wrap) * N + ((x + sx) & wrap)];
+    let T = 1, lit = 0, under = 0, dark = 0;
+    for (const l of layers) {
+      const den = here - l.thr;
+      if (den <= 0) continue;
+      const a = 1 - Math.exp((-den * 90) / STEPS), k = T * a;
+      lit += k * Math.exp(-Math.max(0, toLight - l.thr + 0.03) * 11);
+      under += k * (1 - l.dark);
+      dark += k * l.dark;
+      T *= 1 - a;
+    }
+    px[o * 4] = lit * 255; px[o * 4 + 1] = under * 255; px[o * 4 + 2] = dark * 255; px[o * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  cloudTiles.set(id, tex);
+  return tex;
+}
+
 export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8), moonSize = 0.05, mid = 0x3a2458, low = 0x120c2a, clouds = {}, aurora = 0, glowA = 0x000000, glowB = 0x000000, quality = 'high' } = {}) {
   const q = quality === 'high' ? 2 : quality === 'low' ? 0 : 1;
-  const defines = { CLOUD_STEPS: [4, 9, 14][q], AURORA_LAYERS: [2, 3, 3][q] };
+  const defines = q ? { CLOUD_STEPS: [0, 9, 14][q], AURORA_LAYERS: 3 } : { LOW_SKY: 1, AURORA_LAYERS: CURTAINS };
   if (night) defines.NIGHT = 1;
   if (aurora) defines.AURORA = 1;
   const col = (v) => ({ value: new THREE.Color(v) });
@@ -117,6 +222,9 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
       uMoonDir: { value: moonDir.clone().normalize() }, uMoonSize: { value: moonSize },
       uMid: col(mid), uLow: col(low), uGlowA: col(glowA), uGlowB: col(glowB), uAurora: { value: aurora },
       uCover: { value: clouds.cover ?? 0.45 }, uLit: col(clouds.lit ?? 0xffffff), uDark: col(clouds.dark ?? 0x202040), uUnder: col(clouds.under ?? 0x402040),
+      ...(q ? {} : { uClouds: { value: cloudTile(clouds.cover ?? 0.45, night ? moonDir.clone().normalize() : U.uSunDir.value) } }),
+      ...(q || !night ? {} : { uRiver: { value: milkyWay() } }),
+      ...(q || !aurora ? {} : { uCurtains: { value: curtains(U.uTime.value) } }),
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -137,6 +245,16 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
       }
       vec4 nz(vec2 p, float lod) { return textureLod(uNoise, p, lod); }
 
+      #ifdef LOW_SKY
+      // the same clouds from cloudTile(): one tap, still drifting
+      uniform sampler2D uClouds, uRiver;
+      vec4 cloudMarch(vec3 d, vec3 L, float dither) {
+        vec3 k = texture2D(uClouds, d.xz / (d.y + 0.07) * 0.195 + vec2(uTime * 0.0011, uTime * 0.0004)).rgb;
+        float ph = max(dot(d, L), 0.0), p5 = ph * ph; p5 *= p5 * ph;
+        float p20 = p5 * p5; p20 *= p20;
+        return vec4(uLit * k.r * (0.75 + 1.1 * p5 + 0.9 * p20 * p20) + uUnder * k.g + uDark * k.b, k.g + k.b);
+      }
+      #else
       // a slab of cloud stepped front to back, each step lit by how much cloud lies toward the light
       vec4 cloudMarch(vec3 d, vec3 L, float dither) {
         float hh = d.y + 0.07;
@@ -169,14 +287,23 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
         }
         return vec4(sum, 1.0 - T);
       }
+      #endif
 
       #ifdef AURORA
+      #ifdef LOW_SKY
+        uniform sampler2D uCurtains;
+      #endif
       // hanging curtains: each has a sharp wandering hem, tall rays that shimmer sideways, green low and violet high
       vec3 auroraCurtains(vec3 d) {
         float az = atan(d.x, -d.z) / 6.2831853, h = d.y;
         vec3 sum = vec3(0.0);
         for (int i = 0; i < AURORA_LAYERS; i++) {
           float k = float(i), t = uTime * (1.0 + 0.3 * k);
+        #ifdef LOW_SKY
+          vec3 c = texture2D(uCurtains, vec2(az, (k + 0.5) / float(AURORA_LAYERS))).rgb;
+          float up = h - c.r, ray = c.g, patchy = c.b;
+          if (patchy <= 0.0) continue;                             // a gap between the curtains
+        #else
           float w = az * 6.2831853;
           float fold = 0.022 * sin(w * 9.0 + t * 0.16 + k * 2.0) + 0.012 * sin(w * 21.0 - t * 0.23 + k);
           float x = az + fold;                                     // overlap the cloth on itself
@@ -186,6 +313,7 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
           float ray = textureLod(uNoise, vec2(x * 11.0 - t * 0.0021, k * 0.37 + t * 0.0009), 0.0).a;
           ray = 0.12 + 3.4 * ray * ray * textureLod(uNoise, vec2(x * 5.0 + t * 0.003, k * 0.23 + 0.5), 0.0).g;
           float patchy = smoothstep(0.42, 0.62, textureLod(uNoise, vec2(x * 2.0 - t * 0.0008, k * 0.41 + 0.7), 0.0).g);
+        #endif
           float tall = 0.07 + 0.17 * ray;
           float v = max(up, 0.0) / tall;
           float body = smoothstep(-0.006, 0.014, up) * exp(-v * 1.7);
@@ -209,6 +337,12 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
       #ifdef NIGHT
         vec3 L = uMoonDir;
         if (h > 0.01) {
+          float high = smoothstep(0.04, 0.34, h);
+        #ifdef LOW_SKY
+          vec4 river = texture2D(uRiver, d.xz / (1.0 + h) * 0.5 + 0.5);
+          float band = river.a;
+          col += river.rgb * river.rgb;
+        #else
           // milky way: a dusty river of light with dark lanes
           vec3 mn = normalize(vec3(0.62, 0.42, 0.55)), m1 = normalize(cross(mn, vec3(0.0, 1.0, 0.0))), m2 = cross(mn, m1);
           vec2 mv = vec2(atan(dot(d, m2), dot(d, m1)) / 6.2831853, dot(d, mn));
@@ -216,9 +350,9 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
           float wob = mv.y + (mw.r - 0.5) * 0.16;
           float band = exp(-wob * wob * 26.0);
           float lane = smoothstep(0.42, 0.72, mw.b * 0.6 + mf.b * 0.4) * exp(-wob * wob * 160.0);
-          float high = smoothstep(0.04, 0.34, h);
           vec3 river = mix(vec3(0.10, 0.12, 0.30), vec3(0.34, 0.24, 0.32), exp(-wob * wob * 90.0)) * (0.25 + 1.2 * mf.r * mw.g);
           col += river * band * (1.0 - 0.8 * lane) * high * 0.85;
+        #endif
           for (int i = 0; i < 2; i++) {
             float sc = i == 0 ? 105.0 : 230.0;
             vec3 p = d * sc;
@@ -284,6 +418,15 @@ export function skyMesh(U, { night, moonDir = new THREE.Vector3(0.3, 0.4, -0.8),
   mesh.frustumCulled = false;
   mesh.renderOrder = 100; // sits on the far plane, so drawing it after the solid city skips every hidden pixel
   mesh.name = 'world-sky';
+  if (aurora && !q) {
+    // they move slowly: ten times a second is plenty
+    let drawn = U.uTime.value;
+    mesh.onBeforeRender = () => {
+      if (Math.abs(U.uTime.value - drawn) < 0.1) return;
+      drawn = U.uTime.value;
+      curtains(drawn);
+    };
+  }
   return mesh;
 }
 
