@@ -83,6 +83,7 @@ for (const who of ['danzig', 'shiloh', 'pumpkin']) {
   const end = log.findIndex((s, i) => i > first && s.state !== 'getup' && !(s.invuln > 0)); // first frame it can be hit again
   const immune = (i) => i >= first && i < end;
   check(`${who}: goes down and gets up`, first > 0 && end > first && log.length > end + 30, `rises at frame ${first}, can be hit from frame ${end}: ${((end - first) / 60).toFixed(2)} s`);
+  check(`${who}: safe for about 1.5 s in total`, Math.abs((end - first) / 60 - 1.55) < 0.04);
   check(`${who}: the body is drawn in every frame`, log.every((s) => s.shown), `${log.filter((s) => !s.shown).length} hidden of ${log.length}`);
   const wrong = log.filter((s, i) => (s.guard > 0) !== immune(i)).length;
   check(`${who}: the glow is on exactly while the get-up immunity lasts`, first > 0 && wrong === 0, `${wrong} wrong frames`);
@@ -148,6 +149,33 @@ r = await t.game(() => {
   return { at, log };
 });
 check('the glow leaves when the round ends, although nobody can be hit any more', r.at === 1 && r.log.at(-1).guard === 0 && r.log.at(-1).invuln > 0);
+
+// ---- a comeback in Rampage: 2.5 seconds from the moment of the revival, and the glow for just as long ----
+for (const who of ['danzig', 'sucktron']) {
+  r = await t.game((id) => {
+    const g = window.__game;
+    g.start({ mode: 'rampage', players: [{ monster: id, control: 'p1' }, { monster: 'pumpkin', control: 'p2' }], city: 'reno' });
+    g.step(2);
+    const m = g.engine.match, f = R.f(0), log = [];
+    m.startFight();
+    m.dropT = 1e9;
+    g.step(2);
+    f.hp = 0;
+    let n = 0;
+    while (!f.dead && n++ < 60) R.frame(0);
+    while (f.dead && n++ < 1200) R.frame(0);
+    if (f.dead) return { log };
+    // the frame of the revival is frame 0
+    log.push({ ...R.look(f), t: 0 });
+    for (let i = 1; i <= 210; i++) log.push({ ...R.frame(0), t: i / 60 });
+    return { log };
+  }, who);
+  const safe = (s) => s.state === 'getup' || s.invuln > 0;
+  const end = r.log.findIndex((s) => !safe(s));
+  check(`${who}: safe for 2.5 s after a comeback in Rampage`, end > 0 && Math.abs(end / 60 - 2.5) < 0.04 && r.log.slice(end).every((s) => !safe(s)), `${(end / 60).toFixed(2)} s`);
+  const wrong = r.log.filter((s) => (s.guard > 0) !== safe(s)).length;
+  check(`${who}: the comeback glow lasts exactly as long`, end > 0 && wrong === 0, `${wrong} wrong frames`);
+}
 
 // ---- a flurry of blows -----------------------------------------------------------------------------
 r = await t.game(() => {

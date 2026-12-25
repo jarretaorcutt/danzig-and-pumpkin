@@ -223,7 +223,7 @@ export function createRenderSystem(canvas, quality) // -> { renderer, camera, go
 ```
 - The default is medium on touch-only devices and high everywhere else (`core/settings.js`).
 - A change of quality applies to the renderer at once. Effects, city and monsters follow from the next scene that is
-  built (`engine.refreshEffects()`).
+  built (`engine.refreshEffects()`). The select screen is rebuilt in place (`stage.setQuality()`), at once if it is showing.
 - With the chain on, only the scene's render target shrinks; the last pass enlarges and sharpens it, so the canvas stays
   at its own size. Low has no chain and shrinks the canvas itself.
 - `renderer.compileAsync` is wrapped so warm-up builds the same shader variants the real frames use. If you add a render
@@ -320,6 +320,7 @@ per particle on the CPU.
 ### Sky, fog and windows
 - `sky.js`: `skyMesh` (stars, moon or sun, marched clouds, aurora), `mountainRing`, `FogBanks`. `installHeightFog()`
   patches three.js's fog chunks once, before any material compiles; `setHeightFog(theme.mist)` sets it per city.
+  On low nothing is marched: clouds, milky way and northern lights come from small pictures made on the CPU, one tap each.
 - `facade.js`: one material for every building. Rooms are traced in the window's own shader (interior mapping), so they
   add no geometry.
 - `game/stage.js`: the select-screen backdrop, with a mirrored floor on high.
