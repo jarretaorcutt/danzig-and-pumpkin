@@ -820,7 +820,7 @@ export class Fighter {
     this.brake(dt);
     if (this.t >= 0.55) {
       this.setState('free');
-      this.invuln = 1.0;
+      this.invuln = Math.max(this.invuln, 1.0); // a comeback in Rampage brings more of its own
       this.juggle = 0;
     }
   }
