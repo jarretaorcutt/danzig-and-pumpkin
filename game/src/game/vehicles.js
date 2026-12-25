@@ -853,6 +853,18 @@ export function chuteGeometry() {
   });
 }
 
+/** Bulbs racing round the crown of a slot machine that has just been smashed (jackpot.js). */
+export function chaseLights() {
+  return once('slot-bulbs', () => {
+    const k = new Kit(true), N = 22;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      k.ball(0.2, 0xffe9a0, Math.cos(a) * 2.55, 3.8 + Math.sin(a) * 1.05, 1.1, { seg: 8, glow: [i % 2 ? 0xffb030 : 0x30c8ff, 2, CHASE + 0.95 * (i / N)] });
+    }
+    return k.build();
+  });
+}
+
 /** One of each kind of shader that vehicles use, for the warm-up behind the loading screen. */
 export function vehicleSpares(quality) {
   const crew = new THREE.InstancedMesh(crewGeometry(), vehicleMaterial(), 1);

@@ -128,7 +128,9 @@ export function createProjectiles(m) {
         m.audio.sfx('crumble', { pan: m.pan(at), volume: 0.6, pitch: 1.6 });
         break;
       case 'prop':
+        m.damager = owner; // whose slot machine it was
         m.city.releaseProp(p.item.prop, P.copy(at));
+        m.damager = null;
         m.fx.dust(at, 1.6);
         m.audio.sfx('crumble', { pan: m.pan(at) });
         m.shake(1.8, 0.24);

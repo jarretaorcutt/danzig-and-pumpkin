@@ -5,6 +5,7 @@ import { rosterById } from '../monsters/roster.js';
 import { ARENA_HALF, GRAVITY, HIT_T, RELEASE_T } from '../core/constants.js';
 import { clamp, clamp01, dampAngle, turnToward, wrapAngle, yawOf, lerp, smooth } from '../core/math.js';
 import { MOVES, TUNING } from './moves.js';
+import { clearBuffs, soak, tickBuffs } from './buffs.js';
 import { applyHit, strikeArc, strikeRadius, isEnemy, targetable, inArc } from './combat.js';
 import { createSpecial, createUltimate } from './powers.js';
 
@@ -74,6 +75,7 @@ export class Fighter {
 
   /** Full round reset. */
   reset(spawn, faceTarget) {
+    clearBuffs(this);
     this.exit(this.state, 'free');
     this.setRaging(false);
     this.state = 'free';
@@ -127,6 +129,7 @@ export class Fighter {
   }
 
   dispose() {
+    clearBuffs(this);
     this.exit(this.state, 'free');
     this.setRaging(false);
     this.model.dispose();
@@ -136,7 +139,7 @@ export class Fighter {
   get alive() { return this.hp > 0 && !this.removed; }
   get actionName() { return this.state === 'attack' && this.move ? this.move.name : this.state; }
 
-  powerMul() { return this.def.stats.power * this.powerScale * (this.raging ? 1.12 : 1); }
+  powerMul() { return this.def.stats.power * this.powerScale * (this.raging ? 1.12 : 1) * (this.powerT > 0 ? 2 : 1); }
 
   play(anim, duration, fade = 0.1) {
     this.model.play(anim, duration ? { duration, fade } : { fade });
@@ -253,6 +256,7 @@ export class Fighter {
 
   // ---- damage -------------------------------------------------------------------------------------
   takeDamage(amount, attacker, blocked) {
+    amount = soak(this, amount);
     if (this.m.mode === 'attract') amount = Math.min(amount, Math.max(0, this.hp - this.maxHp * 0.4));
     else amount = Math.min(amount, this.hp);
     this.hp -= amount;
@@ -445,7 +449,8 @@ export class Fighter {
   }
 
   startSpecial() {
-    this.energy = clamp01(this.energy - TUNING.specialCost);
+    if (this.freeSpecials > 0) this.freeSpecials--;
+    else this.energy = clamp01(this.energy - TUNING.specialCost);
     this.setState('special');
     this.action = createSpecial(this);
   }
@@ -1207,6 +1212,7 @@ export class Fighter {
   }
 
   tickTimers(dt) {
+    tickBuffs(this, dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.dashCd > 0) this.dashCd -= dt;
     if (this.climbCd > 0) this.climbCd -= dt;

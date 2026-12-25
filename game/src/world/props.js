@@ -410,6 +410,51 @@ const BUILDERS = {
     g.box(1.5, 1.9, 1.5, 0x3a7ae0, { x: -0.4, y: 1.8, z: -2.3, ry: 0.5 });
     return g.build();
   },
+  /** A one-armed bandit as tall as a bus is long. Faces +Z; jackpot.js puts real reels in the window when it is smashed. */
+  slot: () => {
+    const g = new Geo(true);
+    const RED = 0xb8102e, PLUM = 0x3a0f5c, GOLD = 0xf0b428, seg = fine ? 14 : 8;
+    const seven = (x, y, z, s, glow, k) => {
+      g.box(0.62 * s, 0.17 * s, 0.1, glow, { x, y: y + 0.34 * s, z, glow, k });
+      g.box(0.18 * s, 0.72 * s, 0.1, glow, { x: x + 0.07 * s, y: y - 0.04 * s, z, rz: -0.4, glow, k });
+    };
+    g.box(4.7, 0.5, 3.7, 0x14101c, { y: -3.35, ...PAINT });
+    g.box(4.8, 0.14, 3.8, GOLD, { y: -3.05, ...SHINY });
+    slab(g, [[-1.6, -3], [1.35, -3], [1.35, -1.1], [2.0, -0.6], [2.0, -0.28], [1.05, 0.05], [1.05, 2.4], [0.75, 2.7], [-1.6, 2.7]], 4.2, RED, PAINT, 0.16);
+    // belly glass with a gold paw print
+    g.box(3.3, 1.55, 0.12, PLUM, { y: -2.0, z: 1.4, glow: 0x8a2be2, k: 0.3 });
+    g.sphere(0.46, seg, 8, GOLD, { y: -2.22, z: 1.46, sx: 1.15, sy: 0.9, sz: 0.2, glow: 0xffb020, k: 0.8 });
+    for (const [x, y] of [[-0.62, -1.82], [-0.23, -1.52], [0.23, -1.52], [0.62, -1.82]]) g.sphere(0.2, 10, 6, GOLD, { x, y, z: 1.46, sy: 1.25, sz: 0.4, glow: 0xffb020, k: 0.8 });
+    // console, buttons and coin tray
+    [0xff3a5a, 0xffc030, 0x40e0ff, 0x60ff70, 0xff5ad0].forEach((c, i) => g.cyl(0.2, 0.24, 0.16, 10, c, { x: -1.4 + i * 0.7, y: -0.05, z: 1.58, rx: 0.34, glow: c, k: 0.8 }));
+    g.box(2.6, 0.5, 0.9, GOLD, { y: -2.98, z: 1.95, ...SHINY });
+    g.box(2.2, 0.34, 0.6, DARK, { y: -2.84, z: 1.98 });
+    for (const [x, z] of [[-0.7, 1.9], [-0.2, 2.05], [0.35, 1.92], [0.8, 2.05]]) g.cyl(0.24, 0.24, 0.08, 10, 0xffd860, { x, y: -2.66, z, rx: 0.3, rz: x * 0.4, ...SHINY });
+    // the window: three reels behind a gold frame
+    g.box(3.5, 1.6, 0.1, DARK, { y: 1.2, z: 1.06 });
+    for (const x of [-1.08, 0, 1.08]) { g.box(0.98, 1.34, 0.08, 0xfff4dc, { x, y: 1.2, z: 1.12, glow: 0xffe8c0, k: 0.2 }); seven(x - 0.04, 1.2, 1.18, 1.05, 0xc00820, 0.35); }
+    for (const y of [0.32, 2.08]) g.box(3.8, 0.24, 0.62, GOLD, { y, z: 1.34, ...SHINY });
+    for (const x of [-1.78, 1.78]) g.box(0.24, 1.9, 0.62, GOLD, { x, y: 1.2, z: 1.34, ...SHINY });
+    if (fine) for (let i = 0; i < 9; i++) for (const y of [0.32, 2.08]) g.sphere(0.09, 6, 4, 0xfff0b0, { x: -1.6 + i * 0.4, y, z: 1.68, glow: 0xffd070, k: 1.5 });
+    // marquee
+    g.box(4.6, 1.3, 2.3, PLUM, { y: 3.25, z: -0.2, ...PAINT });
+    g.box(4.1, 0.95, 0.1, 0x240838, { y: 3.25, z: 0.98, glow: 0xff2a90, k: 0.4 });
+    for (const x of [-1.15, 0, 1.15]) seven(x - 0.05, 3.25, 1.05, 1.1, 0xffc030, 1.35);
+    g.cyl(2.3, 2.3, 2.1, fine ? 28 : 14, RED, { y: 3.85, z: -0.2, rx: Math.PI / 2, sz: 0.36, ...PAINT });
+    g.torus(2.3, 0.1, 6, fine ? 40 : 18, 0xff50b0, { y: 3.85, z: 0.88, sy: 0.36, glow: 0xff2a90, k: 1.5 });
+    g.ico(0.42, 0, 0xffd860, { y: 4.35, z: 0.95, sz: 0.4, glow: 0xffb020, k: 1.1 });
+    // neon up both edges
+    for (const s of [-1, 1]) {
+      g.cyl(0.09, 0.09, 5.5, 8, 0xff50b0, { x: s * 2.18, y: -0.3, z: 1.12, glow: 0xff2a90, k: 1.5 });
+      g.cyl(0.07, 0.07, 5.5, 8, 0x60e8ff, { x: s * 2.2, y: -0.3, z: -1.5, glow: 0x20c8ff, k: 1.5 });
+      g.box(0.06, 3.4, 1.7, PLUM, { x: s * 2.13, y: 0.5, z: -0.4, glow: 0x8a2be2, k: 0.35 });
+    }
+    // the arm
+    g.cyl(0.42, 0.42, 0.5, seg, GOLD, { x: 2.4, y: -0.1, z: 0.2, rz: Math.PI / 2, ...SHINY });
+    g.beam(2.62, -0.1, 0.2, 2.9, 2.35, 0.5, 0.2, 0xd8dce4, SHINY);
+    g.sphere(0.42, seg, 8, 0xff2038, { x: 2.93, y: 2.6, z: 0.53, glow: 0xff1828, k: 1.1 });
+    return g.build();
+  },
   rubble: () => {
     const g = new Geo(true);
     g.add(chunkGeometry(31), 0xffffff, { sx: 4.4, sy: 3.4, sz: 4.0, ...STONE });
@@ -437,6 +482,7 @@ const LIGHTS = {
   globe: { halo: [[-1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [0, 4.4, 0, 2.4, WARM, 0.45, 0]] },
   candylamp: { halo: [[2.9, 2.3, 0, 2.6, WARM, 0.7, 0]], shaft: [[2.9, 2.2, 0, WARM, 0.14]] },
   cablecar: { halo: [[0, -0.2, 5.8, 2.2, HEAD, 0.8, 1]], pool: [[0, 9.5, 3, 5, HEAD, 0.3]] },
+  slot: { halo: [[0, 3.6, 1.2, 3.4, 0xff50b0, 0.16, 1], [2.93, 2.6, 0.6, 0.9, 0xff3040, 0.3, 0]], pool: [[0, 5.2, 4.6, 4.4, 0xff50b0, 0.26]] },
   toytrain: { halo: [[0, 1.5, 4.5, 2.2, HEAD, 0.8, 1]], pool: [[0, 8.5, 3, 5, HEAD, 0.3]] },
 };
 
@@ -524,6 +570,7 @@ export const PROP_KINDS = {
   sleigh: { type: 'car', mass: 1.2, damage: 85, halfH: 1.6, radius: 3.8, vehicle: true },
   toytrain: { type: 'bus', mass: 2.4, damage: 130, halfH: 2.5, radius: 5, vehicle: true },
   toywagon: { type: 'car', mass: 1.4, damage: 85, halfH: 2.4, radius: 4, vehicle: true },
+  slot: { type: 'slot', mass: 1.7, damage: 100, halfH: 3.6, radius: 2.8 }, // jackpot.js listens for slot:smash
   rubble: { type: 'rubble', mass: 1.6, damage: 90, halfH: 2, radius: 2.6 },
   billboard: { type: 'billboard', mass: 1.8, damage: 100, halfH: 6, radius: 6 },
 };
@@ -550,6 +597,8 @@ export class Props {
     this.lightMat = null;
     this.baseMaterial = this._material(0xffffff);
     this.stomped = 0;
+    this.soloLights = [];
+    this.finalized = false;
   }
 
   _material(color) {
@@ -604,7 +653,27 @@ export class Props {
     };
     if (p.cell) p.cellY = p.y - p.cell.y;
     this.list.push(p);
+    if (this.finalized && !p.solo) this._solo(p);
     return p;
+  }
+
+  /** Added while the city is already standing: a mesh of its own instead of a place in the instanced one. */
+  _solo(p) {
+    const mesh = new THREE.Mesh(this.geometry(p.kind), this._material(p.color.getHex()));
+    mesh.castShadow = this.shadows;
+    mesh.receiveShadow = true;
+    if (this.shadows && LIGHTS[p.kind]) {
+      this.lightMat ??= lightMaterial(this.night);
+      const l = new THREE.InstancedMesh(lightGeometry(LIGHTS[p.kind], p.def.halfH, 1), this.lightMat, 1);
+      l.setMatrixAt(0, _m.identity());
+      l.frustumCulled = false;
+      l.name = 'light';
+      mesh.add(l);
+      this.soloLights.push(l);
+    }
+    this.group.add(mesh);
+    p.solo = mesh;
+    this._write(p);
   }
 
   /** Make a vehicle drive a straight lane forever. axis 'x'|'z', at the other coordinate. */
@@ -615,6 +684,7 @@ export class Props {
   }
 
   finalize() {
+    this.finalized = true;
     const byKind = new Map();
     for (const p of this.list) {
       if (p.solo) continue;
@@ -671,6 +741,7 @@ export class Props {
 
   /** Wrecked, toppled or airborne things stop lighting the street. */
   _lightsOut(p) {
+    if (p.solo) { const own = p.solo.getObjectByName('light'); if (own) own.visible = false; return; }
     const l = this.kinds.get(p.kind)?.lights;
     if (!l || p.inst < 0) return;
     l.geometry.attributes.aOn.array[p.inst] = 0;
@@ -694,6 +765,7 @@ export class Props {
     p.flying = null;
     this._write(p);
     const pos = position || new THREE.Vector3(p.x, p.y, p.z);
+    if (p.def.type === 'slot') this.bus?.emit('slot:smash', { position: pos.clone(), yaw: _e.setFromQuaternion(p.q, 'YXZ').y });
     if (p.def.vehicle) this.fx.explosion(pos.clone(), p.def.mass > 2 ? 1.6 : 1);
     else this.fx.debris(pos.clone(), { count: 14, color: p.def.plant ? 0x3f6b34 : 0x8a8f96, size: 0.9, speed: 1.2 });
     if (p.def.type === 'bus' || p.def.type === 'cablecar') this.fx.glass(pos.clone(), 20);
@@ -734,7 +806,8 @@ export class Props {
       } else if (p.def.plant) {
         if (p.wreck || power > 55) this._break(p);
         else this._topple(p, dx / len, dz / len);
-      } else {
+      } else if (p.def.type === 'slot') this._break(p); // pays out where it stands
+      else {
         this._launch(p, vx * 0.7, 10 + this.rand() * 12, vz * 0.7);
       }
     }
@@ -866,6 +939,7 @@ export class Props {
     if (best.solo) {
       object = best.solo;
       object.removeFromParent();
+      this._lightsOut(best);
       best.solo = object;
     } else {
       object = new THREE.Mesh(this.geometry(best.kind), this._material(best.color.getHex()));
@@ -915,6 +989,7 @@ export class Props {
     for (let k = 0; k < 9; k++) {
       this.chunks.spawn(pos.x, pos.y + 1, pos.z, (this.rand() - 0.5) * 44, 8 + this.rand() * 26, (this.rand() - 0.5) * 44, c, 1.2, 3.5);
     }
+    if (prop.type === 'slot') this.bus?.emit('slot:smash', { position: pos.clone(), yaw: _e.setFromQuaternion(object.quaternion, 'YXZ').y });
     this.bus?.emit('prop:destroy', { position: pos, type: prop.type });
   }
 
@@ -927,6 +1002,7 @@ export class Props {
       k.lights?.removeFromParent();
       k.mesh.removeFromParent();
     }
+    for (const l of this.soloLights) l.geometry.dispose();
     this.lightMat?.dispose();
     for (const g of this.geometries.values()) g.dispose();
     for (const m of this.materials.values()) m.dispose();
