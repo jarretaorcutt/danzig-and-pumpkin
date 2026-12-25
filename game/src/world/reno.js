@@ -866,6 +866,8 @@ export function buildReno(C) {
       });
     }
   }
+  for (const [x, z, yaw] of SLOTS) C.props.add('slot', x, z, { yaw });
+
   backdrop(C, far);
 
   // --- the Truckee

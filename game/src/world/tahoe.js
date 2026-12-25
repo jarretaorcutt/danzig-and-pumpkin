@@ -1816,6 +1816,8 @@ export function buildTahoe(C) {
   farLand(C);
   farScene(C);
   buildLake(C);
+  for (const [x, z, yaw] of SLOTS) C.props.add('slot', x, z, { yaw });
+
   backdrop(C, []); // hands quality and night level to the shared materials
 
   // --- the Sierra, snow on top
