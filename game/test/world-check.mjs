@@ -13,6 +13,9 @@ for (const [city, quality] of [['reno', 'high'], ['sanfrancisco', 'high'], ['ren
   failed += res.fails.length;
   console.log(JSON.stringify(res));
 }
+const marks = await t.page.evaluate(() => window.__check.landmarks());
+if (!marks.balloons || marks.twice || Object.values(marks.blows).some((n) => typeof n !== 'number')) failed++;
+console.log('reno landmarks (blows to bring down) and balloons:', JSON.stringify(marks));
 const leaks = await t.page.evaluate(() => window.__check.leakCheck());
 console.log('memory after each build/dispose [geometries, textures]:', JSON.stringify(leaks));
 for (const city of ['reno', 'sanfrancisco', 'tahoe', 'mountrose']) {

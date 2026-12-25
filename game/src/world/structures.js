@@ -815,6 +815,7 @@ export class StructureSystem {
     const position = new THREE.Vector3((a.minX + a.maxX) / 2, s.base, (a.minZ + a.maxZ) / 2);
     const size = new THREE.Vector3(a.maxX - a.minX, a.maxY - s.base, a.maxZ - a.minZ);
     this.bus?.emit('building:collapse', { position, size });
+    if (s.landmark) this.bus?.emit('news', { type: 'landmark', value: s.landmark, position }); // a name the reporter can say
     this.fx.dust(position.clone(), clamp(size.x / 12, 1.5, 4));
     this.fx.shockwave(position.clone(), { radius: size.x * 1.1, color: 0xbfae9a, duration: 0.7 });
   }

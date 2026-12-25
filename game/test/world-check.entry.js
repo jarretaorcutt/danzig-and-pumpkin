@@ -295,5 +295,33 @@ function trace(cityId, wx, wz) {
   return log;
 }
 
-window.__check = { checkCity, leakCheck, toughness, trace };
+/** Reno: every named landmark can be brought down and says its name, and a balloon in reach can be popped. */
+function landmarks(cityId = 'reno') {
+  const S = setup(cityId, 'high'), news = [];
+  S.bus.on('news', (e) => news.push(e));
+  S.run(0.2);
+  // sweep the river for balloons, at the height a leaping monster reaches
+  const hit = S.city.damage(new THREE.Vector3(0, 40, 80), 150, 1, new THREE.Vector3(0, 0, 1));
+  const balloons = news.filter((e) => e.type === 'balloon').length;
+  const again = news.length;
+  S.city.damage(new THREE.Vector3(0, 40, 80), 150, 1, new THREE.Vector3(0, 0, 1));
+  const twice = news.filter((e) => e.type === 'balloon').length - balloons;
+  const spots = { 'the Reno Arch': [-28, -52, 28], 'Giggles the Clown': [50, -56], 'the Silver Legend dome': [-66, -184], 'the Golden Turtle': [64, 174], 'the County Courthouse': [-66, 164],
+    'the Space Whale': [36, 54], 'the BELIEVE sign': [80, 55], 'the very first Reno Arch': [122, 54], 'the Bowling Stadium': [183, -88], 'the ballpark': [178, 172] };
+  const blows = {};
+  for (const [name, [x0, z, x1 = x0]] of Object.entries(spots)) {
+    for (let n = 1; n <= 60 && !blows[name]; n++) {
+      const a = n * 2.4, r = n % 3 ? (x1 === x0 ? 16 : 4) : 0, x = n % 2 ? x0 : x1;
+      S.city.damage(new THREE.Vector3(x + Math.sin(a) * r, 5 + (n % 3) * 4, z + Math.cos(a) * r), 9, 40, new THREE.Vector3(Math.sin(a), 0, Math.cos(a)));
+      S.run(0.05);
+      if (news.some((e) => e.type === 'landmark' && e.value === name)) blows[name] = n;
+    }
+    blows[name] ||= 'STILL STANDING';
+  }
+  S.run(3);
+  S.city.dispose();
+  return { balloons, twice, score: hit.score, blows, again };
+}
+
+window.__check = { checkCity, leakCheck, toughness, trace, landmarks };
 window.__ready = true;

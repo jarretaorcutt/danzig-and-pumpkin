@@ -169,6 +169,49 @@ const BUILDERS = {
     wheels(g, 1.65, -0.68, [2.6, -2.6], 0.76);
     return g.build();
   },
+  // a long fifties cruiser: tail fins, two-tone paint, whitewalls and a lot of chrome
+  cruiser: () => {
+    const g = new Geo(true);
+    coupe(g, { w: 3.8, z0: -4.9, z1: 4.6, hood: 0.34, deck: 0.38, cab: [1.5, 0.7, -1.3, -2.1], top: 1.36, wheel: 2.8, r: 0.98 });
+    slab(g, [[0.9, 1.3], [0.6, 1.56], [-1.2, 1.56], [-1.5, 1.3]], 3.5, 0xf8f4ea, PAINT, 0.08);
+    for (const s of [-1, 1]) {
+      slab(g, [[-5.1, 0.3], [-5.0, 1.15], [-4.6, 1.05], [-1.6, 0.36], [-1.6, 0.2]], 0.24, 0xffffff, { x: s * 1.75, ...PAINT }, 0.04);
+      g.cone(0.3, 0.7, 10, 0xc01414, { x: s * 1.75, y: 0.62, z: -5.15, rx: -Math.PI / 2, glow: 0xff1a0c, k: 2 });
+      g.box(0.05, 0.42, 5.6, 0xf8f4ea, { x: s * 1.92, y: -0.18, z: -0.9, ...PAINT });
+      for (const y of [0.05, -0.42]) g.box(0.08, 0.07, 6.2, CHROME, { x: s * 1.94, y, z: -0.8, ...PAINT });
+      for (const z of [2.8, -2.8]) g.torus(0.56, 0.09, 6, 18, 0xf6f2e8, { x: s * 1.99, y: -0.72, z, ry: Math.PI / 2 });
+      g.sphere(0.36, 10, 8, CHROME, { x: s * 0.8, y: -0.62, z: 4.72, ...PAINT });
+    }
+    g.box(3.9, 0.36, 0.34, CHROME, { y: -0.66, z: 4.62, ...PAINT });
+    g.box(3.9, 0.36, 0.34, CHROME, { y: -0.66, z: -4.92, ...PAINT });
+    g.cone(0.16, 0.8, 8, CHROME, { y: 0.52, z: 4.1, rx: Math.PI / 2, ...PAINT });
+    lamps(g, 1.3, -0.14, 4.6, -4.92);
+    wheels(g, 1.68, -0.72, [2.8, -2.8]);
+    return g.build();
+  },
+  // a chopped hot rod: big rear wheels, bare engine, side pipes and flames
+  hotrod: () => {
+    const g = new Geo(true), yb = -0.6;
+    slab(g, [[-3.4, yb], [1.2, yb], [1.2, 0.55], [-2.9, 0.6], [-3.5, 0.1]], 3.0, 0xffffff, PAINT, 0.14);
+    slab(g, [[0.7, 0.5], [0.4, 1.35], [-1.7, 1.35], [-2.1, 0.5]], 2.6, GLASS, SHINY, 0.08);
+    slab(g, [[0.5, 1.3], [0.3, 1.5], [-1.65, 1.5], [-1.8, 1.3]], 2.8, 0xffffff, PAINT, 0.08);
+    slab(g, [[1.1, yb], [3.9, yb], [3.9, 0.25], [1.1, 0.4]], 1.5, 0xffffff, PAINT, 0.08);
+    g.box(1.7, 1.15, 0.3, CHROME, { y: -0.12, z: 4.0, ...PAINT });
+    for (let i = 0; i < 5; i++) g.box(0.12, 0.95, 0.1, DARK, { x: -0.6 + i * 0.3, y: -0.12, z: 4.16 });
+    g.box(1.0, 0.5, 1.5, CHROME, { y: 0.55, z: 2.5, ...PAINT });
+    for (const z of [2.0, 2.9]) g.cyl(0.3, 0.38, 0.45, 10, CHROME, { y: 0.98, z, ...PAINT });
+    for (const s of [-1, 1]) {
+      g.cyl(0.16, 0.16, 3.2, 8, CHROME, { x: s * 1.62, y: -0.55, z: 0.2, rx: Math.PI / 2, ...PAINT });
+      for (let i = 0; i < 4; i++) g.beam(s * 0.6, 0.35, 1.8 + i * 0.5, s * 1.25, -0.4, 1.5 + i * 0.5, 0.14, CHROME, PAINT);
+      for (let i = 0; i < 4; i++) g.cone(0.3 - i * 0.03, 1.8 - i * 0.2, 4, i % 2 ? 0xffd040 : 0xff7a10, { x: s * 1.5, y: 0.34 - i * 0.24, z: 0.1 - i * 0.12, rx: -Math.PI / 2, sx: 0.25, glow: 0xff7a10, k: 0.35 });
+      g.sphere(0.42, 12, 8, CHROME, { x: s * 1.15, y: 0.25, z: 3.7, ...PAINT });
+      g.sphere(0.32, 10, 8, 0xfff6d8, { x: s * 1.15, y: 0.25, z: 3.9, glow: 0xfff0c8, k: 3 });
+      g.box(0.4, 0.3, 0.14, 0x701010, { x: s * 1.1, y: 0.1, z: -3.5, glow: 0xff1408, k: 2 });
+    }
+    wheels(g, 1.75, -0.45, [-2.4], 1.02);
+    wheels(g, 1.5, -0.78, [3.1], 0.7);
+    return g.build();
+  },
   pickup: () => {
     const g = new Geo(true);
     const yb = -0.85;
@@ -431,7 +474,7 @@ const beams = (hw, y, zf, zb) => ({
   pool: [[-hw * 0.8, zf + 5.2, 2.6, 5.6, HEAD, 0.3], [hw * 0.8, zf + 5.2, 2.6, 5.6, HEAD, 0.3], [0, zb - 1.6, 2.8, 2.4, TAIL, 0.28]],
 });
 const LIGHTS = {
-  sedan: beams(1.25, -0.2, 4.03, -4.03), taxi: beams(1.25, -0.2, 4.03, -4.03), sports: beams(1.35, -0.38, 4.15, -4.1),
+  sedan: beams(1.25, -0.2, 4.03, -4.03), taxi: beams(1.25, -0.2, 4.03, -4.03), sports: beams(1.35, -0.38, 4.15, -4.1), cruiser: beams(1.3, -0.14, 4.7, -5), hotrod: beams(1.15, 0.25, 4, -3.5),
   pickup: beams(1.4, 0.05, 4.38, -4.32), limo: beams(1.25, -0.2, 7.03, -7.03), bus: beams(1.6, -0.85, 8.6, -8.55),
   lamp: { halo: [[2.0, 3.85, 0, 2.6, WARM, 0.7, 0]], shaft: [[2.0, 3.85, 0, WARM, 0.17]] },
   globe: { halo: [[-1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [1.25, 3.8, 0, 2.0, WARM, 0.4, 0], [0, 4.4, 0, 2.4, WARM, 0.45, 0]] },
@@ -505,6 +548,8 @@ export const PROP_KINDS = {
   sedan: { type: 'car', mass: 1, damage: 70, halfH: 1.4, radius: 3.6, vehicle: true },
   taxi: { type: 'car', mass: 1, damage: 70, halfH: 1.4, radius: 3.6, vehicle: true },
   sports: { type: 'car', mass: 0.9, damage: 65, halfH: 1.25, radius: 3.6, vehicle: true },
+  cruiser: { type: 'car', mass: 1.1, damage: 75, halfH: 1.4, radius: 3.9, vehicle: true },
+  hotrod: { type: 'car', mass: 0.9, damage: 75, halfH: 1.45, radius: 3.4, vehicle: true },
   pickup: { type: 'car', mass: 1.2, damage: 80, halfH: 1.6, radius: 3.8, vehicle: true },
   limo: { type: 'limo', mass: 1.8, damage: 100, halfH: 1.4, radius: 5.5, vehicle: true },
   bus: { type: 'bus', mass: 3, damage: 150, halfH: 2.6, radius: 7, vehicle: true },

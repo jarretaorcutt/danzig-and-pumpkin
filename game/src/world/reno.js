@@ -1,5 +1,5 @@
 // Reno by night: the Arch over Virginia Street, casino towers, the silver dome, a giant clown sign,
-// the Truckee River and its bridges, with the snowy Sierra behind.
+// the Truckee River and its bridges, with the snowy Sierra behind. More of the town is in reno-landmarks.js.
 import * as THREE from 'three';
 import { Geo, makeCanvas, canvasTexture } from './util.js';
 import { waterMaterial, waterMesh, samples, GROUND_EXTENT } from './ground.js';
@@ -11,8 +11,14 @@ import {
   STYLE, ANIM, faceCells, facePos, wallSign, floorBand, bulbRow, marquee,
   photoBoard, rooftopSign, roofClutter, parapet, lamps, car, backdrop, searchlight, PHOTOS,
 } from './kit.js';
+import {
+  buildGoldenDome, buildCourthouse, buildSpaceWhale, buildBelieve, buildFirstArch, buildBowstrings,
+  buildBowlingStadium, buildBallpark, buildClimbingWall, buildBalloons, paintHillsideN, letters,
+} from './reno-landmarks.js';
 
 const RIVER0 = 63, RIVER1 = 97;
+// casino floors with room for a slot machine: [x, z, yaw]
+export const SLOTS = [[-60, -28, 0.4], [60, -28, -0.4], [-58, 6, 0.9], [58, 6, -0.9], [-34, -118, 0], [34, -118, 0], [-40, 118, 3.1], [40, 118, 3.1]];
 const PINK = 0xff2fa8, CYAN = 0x1fd8ff, GOLD = 0xffb327, PURPLE = 0x9a4dff, GREEN = 0x36ff8a, RED = 0xff3038;
 const ARCH_Z = -52;
 
@@ -113,6 +119,7 @@ function tower(C, name, o) {
 
 function buildArch(C) {
   const s = C.sys.create('reno-arch', { x: 0, z: ARCH_Z, maxCant: 3, levelFrac: 0.3, collapseFrac: 0.4 });
+  s.landmark = 'the Reno Arch';
   const blue = new THREE.Color(0x1a2c74), dark = new THREE.Color(0x141c4a);
   const H = 4.5;
   const pillarTop = [];
@@ -282,6 +289,7 @@ function buildClown(C) {
     x: X, z: Z, w: 7, d: 7, nx: 2, nz: 2, levels: 8, style: STYLE.STONE, color: red, hp: 30,
     colorFn: (i, j) => (j % 2 ? cream : red),
   });
+  s.landmark = 'Giggles the Clown';
   parapet(C, s, g, 0xd9a23a, { h: 1.2, t: 0.9 });
   for (let j = 0; j < 8; j++) {
     for (const [i, k, sx, sz] of [[0, 1, -1, 1], [1, 1, 1, 1]]) {
@@ -384,6 +392,7 @@ function buildClown(C) {
 function buildDome(C) {
   const X = -66, Z = -184, R = 26;
   const s = C.sys.create('silver-dome', { x: X, z: Z, climbable: false, collapseFrac: 0.5, levelFrac: 0.4, maxCant: 1 });
+  s.landmark = 'the Silver Legend dome';
   const ring = s.ring({ x: X, z: Z, radius: R + 0.5, segments: 20, levels: 2, depth: 5, style: STYLE.STUCCO, color: 0x8d8898, coreColor: 0x45424e, hp: 26 });
   const baseY = 9, bands = 7;
   const silver = new THREE.Color(0xaab2c4);
@@ -428,13 +437,14 @@ function buildDome(C) {
     ctx.strokeStyle = '#cfd8ff';
     ctx.lineWidth = 6;
     ctx.strokeRect(5, 5, W - 10, H - 10);
-    neonText(ctx, 'THE SILVER DOME', W / 2, H / 2 + 4, { size: 80, color: '#9fc4ff', maxWidth: W - 30 });
+    neonText(ctx, 'THE SILVER LEGEND', W / 2, H / 2 + 4, { size: 80, color: '#9fc4ff', maxWidth: W - 30 });
   });
   wallSign(C, s, ring.seg[1].slice(0, 2).concat(ring.seg[1].slice(-2)), rect, { x: X, y: 15.4, z: Z + R + 6.6, w: 22, h: 4.4, color: 0x9fc4ff, anim: [ANIM.FLICKER, 0.4, 0] });
   C.painter.glow(X, Z + R + 6, 34, 0x8aa0ff, 0.55, 1.3, 0.8);
 }
 
 function buildBridges(C) {
+  const sides = [];
   const spans = [[-27, 27, true], [-134, -110, false], [110, 134, false]];
   spans.forEach(([x0, x1, main], n) => {
     const s = C.sys.create(`bridge-${n}`, { x: (x0 + x1) / 2, z: 80, deck: true, solid: false, climbable: false });
@@ -468,7 +478,9 @@ function buildBridges(C) {
         C.props.add('lamp', x, z, { y: 0.12, yaw, cell });
       }
     }
+    if (main) for (const [i, x] of [[0, x0 - 0.5], [nx - 1, x1 + 0.5]]) sides.push({ x, cells: cells.slice(i * nz, (i + 1) * nz) });
   });
+  buildBowstrings(C, sides);
 }
 
 // ---------------------------------------------------------------------------- the city
@@ -517,6 +529,7 @@ export function buildReno(C) {
     rooftopSign(C, s, terrace, '+z', { text: 'LUCKY PAWS', sub: 'CASINO  &  HOTEL', color: '#ff3fb4', w: 38, h: 12 });
     roofClutter(C, tier(g, { z: [5, 0], levels: 15, open: true }), ['ac', 'dish', 'ac']);
     searchlight(C, s, -61, 91, -100, PINK, 0.3);
+    buildClimbingWall(C, s, g);
   }
   // --- Comstock Crown: blue glass with a jewelled crown
   {
@@ -658,6 +671,16 @@ export function buildReno(C) {
     });
     photoBoard(C, s, faceCells(g, '+z', 1, 1), PHOTOS.pumpkin, { x: -52, y: 17.2, z: -51, w: 13, h: 13, border: '#2fe6ff', caption: "PUMPKIN'S DINER" });
     rooftop(C, tier(g, { z: [0, 2] }), ['plant', 'stairhead'], { color: 0xb8a8a0, seed: 6 });
+    const cruise = C.atlas.rect(420, 150, (ctx, W, H) => {
+      ctx.fillStyle = '#0d0714';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#ff8a30';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+      letters(ctx, 'HOT PAWGUST', W / 2, 48, 66, '#f07820', W - 40);
+      letters(ctx, 'NIGHTS', W / 2, 108, 62, '#30b8b0', W - 40);
+    });
+    wallSign(C, s, faceCells(g, '+x', 1, 1), cruise, { x: -39.6, y: 12.4, z: -57, w: 14, h: 5, yaw: Math.PI / 2, color: 0xff8a30, anim: [ANIM.FLICKER, 0.5, 0] });
     C.painter.glow(-52, -45, 16, CYAN, 0.45, 1.3, 0.8);
   }
   // --- north row
@@ -676,31 +699,35 @@ export function buildReno(C) {
     C.sys.trim('cyl', { x: top.x, y: H + 5, z: top.z, sx: 1, sy: 10, sz: 1, color: 0xc8ccd8, cell: cap });
     for (const flip of [0, Math.PI]) C.sys.trim('pyramid', { x: top.x, y: H + 13 + (flip ? -2.6 : 2.6), z: top.z, rx: flip, sx: 6, sy: 5.2, sz: 6, color: 0xe02038, cell: cap });
     C.sys.trim('bulb', { x: top.x, y: H + 19.4, z: top.z, sx: 1.8, sy: 1.8, sz: 1.8, color: RED, boost: 2, cell: cap, anim: [ANIM.BLINK, 0, 0.8] });
-    rooftopSign(C, s, tier(g, { levels: 12 }), '+z', { text: 'MIDNIGHT ACE', color: '#ff3048', w: 30, h: 8 });
+    rooftopSign(C, s, tier(g, { levels: 12 }), '+z', { text: 'EL DOGRADO', sub: 'ROLL OVER FOR A ROLL', color: '#ff3048', w: 30, h: 9 });
     searchlight(C, s, 70, 72, -194, RED, 5.3);
     roofClutter(C, tier(g, { x: [3, 0], levels: 16, z: [0, 2], open: true }), ['dish', 'ac']);
   }
 
   // the outer blocks: old brick walk-ups with fire escapes, stepped offices, a small casino
+  buildBowlingStadium(C, 183, -88);
+  buildBallpark(C, 178, 172);
+
   const outer = [
     // x, z, w, d, levels, style, color, neon, sign, setback steps, faces towards the arena
     [-183, -183, 40, 40, 9, STYLE.BRICK, 0x6e3428, null, 'BUFFET', [[7, { x: [2, 0], z: [2, 0] }]], ['+z', '+x']],
     [183, -183, 38, 38, 14, STYLE.OFFICE, 0x5a6478, CYAN, null, [[8, { x: [2, 0] }], [11, { x: [2, 0], z: [0, 2] }]], ['+z', '-x']],
     [-183, -88, 40, 38, 12, STYLE.CASINO, 0x3a2a50, PINK, 'KENO', [[7, { x: [0, 2] }], [10, { x: [0, 2], z: [0, 2] }]], ['+z', '+x']],
-    [183, -88, 40, 38, 9, STYLE.BRICK, 0x7a5236, null, 'PAWN', [[6, { x: [0, 2] }]], ['+z', '-x']],
+    null, // the bowling stadium
     [-183, -6, 38, 46, 7, STYLE.BRICK, 0x6a2e34, null, 'TACOS', [[5, { z: [3, 0] }]], ['+z', '+x']],
     [183, -6, 38, 46, 11, STYLE.OFFICE, 0x6c6258, GOLD, null, [[7, { x: [2, 0] }], [9, { x: [2, 0], z: 2 }]], ['+z', '-x']],
     [-214, -183, 16, 40, 5, STYLE.OFFICE, 0x4a4458, null, null, null, ['+z']],
     [214, -88, 16, 36, 6, STYLE.BRICK, 0x5a3a30, null, null, null, ['+z']],
     [-214, 172, 18, 36, 4, STYLE.BRICK, 0x744030, null, null, null, ['-z']],
     [-176, 172, 40, 40, 8, STYLE.OFFICE, 0x5a586a, PURPLE, null, [[4, { x: [0, 2] }], [6, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
-    [178, 172, 40, 40, 5, STYLE.BRICK, 0x66402e, null, 'BOWL', [[3, { z: [0, 3] }]], ['-z', '-x']],
+    null, // the ballpark
     [-176, 215, 36, 24, 4, STYLE.OFFICE, 0x705a50, null, null, null, ['+x']],
-    [-66, 214, 40, 28, 5, STYLE.BRICK, 0x5c3040, null, 'LOANS', [[3, { x: [3, 0] }]], ['+x', '-z']],
-    [66, 214, 40, 28, 6, STYLE.OFFICE, 0x44526a, CYAN, null, [[4, { x: [2, 0] }]], ['-x', '-z']],
+    null, null, // the motel and the Silver Spurs
     [178, 215, 40, 26, 5, STYLE.GARAGE, 0x75717c, null, null, null, ['-x']],
   ];
-  outer.forEach(([x, z, w, d, levels, style, color, neon, sign, steps, view], n) => {
+  outer.forEach((block, n) => {
+    if (!block) return;
+    const [x, z, w, d, levels, style, color, neon, sign, steps, view] = block;
     const nx = Math.max(2, Math.round(w / 7)), nz = Math.max(2, Math.round(d / 7));
     const { s, g } = tower(C, `block-${n}`, { x, z, w, d, nx, nz, levels, style, color, setback: steps ? massing(nx, nz, steps) : undefined });
     if (neon && steps) band(C, g, steps[0][0] - 1, neon);
@@ -723,9 +750,15 @@ export function buildReno(C) {
     dress(C, g, { style, light: new THREE.Color(color).multiplyScalar(1.7).getHex(), view, n, sign: !!sign, neon });
   });
 
-  // --- south bank
+  // --- south bank: the golden dome and the courthouse face the river, the motel and the Silver Spurs stand behind them
+  buildGoldenDome(C, 64, 174);
+  buildCourthouse(C, -66, 164);
+  // --- City Plaza, on the north bank
+  buildSpaceWhale(C, 36, 54);
+  buildBelieve(C, 60.5, 55);
+  buildFirstArch(C, 122, 54);
   {
-    const { s, g } = tower(C, 'jackrabbit-motel', { x: -66, z: 164, w: 60, d: 16, nx: 9, nz: 2, levels: 2, style: STYLE.BRICK, color: 0x1f6670, hp: 16 });
+    const { s, g } = tower(C, 'jackrabbit-motel', { x: -66, z: 214, w: 60, d: 16, nx: 9, nz: 2, levels: 2, style: STYLE.BRICK, color: 0x1f6670, hp: 16 });
     crown(C, g, 0xf0d8a0, { size: 0.9 });
     // the upstairs walkway runs right round, with posts down to the parking lot
     balconies(C, g, ['-z', '+z'], 0xf0d8a0, { from: 1, to: 1, style: STYLE.BRICK });
@@ -739,7 +772,7 @@ export function buildReno(C) {
   }
   {
     const { s, g } = tower(C, 'silver-spurs', {
-      x: 64, z: 166, w: 36, d: 32, nx: 5, nz: 5, levels: 9, style: STYLE.CASINO, color: 0x42424e, setback: massing(5, 5, [[7, { z: [2, 0] }]]),
+      x: 66, z: 214, w: 36, d: 30, nx: 5, nz: 5, levels: 9, style: STYLE.CASINO, color: 0x42424e, setback: massing(5, 5, [[7, { z: [2, 0] }]]),
     });
     crown(C, g, 0xcfd4e0);
     belt(C, g, [2, 5], 0x9a9eb0);
@@ -768,12 +801,13 @@ export function buildReno(C) {
   const walk = [];
   for (let x = -216; x <= 216; x += 24) {
     if (Math.abs(x) < 34 || Math.abs(Math.abs(x) - 122) < 17) continue;
-    walk.push([x, 59.5, -Math.PI / 2], [x, 100.5, Math.PI / 2]);
+    if (x < 30 || x > 106) walk.push([x, 59.5, -Math.PI / 2]);
+    walk.push([x, 100.5, Math.PI / 2]);
   }
   lamps(C, walk, { kind: 'globe', radius: 11, alpha: 0.6, color: 0xffd8a0 });
   for (let x = -228; x <= 228; x += 12) {
     if (Math.abs(x) < 32 || Math.abs(Math.abs(x) - 122) < 17) continue;
-    C.props.add(C.rand() < 0.5 ? 'tree' : 'pine', x + C.rand.range(-2, 2), 50 + C.rand.range(-1, 1), {});
+    if (x < 30 || x > 106) C.props.add(C.rand() < 0.5 ? 'tree' : 'pine', x + C.rand.range(-2, 2), 50 + C.rand.range(-1, 1), {});
     C.props.add(C.rand() < 0.5 ? 'tree' : 'pine', x + C.rand.range(-2, 2), 110 + C.rand.range(-1, 1), {});
   }
   for (const [x, z] of [[-60, 20], [60, 20], [-60, -40], [60, -40], [-42, 21], [42, 21]]) C.props.add('pine', x, z, {});
@@ -793,20 +827,24 @@ export function buildReno(C) {
   car(C, 47, -26, -0.4, 'limo');
   car(C, 45, 12, 2.0, 'taxi');
   car(C, -44, -30, -1.1, 'taxi');
-  car(C, -52, -14, 0.1, 'sports', 0xd23a2e);
-  car(C, 55, -8, 3.0, 'sports', 0xf2a91c);
+  // Hot Pawgust Nights: classics on show round the plaza, and cruising up and down Virginia Street
+  const CHROME_AGE = [0x40c8c0, 0xf08aa8, 0xe8302c, 0xf6e0a0, 0x7ab8f0, 0x15151a, 0xff7a18];
+  [[-54, -20, 1.2], [-55, -12, 1.35], [-55, -3, 1.5], [55, -18, -1.2], [56, -9, -1.35], [55, 0, -1.5]].forEach(([x, z, yaw], i) => car(C, x, z, yaw, i % 3 === 1 ? 'hotrod' : 'cruiser', CHROME_AGE[i]));
   car(C, -122, -20, 0, 'bus');
   car(C, 122, 60 - 80, 0, 'bus');
   car(C, -90, 36, Math.PI / 2, 'bus');
   // traffic on Virginia and the riverside streets
-  const move = (kind, axis, at, pos, dir, speed) => {
-    const p = car(C, axis === 'z' ? at : pos, axis === 'z' ? pos : at, 0, kind);
+  const move = (kind, axis, at, pos, dir, speed, color) => {
+    const p = car(C, axis === 'z' ? at : pos, axis === 'z' ? pos : at, 0, kind, color);
     C.props.drive(p, { axis, at, from: -270, to: 270, dir, speed });
   };
   move('taxi', 'z', -9, -200, 1, 17);
-  move('sedan', 'z', -9, -20, 1, 17);
+  move('cruiser', 'z', -9, -20, 1, 13, 0x40c8c0);
+  move('hotrod', 'z', -9, -62, 1, 13, 0xe8302c);
+  move('cruiser', 'z', -9, -104, 1, 13, 0xf08aa8);
   move('bus', 'z', -9, 170, 1, 15);
-  move('sedan', 'z', 9, 210, -1, 18);
+  move('cruiser', 'z', 9, 210, -1, 14, 0xf6e0a0);
+  move('hotrod', 'z', 9, 160, -1, 14, 0xff7a18);
   move('pickup', 'z', 9, 60 - 190, -1, 18);
   move('limo', 'z', 9, 40, -1, 14);
   move('sedan', 'x', 133, -150, 1, 20);
@@ -833,7 +871,7 @@ export function buildReno(C) {
   // --- the Truckee
   const water = waterMesh(-330, RIVER0 + 0.6, 330, RIVER1 - 0.6, -1.25, waterMaterial(C.U, {
     deep: 0x0b2236, shallow: 0x1c4a52, quality: C.quality, flow: [2.6, 0.15], chop: 1.25, shores: [[RIVER0 + 0.75, -1], [RIVER1 - 0.75, 1]],
-    lights: [[-86, 40, -12, 0xd060ff], [-24, 12, 58, 0xffc878], [24, 12, 102, 0x2fe6ff], [64, 34, 166, 0x9a3a70], [-66, 14, 164, 0x7dff6a], [86, 40, -12, 0xffb52a], [-160, 12, 100, 0xffd8a0], [160, 12, 60, 0xff3fb4]],
+    lights: [[-86, 40, -12, 0xd060ff], [-24, 12, 58, 0xffc878], [24, 12, 102, 0x2fe6ff], [64, 16, 150, 0xffb52a], [-66, 14, 152, 0xffd8a0], [42, 14, 56, 0x40b0ff], [84, 8, 56, 0xff9ac0], [86, 40, -12, 0xffb52a], [-160, 12, 100, 0xffd8a0], [160, 12, 60, 0xff3fb4]],
   }));
   C.group.add(water);
   C.disposables.push(water.geometry, water.material);
@@ -856,6 +894,9 @@ export function buildReno(C) {
     light: new THREE.Vector3(-0.75, 0.5, 0.35), lightColor: 0x98aaf0, ambient: 0.5, hazeHeight: 26,
   });
   C.group.add(sierra, foot);
+  paintHillsideN(C, sierra, Math.PI + 0.62, 62);
+
+  const swat = buildBalloons(C);
   C.disposables.push(sierra.geometry, sierra.material, foot.geometry, foot.material);
 
   return {
@@ -863,6 +904,7 @@ export function buildReno(C) {
     zs: samples(-GROUND_EXTENT, GROUND_EXTENT, 40, [RIVER0, RIVER0 + 2, RIVER1 - 2, RIVER1]),
     groundHeight: groundStatic,
     isWater: (x, z) => z > RIVER0 + 1 && z < RIVER1 - 1,
+    onDamage: swat,
     spawns: [new THREE.Vector3(-35, 0, -10), new THREE.Vector3(35, 0, -10), new THREE.Vector3(0, 0, -86), new THREE.Vector3(0, 0, 22)],
     preview(t, position, target) {
       // a slow sweep up Virginia Street that keeps the Arch in shot
