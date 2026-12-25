@@ -2,11 +2,13 @@
 // Interface is described in ARCHITECTURE.md ("ui/index.js").
 import css from './styles.css';
 import hudCss from './hud.css';
+import newsCss from './news.css';
 import motionCss from './motion.css';
 import { h, pulse } from './dom.js';
 import { createPortraits } from './portraits.js';
 import { createHUD } from './hud.js';
 import { createBanners } from './banners.js';
+import { createNewsBox } from './news.js';
 import { createSparks, createParallax } from './fx.js';
 import { createTouch } from './touch.js';
 import { loadingScreen, titleScreen, menuScreen } from './screens/front.js';
@@ -24,7 +26,7 @@ const GUARD = { default: 45, pause: 220, storyIntro: 450, results: 900 };
 
 export function createUI({ root, bus, audio, input, portraits, settings, saveSettings } = {}) {
   const style = document.createElement('style');
-  style.textContent = css + hudCss + motionCss; // motion last: it holds the reduced-motion rules
+  style.textContent = css + hudCss + newsCss + motionCss; // motion last: it holds the reduced-motion rules
   document.head.appendChild(style);
 
   const stage = h('div', 'dp-root');
@@ -123,11 +125,12 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
 
   const hud = createHUD(ctx);
   const banners = createBanners(ctx, () => hud.quake());
+  const news = createNewsBox();
   const sparks = createSparks();
   const wipe = h('div', 'dp-wipe', '<i></i><i></i><i></i><i></i>');
   const touch = createTouch(input);
   const screenLayer = h('div', 'dp-screens');
-  stage.append(hud.el, touch.el, screenLayer, banners.el, wipe);
+  stage.append(hud.el, news.el, touch.el, screenLayer, banners.el, wipe);
   applyShake();
 
   const screens = {
@@ -181,7 +184,10 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     hud.el.classList.toggle('is-paused', inMatch && name !== 'hud');
     touch.setVisible(name === 'hud' && touchSeen);
     stage.dataset.screen = name;
-    if (!inMatch) banners.clear();
+    if (!inMatch) {
+      banners.clear();
+      news.report(null);
+    }
 
     bus.emit('ui:screen', { name });
     if (current !== name) return; // a listener already moved on
@@ -255,6 +261,8 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     stage.style.height = `${vh / scale}px`;
     stage.style.transform = `scale(${scale})`;
     stage.classList.toggle('dp-compact', compact);
+    stage.classList.toggle('dp-tall', vh / scale >= 860); // room for a TV window above the touch stick
+    news.resize();
     rotate.classList.toggle('is-on', vh > vw * 1.15);
   }
   addEventListener('resize', layout);
@@ -273,6 +281,13 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
     announce(text, opts) {
       banners.announce(text, opts);
     },
+    /** The chopper reporter's TV window: { text, mood, cps, city, night }, or null to close it. */
+    report(line) {
+      news.report(line);
+    },
+    reportJolt(power) {
+      news.jolt(power);
+    },
     damageFlash(slot) {
       banners.flash(hud.hit(slot));
     },
@@ -280,7 +295,10 @@ export function createUI({ root, bus, audio, input, portraits, settings, saveSet
       banners.popup(text);
     },
     update(dt = 0) {
-      if (current === 'hud') hud.tick(dt);
+      if (current === 'hud') {
+        hud.tick(dt);
+        news.tick(dt);
+      }
       else if (current) {
         screens[current]?.update?.(dt);
         sparks.update(dt);

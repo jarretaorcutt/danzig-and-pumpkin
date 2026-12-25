@@ -112,6 +112,7 @@ export function optionsScreen(ctx) {
     { key: 'quality', label: 'GRAPHICS', type: 'choice', values: QUALITY },
     { key: 'difficulty', label: 'DIFFICULTY', type: 'choice', values: DIFFICULTIES },
     { key: 'shake', label: 'SCREEN SHAKE', type: 'choice', values: [false, true], names: ['OFF', 'ON'] },
+    { key: 'reporter', label: 'TV REPORTER', type: 'choice', values: ['off', 'text', 'voice'], names: ['OFF', 'CAPTIONS', 'WITH VOICE'] },
     { key: 'back', label: 'DONE', type: 'button' },
   ];
   let idx = 0;
@@ -121,7 +122,7 @@ export function optionsScreen(ctx) {
     const v = ctx.settings.get(row.key);
     if (row.type === 'slider') return clamp(typeof v === 'number' ? v : 0.7, 0, 1);
     if (row.key === 'shake') return v !== false;
-    return v ?? (row.key === 'quality' ? 'high' : 'normal');
+    return v ?? { quality: 'high', reporter: 'voice' }[row.key] ?? 'normal';
   };
 
   function paint() {

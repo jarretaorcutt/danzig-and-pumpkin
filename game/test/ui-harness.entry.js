@@ -6,6 +6,8 @@ import { createCity } from '../src/world/index.js';
 import { createMonster } from '../src/monsters/index.js';
 import { createAudio } from '../src/audio/index.js';
 import { rosterById } from '../src/monsters/roster.js';
+import { writeFrontPage } from '../src/game/frontpage.js';
+import { createRng } from '../src/core/rng.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -21,7 +23,7 @@ for (const name of ['ui:start', 'ui:resume', 'ui:restart', 'ui:quit', 'ui:rematc
 
 const virtual = [];
 const input = { setVirtual: (slot, s) => virtual.push([slot, s]) };
-const settings = { music: 0.6, sfx: 0.8, voice: 0.8, quality: 'high', difficulty: 'normal', shake: true };
+const settings = { music: 0.6, sfx: 0.8, voice: 0.8, quality: 'high', difficulty: 'normal', shake: true, reporter: 'voice' };
 const saved = [];
 const saveSettings = (partial) => {
   saved.push(partial);
@@ -111,7 +113,24 @@ function fighter(slot, id, control, extra = {}) {
   };
 }
 
+// The front page of a made-up match. `photo` stands in for a frame of the fight.
+function page(facts, results, seed = 5, photo = false) {
+  const p = writeFrontPage({
+    mode: 'versus', city: 'reno', night: true, landmarks: [], ultimates: [], combo: null, throws: 0, tanks: 0, helis: 0, boats: 0, climbs: 0, wobbles: 0,
+    avalanches: 0, jackpots: 0, comeback: null, quotes: [], collapses: 11, percent: 34, points: 48210, winner: null, loser: null, winnerHp: 0.4, crew: [], stage: 0, ...facts,
+  }, results, createRng(seed));
+  if (photo) {
+    p.photo = Object.assign(document.createElement('canvas'), { width: 720, height: 440 });
+    const g = p.photo.getContext('2d'), k = Math.min(canvas.width / 720, canvas.height / 440);
+    renderer.render(scene, camera);
+    g.drawImage(canvas, (canvas.width - 720 * k) / 2, (canvas.height - 440 * k) / 2, 720 * k, 440 * k, 0, 0, 720, 440);
+    p.caption = 'Somebody large redecorates downtown.';
+  }
+  return p;
+}
+
 window.__t = {
+  page,
   ui, bus, log, saved, virtual, sounds, settings,
   menu: (action, slot = 0) => bus.emit('input:menu', { action, slot }),
   fighter,

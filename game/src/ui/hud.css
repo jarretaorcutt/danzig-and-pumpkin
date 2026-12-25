@@ -157,7 +157,13 @@
 .dp-rp-score { margin-top: 3px; }
 .dp-rp-score.is-kick b { animation: dp-kick .24s ease-out; }
 .dp-rp-score small { display: block; font-size: 13px; font-weight: 800; letter-spacing: .6em; text-indent: .6em; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
-.dp-rp-score b { display: block; font-family: var(--disp); font-weight: 400; font-size: 80px; line-height: 1.06; color: var(--acid); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--pink); }
+.dp-rp-score b { display: block; font-family: var(--disp); font-weight: 400; font-size: 64px; line-height: 1.12; font-variant-numeric: tabular-nums; color: var(--acid); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--pink); }
+.dp-rp-score { position: relative; }
+.dp-rp-score em { position: absolute; left: 50%; top: -6px; margin-left: 96px; font-family: var(--disp); font-style: normal; font-size: 25px; white-space: nowrap; color: #7dffb0; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; opacity: 0; }
+.dp-rp-score em.is-up { animation: dp-gain .8s ease-out both; }
+@keyframes dp-gain { 0% { opacity: 1; transform: translateY(16px) scale(1.25); } 25% { transform: translateY(2px); } 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+.dp-bill { margin-top: 3px; font-family: var(--disp); font-size: 25px; line-height: 1.15; letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--acid); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+.dp-bill.is-kick { animation: dp-kick .24s ease-out; }
 .dp-destro { position: relative; width: 410px; height: 25px; margin: 4px auto 0; overflow: hidden; background: rgba(13,7,20,.9); border: 3px solid var(--ink); outline: 2px solid var(--paper); transform: skewX(-16deg); }
 .dp-destro i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--v, 0)); background: linear-gradient(180deg, rgba(255,255,255,.4) 0 20%, transparent 21%), repeating-linear-gradient(-45deg, var(--orange) 0 11px, var(--pink) 11px 22px); transition: transform .2s; }
 .dp-destro span { position: relative; display: block; font-size: 14px; font-weight: 800; line-height: 19px; letter-spacing: .16em; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; transform: skewX(16deg); }
@@ -177,6 +183,7 @@
 .dp-compact .dp-f-mini .dp-chip { font-size: 15px; }
 .dp-compact .dp-round { font-size: 24px; }
 .dp-compact .dp-wrecked, .dp-compact .dp-rp-hi, .dp-compact .dp-rp-score small { font-size: 16px; }
+.dp-compact .dp-rp-score b { font-size: 54px; }
 .dp-compact .dp-destro { height: 28px; }
 .dp-compact .dp-destro span { font-size: 16px; line-height: 22px; }
 

@@ -1,8 +1,10 @@
 // Screens around a match: story intro card, pause menu, results.
 import { h, clickable, button, esc, fmtScore, pulse, setText } from '../dom.js';
-import { burstPath, pawIcon } from '../art.js';
+import { burstPath, cityPoster, pawIcon } from '../art.js';
 import { rosterById } from '../../monsters/roster.js';
 import { cityById } from '../../world/cities.js';
+import { dollars } from '../../core/money.js';
+import { drawnCaption } from '../../game/frontpage.js';
 import { speedLines, shards, rollUp, reducedMotion } from '../fx.js';
 import { hintBar } from './common.js';
 
@@ -143,6 +145,31 @@ export function pauseScreen(ctx) {
   };
 }
 
+/** The morning after: the newspaper that game/frontpage.js wrote, with the photograph or a drawn picture. */
+function newspaper(ctx, page) {
+  const paper = h('div', 'dp-paper');
+  const long = page.headline.length;
+  paper.innerHTML = `<article>
+      <div class="dp-paper-top"><span>${esc(page.edition)}</span><span>${esc(page.price)}</span></div>
+      <h2 class="${page.paper.length > 19 ? 'is-long' : ''}">${esc(page.paper)}</h2>
+      <p class="dp-paper-motto">\u201c${esc(page.motto)}\u201d</p>
+      <h3 class="${long > 38 ? 'is-huge' : long > 26 ? 'is-long' : ''}">${esc(page.headline)}</h3>
+      <p class="dp-paper-sub">${esc(page.sub)}</p>
+      <figure><div class="dp-paper-photo"></div><figcaption>${esc(page.photo && page.caption ? page.caption : drawnCaption(page))}</figcaption></figure>
+      <div class="dp-paper-cols">${page.stories.map((s) => `<section><h4>${esc(s.h)}</h4><p>${esc(s.t)}</p></section>`).join('')}
+        <aside><h4>Today\u2019s weather</h4><p>${esc(page.weather)}</p></aside></div>
+      ${page.quote ? `<p class="dp-paper-quote"><b>Heard over the city:</b> \u201c${esc(page.quote)}\u201d</p>` : ''}
+    </article>`;
+  const photo = paper.querySelector('.dp-paper-photo');
+  if (page.photo) photo.appendChild(page.photo);
+  else {
+    photo.classList.add('is-drawn');
+    photo.innerHTML = cityPoster(page.city);
+    for (const id of [page.loser, page.winner]) if (id) photo.appendChild(ctx.portraits.image(id, 'sticker'));
+  }
+  return paper;
+}
+
 const shownValue = (v) => (typeof v === 'number' ? fmtScore(v) : v);
 
 export function resultsScreen(ctx) {
@@ -163,22 +190,22 @@ export function resultsScreen(ctx) {
       el.classList.toggle('is-lost', !won);
       const hasScore = rampage || (typeof data.score === 'number' && data.score > 0);
       // The big score block already shows the score, so drop a duplicate row for it.
-      const stats = (data.stats || []).filter((s) => !(hasScore && /^score$/i.test(s.label)));
+      const stats = (data.stats || []).filter((s) => !(hasScore && /^(score|damage bill)$/i.test(s.label)));
       el.innerHTML = `
         <div class="dp-results-bg"><div class="dp-results-rays"></div><div class="dp-results-band"></div><div class="dp-halftone"></div></div>
         <div class="dp-fxslot" data-mode="${won ? 'confetti' : 'ash'}"></div>
         <div class="dp-bang dp-results-bang">${speedLines(56, 300, 13, 'is-burst')}</div>
-        <div class="dp-results-hero">${burst(18, 'dp-results-burst', 'var(--c)')}<div class="dp-results-art"></div>
-          <div class="dp-results-who">${winner ? `<small>WINNER</small>${esc(winner.name)}` : rampage ? `<small>WRECKING CREW</small>${esc(shown.name)}` : esc(shown.name)}</div></div>
+        ${data.page ? '' : `<div class="dp-results-hero">${burst(18, 'dp-results-burst', 'var(--c)')}<div class="dp-results-art"></div>
+          <div class="dp-results-who">${winner ? `<small>WINNER</small>${esc(winner.name)}` : rampage ? `<small>WRECKING CREW</small>${esc(shown.name)}` : esc(shown.name)}</div></div>`}
         <div class="dp-results-body">
           <h1 class="${String(data.title || '').length > 20 ? 'is-huge' : String(data.title || '').length > 14 ? 'is-long' : ''}">${esc(data.title || (won ? 'VICTORY!' : 'DEFEAT'))}</h1>
           <p class="dp-results-sub">${esc(data.sub || '')}</p>
-          ${hasScore ? `<div class="dp-score-block"><div><small>SCORE</small><strong class="dp-score-num">0</strong></div><div><small>HIGH SCORE</small><em>${fmtScore(data.hiScore)}</em></div>${data.newRecord && !/record/i.test(data.title || '') ? '<span class="dp-record">NEW<br>RECORD!</span>' : ''}</div>` : ''}
+          ${hasScore ? `<div class="dp-score-block"><div><small>DAMAGE BILL</small><strong class="dp-score-num">$0</strong></div><div><small>RECORD</small><em>${dollars(data.hiScore)}</em></div>${data.newRecord && !/record/i.test(data.title || '') ? '<span class="dp-record">NEW<br>RECORD!</span>' : ''}</div>` : ''}
           <dl class="dp-result-stats">${stats.map((s, i) => `<div style="--i:${i}"><dt>${esc(s.label)}</dt><dd>${esc(shownValue(s.value))}</dd></div>`).join('')}</dl>
           <div class="dp-results-buttons"></div>
         </div>`;
-      const art = el.querySelector('.dp-results-art');
-      art.appendChild(ctx.portraits.image(shown.id, 'sticker'));
+      if (data.page) el.insertBefore(newspaper(ctx, data.page), el.querySelector('.dp-results-body'));
+      else el.querySelector('.dp-results-art').appendChild(ctx.portraits.image(shown.id, 'sticker'));
       const entries = [];
       if (data.canContinue) entries.push({ id: 'next', label: 'NEXT STAGE &#9654;', cls: 'dp-btn-go', run: () => { ctx.sfx('ui_select'); ctx.emitAndWait('ui:next'); } });
       if (data.canRetry) entries.push({ id: 'rematch', label: won ? 'REMATCH' : 'RETRY', cls: data.canContinue ? '' : 'dp-btn-go', run: () => { ctx.sfx('ui_select'); ctx.emitAndWait('ui:rematch'); } });
@@ -186,7 +213,7 @@ export function resultsScreen(ctx) {
       list = buttonList(ctx, el.querySelector('.dp-results-buttons'), entries, 0);
       // Every plain number rolls up from zero: the score first, then the rows one after another.
       const rolls = [];
-      if (hasScore) rolls.push({ at: 0.3, len: 1.1, el: el.querySelector('.dp-score-num'), text: rollUp(fmtScore(data.score)) || (() => fmtScore(data.score)) });
+      if (hasScore) rolls.push({ at: 0.3, len: 1.1, el: el.querySelector('.dp-score-num'), text: rollUp(dollars(data.score)) || (() => dollars(data.score)) });
       el.querySelectorAll('.dp-result-stats dd').forEach((dd, i) => {
         const text = rollUp(shownValue(stats[i].value));
         if (text) rolls.push({ at: 0.35 + i * 0.09, len: 0.75, el: dd, text });
