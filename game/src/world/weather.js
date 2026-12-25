@@ -273,9 +273,9 @@ export function createWeather({ id, U, quality = 'high', theme, layout }) {
     beams([[-250, -330, 0xff4cc0, 0.3], [-120, -420, 0x40d0ff, 2.1], [90, -430, 0xa070ff, 4.0], [260, -320, 0xff4cc0, 5.2], [330, 120, 0x40d0ff, 1.2], [-330, 90, 0xa070ff, 3.1]].slice(0, pick(6, 6, 3)));
     blimp();
   } else if (id === 'sanfrancisco') {
-    motes(pick(900, 420, 0), { box: [190, 80, 190], fall: 0.5, drift: 3, size: 0.42, color: 0xffc878, glow: 1, blending: THREE.AdditiveBlending });
-    mist(pick(60, 28, 0), { color: 0xc89aa0, sun: 0xffc080, opacity: 0.42, y: 10, w: 120, h: 32, speed: 5 });
-    birds(low ? 14 : 34, { x: -30, y: 118, z: -290, spread: 150, color: 0x3a2a3c });
+    motes(pick(900, 420, 0), { box: [190, 80, 190], fall: 0.5, drift: 3, size: theme.night ? 0.32 : 0.42, color: theme.night ? 0x88b8ff : 0xffc878, glow: 1, blending: THREE.AdditiveBlending });
+    mist(pick(60, 28, 0), theme.night ? { color: 0x3c4c80, sun: 0x7c90c8, opacity: 0.3, y: 9, w: 120, h: 28, speed: 5 } : { color: 0xc89aa0, sun: 0xffc080, opacity: 0.42, y: 10, w: 120, h: 32, speed: 5 });
+    birds(low ? 14 : 34, { x: -30, y: 118, z: -290, spread: 150, color: theme.night ? 0x8a94b8 : 0x3a2a3c });
   } else if (id === 'northpole') {
     motes(pick(4200, 1900, 700), { box: [230, 130, 230], fall: 10, drift: 5, size: 0.62, color: 0xdce8ff });
     mist(pick(42, 20, 0), { color: 0x6c98c8, sun: 0x9cc8e0, opacity: 0.34, y: 6, h: 18, speed: 7 });

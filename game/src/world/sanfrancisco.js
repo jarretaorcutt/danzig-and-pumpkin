@@ -1,5 +1,6 @@
-// San Francisco at sunset: the Golden Gate across a foggy bay, the Pyramid, a tall rounded glass tower,
+// San Francisco by sunset or by night: the Golden Gate across a foggy bay, the Pyramid, a tall rounded glass tower,
 // Coit Tower on its hill, painted Victorians, cable cars, the Ferry Building, Alcatraz and Sutro Tower.
+// The robots, the billboards, the data centre and the rest of the AI takeover live in sf-places.js, sf-ads.js and sf-robots.js.
 import * as THREE from 'three';
 import { Geo, makeCanvas, canvasTexture, smooth, rng } from './util.js';
 import { waterMaterial, waterMesh, samples, apronTextures, GROUND_EXTENT } from './ground.js';
@@ -11,6 +12,7 @@ import {
   STYLE, ANIM, faceCells, facePos, wallSign, floorBand, marquee, photoBoard, rooftopSign,
   roofClutter, lamps, car, backdrop, PHOTOS,
 } from './kit.js';
+import { aiCity, towerTicker, paintLombard, nearFreeway } from './sf-places.js';
 
 const SHORE = -200;
 const PIERS = [[-84, 84, -228], [106, 156, -234]]; // x0, x1, far z
@@ -18,13 +20,13 @@ const PIERS = [[-84, 84, -228], [106, 156, -234]]; // x0, x1, far z
 const HILLS = [
   { x: 172, z: -104, r: 62, h: 17 }, // Telegraph Hill
   { x: 184, z: 112, r: 104, h: 13 }, // Nob Hill
-  { x: -206, z: 132, r: 84, h: 9 }, // Russian Hill
+  { x: -228, z: 98, r: 94, h: 15, kz: 1.5 }, // Russian Hill: a long ridge, so Lombard Street has something to wriggle down
 ];
 
 function hills(x, z) {
   let h = 0;
   for (const o of HILLS) {
-    const d = Math.hypot(x - o.x, z - o.z);
+    const d = Math.hypot(x - o.x, (z - o.z) * (o.kz ?? 1));
     if (d < o.r) h = Math.max(h, o.h * (1 - smooth(o.r * 0.24, o.r, d)));
   }
   return h;
@@ -106,6 +108,8 @@ function paint(P) {
   P.crosswalk('z', 0, -40, 30, 5, '#e8ded6');
   P.crosswalk('z', 0, 36, 30, 5, '#e8ded6');
 
+  paintLombard(P);
+
   // cable car rails: two steel lines and a slot
   const rails = (axis, at, a, b) => {
     for (const [off, w, col] of [[-2.2, 0.35, '#c9c2ba'], [2.2, 0.35, '#c9c2ba'], [0, 0.5, '#1c181c']]) {
@@ -144,7 +148,7 @@ function lowestGround(x, z, w, d) {
 }
 
 /** kind 0: steep gable, 1: flat Italianate false front, 2: gable with a round corner turret */
-function victorian(C, x, z, dir, color, roofColor, n, kind = 0) {
+function victorian(C, x, z, dir, color, roofColor, n, kind = 0, lady = false) {
   const W = 11.2, D = 15, H = 4.6;
   const base = lowestGround(x, z, W, D);
   const { s, g } = tower(C, `victorian-${n}`, { x, z, w: W, d: D, nx: 2, nz: 3, levels: 3, levelH: H, style: STYLE.VICTORIAN, color, hp: 15 }, { base, collapseFrac: 0.5 });
@@ -169,7 +173,17 @@ function victorian(C, x, z, dir, color, roofColor, n, kind = 0) {
     }
     C.sys.trim('gable', { x, y: top + 0.1, z: zf + dir * 0.06, sx: W - 0.6, sy: 5, sz: 0.3, color, cell: left });
     C.sys.trim('gable', { x, y: top + 0.2, z: zf + dir * 0.2, sx: 4.4, sy: 2.4, sz: 0.2, color: white, cell: right });
-    C.sys.trim('neon', { x, y: top + 1.25, z: zf + dir * 0.36, sx: 1.6, sy: 1.1, sz: 0.1, color: 0xffc070, boost: 1.1, cell: right });
+    // a pair of attic windows under a little arch
+    C.sys.trim('box', { x, y: top + 1.55, z: zf + dir * 0.3, sx: 3, sy: 2.5, sz: 0.24, color: white, cell: right });
+    for (const o of [-0.68, 0.68]) C.sys.trim('neon', { x: x + o, y: top + 1.5, z: zf + dir * 0.44, sx: 1, sy: 1.8, sz: 0.08, color: n % 3 ? 0xffb864 : 0x5a6a92, boost: n % 3 ? 0.95 : 0.55, cell: right });
+    if (!C.low && lady) {
+      // the postcard row wears everything: shingle bands, a sunburst, dentils, gilt
+      for (let i = 0; i < 4; i++) C.sys.trim('box', { x, y: top + 0.55 + i * 0.9, z: zf + dir * 0.24, sx: (W - 1.6) * (1 - (0.5 + i * 0.9) / 5.1), sy: 0.2, sz: 0.16, color: i % 2 ? white : dark, cell: left });
+      for (let i = 0; i < 12; i++) C.sys.trim('box', { x: x - W / 2 + (i + 0.5) * (W / 12), y: top - 0.42, z: zf + dir * 0.34, sx: 0.44, sy: 0.5, sz: 0.6, color: i % 2 ? white : 0xd8a83a, cell: i < 6 ? left : right });
+      C.sys.trim('cyl', { x, y: top + 3.5, z: zf + dir * 0.4, rx: Math.PI / 2, sx: 1.5, sy: 0.24, sz: 1.5, color: 0xd8a83a, cell: right });
+      for (let i = -2; i <= 2; i++) C.sys.trim('box', { x: x + Math.sin(i * 0.5) * 1.25, y: top + 3.5 + Math.cos(i * 0.5) * 1.25, z: zf + dir * 0.36, rz: -i * 0.5, sx: 0.2, sy: 1.1, sz: 0.16, color: 0xf0c860, cell: right });
+      for (const o of [-1, 1]) C.sys.trim('box', { x: x + o * (W / 2 - 0.1), y: base + 1.5 * H, z: zf + dir * 0.12, sx: 0.5, sy: 3 * H, sz: 0.5, color: white, cell: g.at(o < 0 ? 0 : 1, 1, front) });
+    }
     if (C.low) C.sys.trim('box', { x, y: top, z: zf + dir * 0.5, sx: W + 1, sy: 0.55, sz: 1.1, color: white, cell: left });
     else {
       piece(C, 'cornice', { x, y: top + 0.1, z: zf, yaw, sx: W + 1.1, sy: 0.62, sz: 1.05, color: white, cell: left });
@@ -228,17 +242,18 @@ function victorian(C, x, z, dir, color, roofColor, n, kind = 0) {
 }
 
 function buildVictorians(C) {
+  const ladies = [0xf08a96, 0xf4c95a, 0x8cc08a, 0x5fb4d8, 0xb892e0, 0xf29a5e, 0x6fa0e0];
   const colors = [0xe9a0ae, 0x8fc9b4, 0x93b8e0, 0xf0d684, 0xc3a4dc, 0xef9273, 0xa8c48a, 0xe8d8c4];
   const roofs = [0x4a4652, 0x5a3a3a, 0x3c4a5a, 0x4c3a4e];
   let n = 0;
   const row = (x0, z, dir, kinds) => {
     for (let i = 0; i < kinds.length; i++) {
-      victorian(C, x0 + i * 13, z, dir, colors[(n * 3 + (n >> 3)) % colors.length], roofs[n % roofs.length], n, +kinds[i]);
+      victorian(C, x0 + i * 13, z, dir, n < 7 ? ladies[n] : colors[(n * 3 + (n >> 3)) % colors.length], roofs[n % roofs.length], n, +kinds[i], n < 7);
       n++;
     }
   };
   row(-222, -23, 1, '2000002'); // the postcard row, facing Alamo Square
-  row(-222, 104, -1, '1021012');
+  row(-222, 114, -1, '1021012'); // these look down on Lombard Street
   row(140, 92, -1, '0120110');
   row(140, 22, 1, '201102');
 }
@@ -289,7 +304,7 @@ function buildPyramid(C) {
   C.painter.glow(X, Z + 26, 26, 0xffc880, 0.35);
 }
 
-function buildFogSpire(C) {
+function buildFogSpire(C, A) {
   const X = 58, Z = -112, R = 18, levels = 32, LH = 4.6;
   // the rounded glass is too slick to climb; smash it instead
   const s = C.sys.create('fog-spire', { x: X, z: Z, glass: true, climbable: false, collapseFrac: 0.45, levelFrac: 0.4 });
@@ -324,6 +339,7 @@ function buildFogSpire(C) {
     }
     C.sys.trim('neon', { x: X, y: levels * LH + 2.6, z: Z, sx: 6, sy: 0.6, sz: 6, color: 0xffc890, boost: 1.1, cell: top });
   }
+  towerTicker(C, A, s, ring, X, Z, R, 19, LH);
   C.painter.glow(X, Z + 24, 26, 0x9fc4ff, 0.3);
 }
 
@@ -618,13 +634,11 @@ function buildPier(C) {
     });
     if (!C.low) for (const [ax, az, bx, bz] of [[x0, far, x1, far], [x0, far, x0, SHORE - 3], [x1, far, x1, SHORE - 3]]) for (const y of [1.0, 1.9]) strut(C, 'box', [ax, y, az], [bx, y, bz], 0.16, { color: 0xd8ccb8 });
   }
-  // sea lions lounging on floats
-  for (let i = 0; i < 12; i++) {
-    const x = 164 + (i % 4) * 7 + C.rand() * 3, z = -212 - Math.floor(i / 4) * 8 - C.rand() * 3;
-    if (i % 4 === 0) C.sys.trim('box', { x: x + 10.5, y: -1.1, z, sx: 28, sy: 0.6, sz: 5, color: 0x8a6a50 });
-    const yaw = C.rand() * Math.PI * 2;
-    C.sys.trim('cyl', { x, y: -0.15, z, rz: Math.PI / 2, yaw, sx: 1.4, sy: 3.8, sz: 1.4, color: 0x5a3f2e });
-    C.sys.trim('cone', { x: x + Math.cos(yaw) * 1.7, y: 0.85, z: z - Math.sin(yaw) * 1.7, sx: 1.2, sy: 1.9, sz: 1.2, color: 0x684a36 });
+  // floats for the sea lions, who are the only ones here with a real job
+  for (let i = 0; i < 4; i++) {
+    C.sys.trim('box', { x: 180.5, y: -1.15, z: -211.5 - i * 8.4, sx: 36, sy: 0.7, sz: 6.2, color: 0x9a7858 });
+    if (!C.low) for (let k = 0; k < 9; k++) C.sys.trim('box', { x: 164.5 + k * 4, y: -0.78, z: -211.5 - i * 8.4, sx: 0.3, sy: 0.12, sz: 6.2, color: 0x6a4e38 });
+    for (const x of [161.5, 199.5]) C.sys.trim('cyl', { x, y: 0.2, z: -211.5 - i * 8.4, sx: 1.2, sy: 5, sz: 1.2, color: 0x5a4030 });
   }
 }
 
@@ -653,7 +667,7 @@ function goldenGate(C) {
   const orange = 0xd2432a, dark = 0x8e2c1c;
   const Z = -505, DECK = 34, TOP = 158, HALF = 13;
   const T = [-262, 238];
-  const lit = { glow: orange, k: 0.2 };
+  const lit = { glow: orange, k: C.night ? 0.42 : 0.2 }; // floodlit after dark
   const fine = !C.low;
   for (const x of T) {
     // concrete pier with a fender, then two legs that step in four times on the way up
@@ -739,7 +753,7 @@ function goldenGate(C) {
     }
   }
   for (let x = -600; x < 550; x += 26) {
-    g.box(1.1, 1.1, 1.1, 0xfff0c0, { x, y: DECK + (fine ? 9 : 5), z: Z + 11, glow: 0xffd080, k: 3 });
+    g.box(1.1, 1.1, 1.1, 0xfff0c0, { x, y: DECK + (fine ? 9 : 5), z: Z + 11, glow: 0xffd080, k: C.night ? 5 : 3 });
     if (fine) { g.box(0.45, 8, 0.45, orange, { x, y: DECK + 5, z: Z + 11.6, ...lit }); g.box(1.1, 1.1, 1.1, 0xfff0c0, { x: x + 13, y: DECK + 9, z: Z - 11, glow: 0xffd080, k: 3 }); }
   }
   glowMesh(C, g.build());
@@ -807,15 +821,19 @@ function alcatraz(C) {
   g.sphere(5, 12, 9, 0xb8a898, { x: X + 28, y: 30, z: Z - 8, sy: 0.85 });
   glowMesh(C, g.build());
 
-  const beamGeo = new THREE.ConeGeometry(7, 130, 16, 1, true);
+  const LEN = 230, beamGeo = new THREE.ConeGeometry(15, LEN, 20, 1, true);
   beamGeo.rotateZ(Math.PI / 2);
-  beamGeo.translate(65, 0, 0);
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0x604020, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  beamGeo.translate(LEN / 2, 0, 0);
+  // bright at the lamp, gone at the far end
+  const bp = beamGeo.attributes.position, bc = new Float32Array(bp.count * 3), glow = new THREE.Color(0xffd890);
+  for (let i = 0; i < bp.count; i++) { const k = (1 - bp.getX(i) / LEN) * (C.night ? 0.42 : 0.24); bc.set([glow.r * k, glow.g * k, glow.b * k], i * 3); }
+  beamGeo.setAttribute('color', new THREE.BufferAttribute(bc, 3));
+  const beamMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beam = new THREE.Mesh(beamGeo, beamMat);
   beam.position.set(X - 26, 39.3, Z + 4);
   C.group.add(beam);
   C.disposables.push(beamGeo, beamMat);
-  C.anims.push((dt, t) => { beam.rotation.y = t * 0.7; });
+  C.anims.push((dt, t) => { beam.rotation.y = t * 0.55; });
 }
 
 function sutro(C) {
@@ -904,7 +922,7 @@ function farLand(C) {
   // hills that the rest of the city climbs
   const xs = samples(-760, 760, 20, [-320, 320]);
   const zs = samples(-200, 760, 20, [320]);
-  const sprawl = apronTextures(false);
+  const sprawl = apronTextures(C.night);
   const geo = new THREE.BufferGeometry();
   const pos = [], uv = [], idx = [];
   for (const z of zs) for (const x of xs) {
@@ -920,7 +938,7 @@ function farLand(C) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ map: sprawl.map, roughness: 1 });
+  const mat = new THREE.MeshStandardMaterial({ map: sprawl.map, roughness: 1, ...(C.night ? { emissiveMap: sprawl.light, emissive: 0xffffff, emissiveIntensity: 0.9 } : {}) });
   const mesh = new THREE.Mesh(geo, mat);
   C.group.add(mesh);
   C.disposables.push(geo, mat, sprawl.map, sprawl.light);
@@ -929,7 +947,7 @@ function farLand(C) {
   const pastel = [0xe8b0a0, 0xd8c8b0, 0xb8c8d0, 0xf0d8a8, 0xc8b0c8, 0xe0e0d8, 0xc89880];
   for (let x = -520; x <= 520; x += 21) {
     for (let z = SHORE + 10; z <= 520; z += 21) {
-      if (Math.abs(x) < 268 && z < 268) continue;
+      if ((Math.abs(x) < 268 && z < 268) || nearFreeway(x)) continue;
       if (C.rand() < (C.low ? 0.6 : 0.3)) continue;
       const downtown = z > 270 && Math.abs(x) < 190 && C.rand() < 0.1;
       const h = downtown ? C.rand.range(34, 80) : C.rand.range(6, 15);
@@ -944,15 +962,68 @@ function farLand(C) {
   backdrop(C, far);
 }
 
+// ---------------------------------------------------------------------------- the two times of day
+
+const SUNSET = {
+  night: false,
+  uNight: 0.52,
+  skyTop: 0x1c3a86, skyMid: 0xa8688c, skyHor: 0xffa862, skyLow: 0x70505c,
+  glintDir: new THREE.Vector3(-0.52, 0.125, -0.845), glint: 0xffa452,
+  sky: { clouds: { cover: 0.5, lit: 0xff9048, dark: 0x4c3c68, under: 0x8c3c48 } },
+  fog: [0x9484a4, 340, 1500],
+  mist: { dir: new THREE.Vector3(-0.52, 0.125, -0.845), color: 0xffb060, amount: 0.9, density: 0.0023, falloff: 0.024, start: 130, max: 0.7 },
+  hemi: [0xd0bcd8, 0x74504c, 0.72],
+  sun: { color: 0xffb468, intensity: 3.8, dir: new THREE.Vector3(-0.78, 0.42, 0.4) },
+  rim: { color: 0xff7a48, intensity: 1.5, dir: new THREE.Vector3(-0.3, 0.13, -0.9) },
+  fill: { color: 0x98a4f0, intensity: 0.5, dir: new THREE.Vector3(0.75, 0.35, 0.55) },
+  points: [],
+  groundLight: 0.5,
+  look: {
+    sunColor: 0xffb070, rays: 0.75, envIntensity: 0.32,
+    grade: { lift: [0.004, 0.0, 0.01], gamma: [1.02, 1.0, 0.98], gain: [1.06, 1.0, 0.94], saturation: 1.08, contrast: 1.06, vignette: 0.26 },
+  },
+};
+
+/** After dark the city belongs to the signs: a cold blue bay under a big moon, warm windows, cyan and magenta in the streets. */
+const NIGHT = {
+  night: true,
+  uNight: 1,
+  wet: 0.55,
+  skyTop: 0x02040f, skyMid: 0x0e1a48, skyHor: 0x2c3a78, skyLow: 0x0c1226,
+  moonDir: new THREE.Vector3(-0.3, 0.3, -0.9),
+  glintDir: new THREE.Vector3(-0.3, 0.3, -0.9), glint: 0xa8bcf0,
+  sky: { moonSize: 0.06, glowA: 0x8a3a60, glowB: 0x0c5a78, clouds: { cover: 0.42, lit: 0x56689e, dark: 0x080c22, under: 0x4a2a62 } },
+  fog: [0x1e2a58, 340, 1500],
+  mist: { dir: new THREE.Vector3(-0.2, 0.05, -1), color: 0x3a5a9c, amount: 0.6, density: 0.0032, falloff: 0.026, start: 110, max: 0.76 },
+  hemi: [0x9cb0e4, 0x282a3a, 0.85],
+  sun: { color: 0xc4d6ff, intensity: 2.1, dir: new THREE.Vector3(-0.55, 0.66, 0.42) },
+  rim: { color: 0xff6aa8, intensity: 1.2, dir: new THREE.Vector3(0.66, 0.34, -0.66) },
+  fill: { color: 0x2ad8e8, intensity: 0.75, dir: new THREE.Vector3(-0.86, 0.22, -0.26) },
+  points: [[0, 28, -30, 0xffc890, 0.55, 130], [-60, 18, 40, 0x50e0ff, 0.55, 110], [60, 18, 40, 0xff70b8, 0.55, 110]],
+  groundLight: 0.74,
+  look: {
+    sunColor: 0x9cb4ff, rays: 0.32, envIntensity: 0.38,
+    grade: { lift: [0.0, 0.0, 0.006], gamma: [1.0, 1.01, 1.02], gain: [1.02, 1.01, 1.03], saturation: 1.04, contrast: 1.08, vignette: 0.3 },
+  },
+};
+
 // ---------------------------------------------------------------------------- the city
+
+/** Something parked at the kerb: nearly half of it drives itself, when it feels like it. */
+function park(C, x, z, yaw) {
+  const r = C.rand();
+  if (r < 0.44) car(C, x, z, yaw, 'robotaxi', C.rand.pick([0xffffff, 0xffffff, 0xc8f4ff, 0xffe4c8]));
+  else car(C, x, z, yaw, r < 0.54 ? 'taxi' : undefined);
+}
 
 export function buildSanFrancisco(C) {
   C.groundStatic = groundStatic;
   const P = C.painter;
   paint(P);
 
+  const ai = aiCity(C, { tower, lowestGround, glowMesh }), { B } = ai;
   buildPyramid(C);
-  buildFogSpire(C);
+  buildFogSpire(C, ai.A);
   buildFerry(C);
   buildSquare(C);
   buildCoit(C);
@@ -965,6 +1036,7 @@ export function buildSanFrancisco(C) {
     const { s, g } = tower(C, 'sutter-building', {
       x: -58, z: 98, w: 40, d: 36, nx: 6, nz: 5, levels: 9, style: STYLE.OFFICE, color: 0xc79a78, setback: massing(6, 5, [[6, { x: [2, 0] }]]),
     });
+    B.sutter = { s, g };
     crown(C, g, 0xf0d8b8, { size: 1.2 });
     belt(C, g, [2, 5], 0xf0d8b8, { h: 0.7 });
     ribs(C, g, 0xd8b090, { from: 3 });
@@ -978,6 +1050,7 @@ export function buildSanFrancisco(C) {
     const { s, g } = tower(C, 'market-glass', {
       x: 58, z: 98, w: 38, d: 36, nx: 5, nz: 5, levels: 13, style: STYLE.GLASS, color: 0x5c7c9c, hp: 19, setback: massing(5, 5, [[9, { x: [0, 2] }]]),
     });
+    B.market = { s, g };
     crown(C, g, 0xc8d8e8, { size: 0.7 });
     ribs(C, g, 0xc8d8e8, { w: 0.4, out: 0.7 });
     belt(C, g, [0, 8], 0xc8d8e8, { h: 0.8, out: 0.9 });
@@ -987,30 +1060,23 @@ export function buildSanFrancisco(C) {
   }
   refineProps(C, ['cablecar', 'watertower', 'pickup']);
   const blocks = [
-    // x, z, w, d, levels, style, color, setback steps, walls that face the arena
-    [-182, -116, 46, 42, 9, STYLE.BRICK, 0xa85c42, [[7, { x: [2, 0], z: [2, 0] }]], ['+z', '+x']],
-    [-182, -62 - 54, 0, 0, 0],
-    [-84, -122, 14, 40, 7, STYLE.STUCCO, 0xd8b898, null, ['+z', '-x']],
-    [2 + 92, -122, 20, 40, 11, STYLE.OFFICE, 0xb0a4a8, [[8, { z: [2, 0] }]], ['+z', '+x']],
-    [186, -34, 36, 26, 5, STYLE.STUCCO, 0xe8c8b0, [[4, { x: [0, 2] }]], ['-x', '+z', '-z']],
-    [-206, -116 + 0, 0, 0, 0],
-    [-58, 188, 40, 40, 17, STYLE.GLASS, 0x47637e, [[8, { z: [2, 0] }], [13, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
-    [58, 188, 38, 38, 21, STYLE.OFFICE, 0x9a8a8c, [[10, { x: [2, 0] }], [16, { x: [2, 0], z: [2, 0] }]], ['-z', '-x']],
-    [-176, 190, 44, 40, 11, STYLE.OFFICE, 0xd0b898, [[6, { x: [0, 2] }], [9, { x: [0, 2], z: [2, 0] }]], ['-z', '+x']],
-    [180, 190, 40, 40, 14, STYLE.GLASS, 0x4e6478, [[8, { x: [2, 0] }], [11, { x: [2, 0], z: [2, 0] }]], ['-z', '-x']],
-    [-214, -62 - 58, 0, 0, 0],
-    [-214, -110, 16, 36, 5, STYLE.BRICK, 0x8a4a3a, null, ['+z']],
-    [214, -26, 0, 0, 0],
-    [-84, 188, 0, 0, 0],
-    [216, 190, 22, 30, 7, STYLE.BRICK, 0xa06048, null, ['-z']],
-    [-58, 232, 40, 16, 6, STYLE.BRICK, 0x885040, [[4, { x: [3, 0] }]], ['+x']],
-    [58, 232, 40, 16, 8, STYLE.OFFICE, 0xa89890, null, ['-x']],
-    [-180, 232, 40, 16, 5, STYLE.STUCCO, 0xd8b8a8, null, ['+x']],
+    // x, z, w, d, levels, style, color, setback steps, walls that face the arena, name for the billboards
+    [-84, -122, 14, 40, 7, STYLE.STUCCO, 0xd8b898, null, ['+z', '-x'], 'stucco7'],
+    [94, -122, 20, 40, 11, STYLE.OFFICE, 0xb0a4a8, [[8, { z: [2, 0] }]], ['+z', '+x'], 'office11'],
+    [-58, 188, 40, 40, 17, STYLE.GLASS, 0x47637e, [[8, { z: [2, 0] }], [13, { x: [0, 2], z: [2, 0] }]], ['-z', '+x'], 'glass17'],
+    [58, 188, 38, 38, 21, STYLE.OFFICE, 0x9a8a8c, [[10, { x: [2, 0] }], [16, { x: [2, 0], z: [2, 0] }]], ['-z', '-x'], 'office21'],
+    [-176, 190, 44, 40, 11, STYLE.OFFICE, 0xd0b898, [[6, { x: [0, 2] }], [9, { x: [0, 2], z: [2, 0] }]], ['-z', '+x'], 'west11'],
+    [180, 190, 40, 40, 14, STYLE.GLASS, 0x4e6478, [[8, { x: [2, 0] }], [11, { x: [2, 0], z: [2, 0] }]], ['-z', '-x'], 'east14'],
+    [-214, -110, 16, 36, 5, STYLE.BRICK, 0x8a4a3a, null, ['+z'], 'brick5'],
+    [216, 190, 22, 30, 7, STYLE.BRICK, 0xa06048, null, ['-z'], 'brick7'],
+    [-58, 232, 40, 16, 6, STYLE.BRICK, 0x885040, [[4, { x: [3, 0] }]], ['+x'], 'back6'],
+    [58, 232, 40, 16, 8, STYLE.OFFICE, 0xa89890, null, ['-x'], 'back8'],
+    [-180, 232, 40, 16, 5, STYLE.STUCCO, 0xd8b8a8, null, ['+x'], 'back5'],
   ];
-  blocks.forEach(([x, z, w, d, levels, style, color, steps, view], n) => {
-    if (!levels) return;
+  blocks.forEach(([x, z, w, d, levels, style, color, steps, view, name], n) => {
     const base = lowestGround(x, z, w, d), nx = Math.max(2, Math.round(w / 7.4)), nz = Math.max(2, Math.round(d / 7.4));
-    const { g } = tower(C, `sf-block-${n}`, { x, z, w, d, nx, nz, levels, style, color, setback: steps ? massing(nx, nz, steps) : undefined }, { base });
+    const { s, g } = tower(C, `sf-block-${n}`, { x, z, w, d, nx, nz, levels, style, color, setback: steps ? massing(nx, nz, steps) : undefined }, { base });
+    B[name] = { s, g };
     roofClutter(C, steps ? tier(g, { levels: steps[0][0], open: true }) : g, n % 2 ? ['watertower', 'ac'] : ['ac', 'dish']);
     dress(C, g, { style, light: new THREE.Color(color).multiplyScalar(1.5).getHex(), view, n });
     if (levels >= 14) {
@@ -1030,7 +1096,7 @@ export function buildSanFrancisco(C) {
   lamps(C, globes, { kind: 'globe', radius: 10, alpha: 0.4, color: 0xffc070 });
   for (const x of [-22, 22]) for (const z of [-30, -12, 10, 30]) C.props.add('palm', x * 2.55, z, {});
   for (let x = -220; x <= 220; x += 22) {
-    if (Math.abs(x) < 26 || Math.abs(Math.abs(x) - 118) < 14) continue;
+    if (Math.abs(x) < 34 || Math.abs(Math.abs(x) - 118) < 14) continue;
     C.props.add('palm', x, -147 + C.rand.range(-0.5, 0.5), { yaw: C.rand() * 6 });
   }
   for (let i = 0; i < 26; i++) {
@@ -1042,16 +1108,16 @@ export function buildSanFrancisco(C) {
   // parked cars
   for (let z = -140; z <= 232; z += 14) {
     if (Math.abs(z + 62) < 18 || Math.abs(z - 58) < 17 || Math.abs(z - 150) < 17) continue;
-    if (C.rand() < 0.5) car(C, -14.6, z, 0, C.rand() < 0.2 ? 'taxi' : undefined);
-    if (C.rand() < 0.5) car(C, 14.6, z + 5, Math.PI, C.rand() < 0.2 ? 'taxi' : undefined);
+    if (C.rand() < 0.5) park(C, -14.6, z, 0);
+    if (C.rand() < 0.5) park(C, 14.6, z + 5, Math.PI);
   }
   for (let x = -224; x <= 224; x += 17) {
     if (Math.abs(x) < 70 || Math.abs(Math.abs(x) - 118) < 16) continue;
-    if (C.rand() < 0.55) car(C, x, -55, Math.PI / 2);
-    if (C.rand() < 0.45) car(C, x, 143, -Math.PI / 2);
+    if (C.rand() < 0.55) park(C, x, -55, Math.PI / 2);
+    if (C.rand() < 0.45) park(C, x, 143, -Math.PI / 2);
   }
-  car(C, -46, 14, 0.4, 'taxi');
-  car(C, 46, -20, -0.6, 'taxi');
+  car(C, -46, 14, 0.4, 'robotaxi', 0xffffff);
+  car(C, 46, -20, -0.6, 'robotaxi', 0xffffff);
   car(C, 50, 22, 2.4, 'sports', 0xd23a2e);
   car(C, -52, -10, -1.2, 'sedan', 0x2b63c9);
   car(C, -36, -54, 1.57, 'bus', 0xc8402c);
@@ -1065,13 +1131,20 @@ export function buildSanFrancisco(C) {
   move('cablecar', 'z', 122, 40, 1, 11, -144, 264, 0xffffff);
   move('cablecar', 'z', 122, 180, 1, 11, -144, 264, 0xffffff);
   move('cablecar', 'x', 61, -200, 1, 10, -238, 108, 0xffffff);
-  move('taxi', 'z', -7.5, -120, 1, 17, -178, 270);
+  // almost nobody drives themselves any more
+  move('robotaxi', 'z', -7.5, -120, 1, 17, -178, 270, 0xffffff);
+  move('robotaxi', 'z', -7.5, -60, 1, 17, -178, 270, 0xc8f4ff);
   move('sedan', 'z', -7.5, 120, 1, 17, -178, 270);
+  move('robotaxi', 'z', 7.5, 40, -1, 14, -178, 270, 0xffffff);
   move('bus', 'z', 7.5, 180, -1, 14, -178, 270);
   move('sports', 'z', 7.5, -60, -1, 22, -178, 270);
   move('pickup', 'x', -160, -90, 1, 19);
-  move('taxi', 'x', -172, 80, -1, 19);
+  move('robotaxi', 'x', -172, 80, -1, 19, undefined, undefined, 0xffffff);
+  move('robotaxi', 'x', -172, -60, -1, 19, undefined, undefined, 0xffe4c8);
+  move('robotaxi', 'x', 153, 90, -1, 17, undefined, undefined, 0xffffff);
   move('sedan', 'x', 147, 0, 1, 18);
+
+  ai.finish();
 
   farLand(C);
   goldenGate(C);
@@ -1081,7 +1154,7 @@ export function buildSanFrancisco(C) {
 
   // --- the bay
   const water = waterMesh(-920, -920, 920, SHORE + 0.3, -1.4, waterMaterial(C.U, {
-    deep: 0x14304a, shallow: 0x2f6a72, opacity: 0.97, quality: C.quality, flow: [0.7, 0.9], chop: 0.6,
+    deep: C.night ? 0x050d20 : 0x14304a, shallow: C.night ? 0x0e2c40 : 0x2f6a72, opacity: 0.97, quality: C.quality, flow: [0.7, 0.9], chop: 0.6,
     shores: [[SHORE, 1]], boxes: [...PIERS.map(([x0, x1, far]) => [x0, far, x1, SHORE]), [-270, -512, -254, -498], [230, -512, 246, -498]],
     lights: [[-20, 20, -205, 0x804818], [30, 20, -205, 0x804818], [0, 66, -205, 0x90601c], [196, 39, -364, 0xa08040], [-262, 40, -505, 0x702010], [238, 40, -505, 0x702010], [130, 14, -220, 0x205870], [-128, 20, -192, 0x703018]],
   }));
@@ -1096,8 +1169,9 @@ export function buildSanFrancisco(C) {
       const west = Math.max(0, -Math.sin(a));
       return 44 + 66 * north * north + 30 * west + 14 * Math.sin(a * 6) * Math.sin(a * 3 + 2);
     },
-    rock: 0x33304a, rockHi: 0x5a4a5c, haze: 0xe89468, hazeAmount: 0.85,
-    light: new THREE.Vector3(-0.85, 0.35, -0.1), lightColor: 0xffa060, ambient: 0.5, hazeHeight: 48,
+    ...(C.night
+      ? { rock: 0x0e1226, rockHi: 0x1a2240, haze: 0x33406e, hazeAmount: 0.8, light: new THREE.Vector3(-0.3, 0.5, -0.5), lightColor: 0x7088c8, ambient: 0.35, hazeHeight: 40 }
+      : { rock: 0x33304a, rockHi: 0x5a4a5c, haze: 0xe89468, hazeAmount: 0.85, light: new THREE.Vector3(-0.85, 0.35, -0.1), lightColor: 0xffa060, ambient: 0.5, hazeHeight: 48 }),
   });
   C.group.add(ridges);
   C.disposables.push(ridges.geometry, ridges.material);
@@ -1112,16 +1186,21 @@ export function buildSanFrancisco(C) {
     { x: -200, y: 7, z: -300, w: 220, h: 22, o: 0.5, speed: 2.8 },
     { x: 300, y: 9, z: -420, w: 260, h: 30, o: 0.6, speed: 2.2 },
     { x: -520, y: 112, z: 180, w: 300, h: 54, o: 0.6, speed: 1.4, range: 140 },
-  ], { color: 0xffc4a8, opacity: 0.5 });
+  ], C.night ? { color: 0x5468a0, opacity: 0.3 } : { color: 0xffc4a8, opacity: 0.5 });
   C.anims.push((dt, t) => fog.update(t));
 
+  const theme = C.night ? NIGHT : SUNSET;
+  ai.fog.theme = theme;
   return {
     xs: samples(-GROUND_EXTENT, GROUND_EXTENT, 5, [-84.5, -84, 84, 84.5, 105.5, 106, 156, 156.5]),
     zs: samples(-GROUND_EXTENT, GROUND_EXTENT, 5, [-234.5, -234, -228.5, -228, SHORE - 0.5, SHORE]),
     groundHeight: groundStatic,
     isWater: (x, z) => z < SHORE,
     apron: false,
-    dispose: () => fog.dispose(),
+    dispose: () => { fog.dispose(); ai.dispose(); },
+    weather: (w) => ai.fog.weather(w),
+    play: (dt, match) => ai.play(dt, match),
+    onDamage: (center, radius, power, dir) => ai.drones.damage(center, radius, power, dir),
     spawns: [new THREE.Vector3(-35, 0, -2), new THREE.Vector3(35, 0, -2), new THREE.Vector3(0, 0, -60), new THREE.Vector3(0, 0, 34)],
     preview(t, position, target) {
       const a = Math.sin(t * 0.08) * 0.62;
@@ -1129,24 +1208,6 @@ export function buildSanFrancisco(C) {
       position.set(Math.sin(a) * d, 66 + 36 * (0.5 - 0.5 * Math.cos(t * 0.1)), -90 + Math.cos(a) * d);
       target.set(Math.sin(t * 0.045) * 12, 44, -150);
     },
-    theme: {
-      night: false,
-      uNight: 0.52,
-      skyTop: 0x1c3a86, skyMid: 0xa8688c, skyHor: 0xffa862, skyLow: 0x70505c,
-      glintDir: new THREE.Vector3(-0.52, 0.125, -0.845), glint: 0xffa452,
-      sky: { clouds: { cover: 0.5, lit: 0xff9048, dark: 0x4c3c68, under: 0x8c3c48 } },
-      fog: [0x9484a4, 340, 1500],
-      mist: { dir: new THREE.Vector3(-0.52, 0.125, -0.845), color: 0xffb060, amount: 0.9, density: 0.0023, falloff: 0.024, start: 130, max: 0.7 },
-      hemi: [0xd0bcd8, 0x74504c, 0.72],
-      sun: { color: 0xffb468, intensity: 3.8, dir: new THREE.Vector3(-0.78, 0.42, 0.4) },
-      rim: { color: 0xff7a48, intensity: 1.5, dir: new THREE.Vector3(-0.3, 0.13, -0.9) },
-      fill: { color: 0x98a4f0, intensity: 0.5, dir: new THREE.Vector3(0.75, 0.35, 0.55) },
-      points: [],
-      groundLight: 0.5,
-      look: {
-        sunColor: 0xffb070, rays: 0.75, envIntensity: 0.32,
-        grade: { lift: [0.004, 0.0, 0.01], gamma: [1.02, 1.0, 0.98], gain: [1.06, 1.0, 0.94], saturation: 1.08, contrast: 1.06, vignette: 0.26 },
-      },
-    },
+    theme,
   };
 }

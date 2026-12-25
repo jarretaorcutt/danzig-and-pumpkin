@@ -626,6 +626,16 @@ export const PROP_KINDS = {
   buoy: { type: 'buoy', mass: 0.8, damage: 60, halfH: 2.4, radius: 1.8 },
 };
 
+/**
+ * A city can bring its own kinds. build(g, tools) fills a Geo centred on the origin; def as in PROP_KINDS, plus optional
+ * attach(props, mesh, n), called once the instanced mesh exists (for spinning parts that ride on the same matrices).
+ */
+export function registerProp(kind, def, build, lights) {
+  PROP_KINDS[kind] = def;
+  BUILDERS[kind] = (hi) => { const g = new Geo(true); build(g, { hi, slab, wheels, lamps, leaves, PAINT, SHINY, LEAF, STONE, DARK, GLASS, CHROME }); return g.build(); };
+  if (lights) LIGHTS[kind] = lights(beams);
+}
+
 export class Props {
   constructor({ group, groundHeight, rubbleHeight, fx, bus, chunks, shadows }) {
     this.group = group;
@@ -763,6 +773,7 @@ export class Props {
         this.group.add(l);
         k.lights = l;
       }
+      PROP_KINDS[kind].attach?.(this, mesh, items.length);
       items.forEach((p, i) => {
         p.inst = i;
         mesh.setColorAt(i, p.color);
@@ -996,6 +1007,7 @@ export class Props {
       object = new THREE.Mesh(this.geometry(best.kind), this._material(best.color.getHex()));
       object.scale.set(1, best.scaleY, 1);
     }
+    best.dress?.(object); // loose parts (a robot's legs) go along with the body
     object.position.set(best.x, best.y, best.z);
     object.quaternion.copy(best.q);
     object.visible = true;

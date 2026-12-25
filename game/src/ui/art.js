@@ -202,7 +202,7 @@ function sfPoster() {
   let cables = '';
   for (let x = 14; x < 330; x += 13) {
     const yc = x < 82 ? 232 + ((82 - x) / 82) * 90 : x < 248 ? 232 + 96 * (1 - Math.pow((x - 165) / 83, 2)) : 232 + ((x - 248) / 82) * 90;
-    cables += `<path d="M${x} ${yc.toFixed(0)}V340" stroke="#8f1d14" stroke-width="1.6"/>`;
+    cables += `<path d="M${x} ${yc.toFixed(0)}V330" stroke="#8f1d14" stroke-width="1.6"/>`;
   }
   let houses = '';
   const paint = ['#ffd7e8', '#bde8ff', '#fff0b3', '#cdf2c4', '#e4ccff', '#ffcdb0'];
@@ -213,6 +213,20 @@ function sfPoster() {
       <rect x="${x + 9}" y="${top + 26}" width="12" height="16" fill="#3a1840"/><rect x="${x + 27}" y="${top + 26}" width="12" height="16" fill="#3a1840"/>
       <rect x="${x + 17}" y="${top + 52}" width="14" height="22" fill="#b5335a"/><circle cx="${x + 24}" cy="${top + 13}" r="4" fill="#3a1840"/>`;
   }
+  // advertising on posts, robotaxis and a delivery drone: the city runs itself now (all of it reads in the middle 40%)
+  const type = 'font-family="Arial Black,Arial,sans-serif" font-weight="900" text-anchor="middle"';
+  const board = (x, y, w, h, fill, ink, lines, size, tilt = 0) => `<g transform="translate(${x} ${y}) rotate(${tilt})">
+    <path d="M${-w * 0.28} ${h / 2}V${h / 2 + 60}M${w * 0.28} ${h / 2}V${h / 2 + 60}" stroke="#1b0a2a" stroke-width="5"/>
+    <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#1b0a2a" stroke-width="5"/>
+    ${lines.map((l, i) => `<text y="${(i - (lines.length - 1) / 2) * size * 1.04 + size * 0.36}" font-size="${size}" fill="${ink}" ${type}>${l}</text>`).join('')}</g>`;
+  const taxi = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="#1b0a2a" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M-44 16V-2Q-44-9-34-10L-24-28H18L32-10Q46-9 46 2V16Z" fill="#fdfdff"/><path d="M-26-10L-19-23H-4V-10ZM2-10V-23H15L24-10Z" fill="#241436"/>
+    <path d="M-44 3H46" stroke="#19d3c5" stroke-width="6"/><rect x="-11" y="-42" width="16" height="13" rx="3" fill="#ff3d6e"/><path d="M-13-36H7" stroke="#fff" stroke-width="3"/>
+    <circle cx="-25" cy="17" r="10" fill="#241436"/><circle cx="27" cy="17" r="10" fill="#241436"/><circle cx="-25" cy="17" r="3" fill="#fff"/><circle cx="27" cy="17" r="3" fill="#fff"/><circle cx="43" cy="1" r="4" fill="#ffe14a" stroke="none"/></g>`;
+  const drone = `<g transform="translate(276 172) rotate(-7) scale(.92)" stroke="#1b0a2a" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M-32-6H32M-32-6V-14M32-6V-14" fill="none" stroke-width="5"/><path d="M-50-15H-14M14-15H50" stroke="#fff" stroke-width="4"/>
+    <rect x="-17" y="-14" width="34" height="19" rx="8" fill="#39d0ff"/><circle cy="-4" r="5" fill="#ff3d6e"/><path d="M-10 6L-12 14M10 6L12 14" fill="none"/>
+    <rect x="-15" y="14" width="30" height="22" fill="#d99a55"/><path d="M0 14V36" stroke="#fff3d6" stroke-width="5"/></g>`;
   return `<svg viewBox="0 0 330 470" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="360">
@@ -245,11 +259,17 @@ function sfPoster() {
   <g fill="#e0462a" stroke="#5a0f0a" stroke-width="2.5">
     <path d="M70 372L74 224H80L82 372ZM84 372L86 224H92L96 372Z"/><path d="M236 372L240 224H246L248 372ZM250 372L252 224H258L262 372Z"/></g>
   <g stroke="#e0462a" stroke-width="7"><path d="M76 244h16M76 274h16M76 306h16M242 244h16M242 274h16M242 306h16"/></g>
-  <rect y="338" width="330" height="11" fill="#e0462a" stroke="#5a0f0a" stroke-width="2"/>
+  <rect y="325" width="330" height="13" fill="#e0462a" stroke="#5a0f0a" stroke-width="2"/>
   <!-- the Bay -->
   <rect y="370" width="330" height="100" fill="#3d1d63"/>
   <path d="M10 382h60M110 390h40M186 380h50M250 392h46M60 398h30" stroke="#ffc45c" stroke-width="3" opacity=".8"/>
   ${houses}
+  <!-- the city that runs itself -->
+  ${drone}
+  ${board(62, 256, 100, 54, '#19d3c5', '#1b0a2a', ['NOW HIRING:', 'NOBODY'], 13.5, -4)}
+  ${board(268, 262, 104, 56, '#ffe14a', '#1b0a2a', ['AN AI FOR', 'YOUR AI'], 16, 4)}
+  ${board(165, 276, 92, 38, '#ff3d8b', '#fff', ['I NAP FOR YOU'], 10.5)}
+  ${taxi(104, 307, 0.72)}${taxi(226, 307, 0.72)}
   </svg>`;
 }
 
@@ -329,19 +349,30 @@ const EMBLEMS = {
     <ellipse cx="133" cy="89" rx="3.5" ry="8.5" fill="#052a2b"/><path d="M106 74L154 84" stroke="#052a2b" stroke-width="7" stroke-linecap="round"/>
     <circle cx="180" cy="108" r="4" fill="#052a2b"/>
     <path d="M0 184Q18 168 36 184T72 184T108 184T144 184T180 184T216 184V200H0Z" fill="#1e90ff" stroke="#052a2b" stroke-width="4"/>`),
-  clawdius: () => svgUrl(`<g stroke="#3a0703" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M52 140L22 160L10 186M60 156L42 176L38 196M148 140L178 160L190 186M140 156L158 176L162 196" fill="none" stroke="#c92a20" stroke-width="11"/>
-    <path d="M58 120L34 100M142 120L166 100" fill="none" stroke="#c92a20" stroke-width="15"/>
-    <path d="M36 106C8 108-2 74 10 46C18 30 32 28 36 40L26 62L46 54L56 32C74 50 70 92 36 106Z" fill="#ff4b3e"/>
+  // half crab, half machine: his right side (left in the picture) is the one that needs charging
+  clawdius: () => svgUrl(`<g stroke="#1c0508" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M148 140L178 160L190 186M140 156L158 176L162 196" fill="none" stroke="#c92a20" stroke-width="11"/>
+    <path d="M52 140L22 160L10 186M60 156L42 176L38 196" fill="none" stroke="#1c0508" stroke-width="13"/>
+    <path d="M52 140L22 160L10 186M60 156L42 176L38 196" fill="none" stroke="#8b97aa" stroke-width="7"/>
+    <path d="M142 120L166 100" fill="none" stroke="#c92a20" stroke-width="15"/>
+    <path d="M60 124L34 100" fill="none" stroke="#1c0508" stroke-width="19"/><path d="M60 124L34 100" fill="none" stroke="#dbe4ee" stroke-width="9"/>
     <path d="M164 106C192 108 202 74 190 46C182 30 168 28 164 40L174 62L154 54L144 32C126 50 130 92 164 106Z" fill="#ff4b3e"/>
-    <path d="M82 96V74M118 96V74" fill="none" stroke="#ff4b3e" stroke-width="10"/>
-    <path d="M38 138C38 104 66 92 100 92S162 104 162 138C162 168 134 184 100 184S38 168 38 138Z" fill="#ff4b3e"/>
-    <circle cx="82" cy="70" r="14" fill="#fff"/><circle cx="118" cy="70" r="14" fill="#fff"/>
-    <path d="M76 56L74 30L88 42L100 22L112 42L126 30L124 56Z" fill="#ffd60a"/></g>
-    <circle cx="85" cy="73" r="5.5" fill="#1c0201"/><circle cx="115" cy="73" r="5.5" fill="#1c0201"/>
-    <path d="M66 58L96 68M134 58L104 68" stroke="#3a0703" stroke-width="7" stroke-linecap="round"/>
-    <path d="M72 146Q100 130 128 146Q122 168 100 168T72 146Z" fill="#4a0a05"/><path d="M80 143l7 10 7-11 6 10 7-10 7 11 6-9" fill="#fff"/>
-    <g fill="#ffb3a6" opacity=".75"><circle cx="58" cy="126" r="6"/><circle cx="72" cy="114" r="4"/><circle cx="142" cy="128" r="6"/></g>`),
+    <path d="M36 108L10 96L2 66L12 36L34 28L38 42L26 62L46 54L54 30L68 48L66 84Z" fill="#7d8aa0"/>
+    <path d="M12 36L34 28L38 42L26 62ZM46 54L54 30L68 48L60 62Z" fill="#dbe4ee"/>
+    <path d="M118 96V74" fill="none" stroke="#ff4b3e" stroke-width="10"/><path d="M82 96V74" fill="none" stroke="#8b97aa" stroke-width="10"/>
+    <path d="M100 92C134 92 162 104 162 138C162 168 134 184 100 184Z" fill="#ff4b3e"/>
+    <path d="M104 92L94 108L104 124L93 142L103 162L98 184C66 184 38 168 38 138C38 104 66 92 104 92Z" fill="#59657a"/>
+    <path d="M52 116L92 112M46 146L68 142" fill="none" stroke-width="3.5"/>
+    <circle cx="82" cy="68" r="18" fill="#2a3140"/><circle cx="118" cy="70" r="14" fill="#fff"/>
+    <path d="M76 52L74 28L88 40L100 20L112 40L126 28L124 54Z" fill="#ffd60a"/>
+    <path d="M62 56L50 24" fill="none" stroke-width="4"/></g>
+    <circle cx="50" cy="22" r="6" fill="#ff2a3c"/><circle cx="82" cy="70" r="11" fill="#28f0ff"/><circle cx="82" cy="70" r="5" fill="#fff"/>
+    <circle cx="115" cy="73" r="5.5" fill="#1c0201"/><path d="M134 56L106 66" stroke="#1c0508" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="38" cy="82" r="8" fill="#ffb020" stroke="#1c0508" stroke-width="4"/>
+    <path d="M72 148Q100 132 128 148Q122 170 100 170T72 148Z" fill="#2a0508"/><path d="M80 145l7 10 7-11 6 10 7-10 7 11 6-9" fill="#fff"/>
+    <circle cx="66" cy="130" r="11" fill="#28f0ff" stroke="#1c0508" stroke-width="4"/><circle cx="66" cy="130" r="4.5" fill="#fff"/>
+    <g fill="#dbe4ee"><circle cx="52" cy="158" r="3"/><circle cx="78" cy="176" r="3"/><circle cx="88" cy="102" r="3"/></g>
+    <g fill="#ffb3a6" opacity=".75"><circle cx="142" cy="122" r="6"/><circle cx="128" cy="112" r="4"/></g>`),
   yeti: () => svgUrl(`<g stroke="#0d2a47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M56 62C24 58 6 36 14 8C30 26 46 30 74 36ZM144 62C176 58 194 36 186 8C170 26 154 30 126 36Z" fill="#c9a66b"/>
     <path d="M100 24L116 36L134 30L142 48L164 50L160 70L184 82L170 100L190 124L168 130L180 160L156 160L160 190L130 180L118 198L100 186L82 198L70 180L40 190L44 160L20 160L32 130L10 124L30 100L16 82L40 70L36 50L58 48L66 30L84 36Z" fill="#f4fbff"/>

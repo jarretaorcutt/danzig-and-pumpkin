@@ -12,6 +12,7 @@ import { createProjectiles } from './projectiles.js';
 import { createMilitary } from './military.js';
 import { createPickups } from './pickups.js';
 import { createJackpot } from './jackpot.js';
+import { createReboot } from './reboot.js';
 
 const P = new THREE.Vector3();
 const D = new THREE.Vector3();
@@ -126,6 +127,7 @@ export class Match {
     ];
 
     this.setupFighters();
+    this.reboot = this.stageDef?.reboot ? createReboot(this, this.fighters[1]) : null; // Clawdius, at half health
     this.cameraDir.reset(0);
     if (this.fighters.length >= 2) this.cameraDir.frame(this.fighters[0].pos, this.fighters[1].pos);
     else if (this.fighters[0]) this.cameraDir.yaw = this.fighters[0].yaw + Math.PI;
@@ -210,6 +212,7 @@ export class Match {
 
   dispose() {
     for (const off of this.unsubscribe) off();
+    this.reboot?.dispose();
     this.military.clear();
     this.projectiles.clear();
     this.pickups.clear();
@@ -273,6 +276,7 @@ export class Match {
     this.damager = attacker;
     const r = this.city.damage(P2.copy(center), radius, power, dir || undefined);
     this.damager = null;
+    this.reboot?.strike(attacker, center, radius);
     if (!r) return r;
     if (attacker) attacker.stats.buildings += r.collapsed || 0;
     if (r.score > 0 && this.mode === 'rampage' && this.phase === 'fight') {
@@ -734,9 +738,10 @@ export class Match {
       const f = this.fighters[i];
       const slot = this.cmds[i];
       if (!f.human) {
-        if (dt > 0) f.command(f.brain.update(dt));
+        if (dt > 0) f.command(this.reboot && (this.reboot.busy || (this.reboot.resting && f === this.fighters[1])) ? IDLE : f.brain.update(dt));
         continue;
       }
+      if (this.reboot?.busy) { f.command(IDLE); continue; }
       const inp = input.get(f.inputSlot);
       const cmd = slot.cmd;
       const mag = Math.hypot(inp.x, inp.y);
@@ -798,7 +803,11 @@ export class Match {
     this.military.update(dt);
     this.pickups.update(dt);
     this.jackpot.update(dt);
-    if (fighting) this.city.play?.(dt, this);
+    if (fighting) {
+      this.city.play?.(dt, this);
+      this.reboot?.step(dt);
+      this.reboot?.settle();
+    }
 
     this.elapsed += fighting ? dt : 0;
     if (this.destroyComboT > 0) {
@@ -847,7 +856,10 @@ export class Match {
       for (let i = 0; i < n; i++) this.step(dt / n);
     }
 
-    if (this.phase === 'fight') this.rules(dt);
+    if (this.phase === 'fight') {
+      this.reboot?.frame(frameDt);
+      this.rules(dt);
+    }
     if (this.phase === 'ended' && this.mode === 'rampage') dt = frameDt;
 
     // presentation
