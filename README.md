@@ -2,7 +2,7 @@
 
 [![The game logo between the real Danzig, a black cat, and the real Pumpkin, a grey and white pit bull puppy](docs/media/share.jpg)](https://jarretaorcutt.github.io/danzig-and-pumpkin/play/)
 
-**Six real family pets are now the size of buildings. Pick one, then flatten Reno, San Francisco or the North Pole.**
+**Six real family pets are now the size of buildings. Pick one, then flatten Reno, San Francisco, Lake Tahoe, a ski resort or the North Pole.**
 
 ### [Play in your browser](https://jarretaorcutt.github.io/danzig-and-pumpkin/play/) &nbsp;·&nbsp; [Watch the one-minute trailer](https://jarretaorcutt.github.io/danzig-and-pumpkin/media/trailer.mp4) &nbsp;·&nbsp; [Download](https://github.com/jarretaorcutt/danzig-and-pumpkin/releases/latest)
 
@@ -11,7 +11,7 @@ Free, nothing to install, no account, no ads. The whole game is one HTML file, s
 | | |
 |---|---|
 | ![Pumpkin blasts Danzig across a Reno street with a bark](docs/media/versus.jpg) | ![Pumpkin wrapped in fire in San Francisco, about to charge](docs/media/zoomies.jpg) |
-| ![Pumpkin on a rainy Reno street as a casino blows up behind her](docs/media/rampage.jpg) | ![Clawdius, a giant crab, raises both claws](docs/media/clawdius.jpg) |
+| ![Pumpkin on a rainy Reno street as a casino blows up behind her](docs/media/rampage.jpg) | ![Clawdius, a giant cyborg crab with a glowing eye, surrounded by robot taxis in San Francisco](docs/media/clawdius.jpg) |
 
 There is also a [Christmas reel on YouTube](https://youtu.be/1t6jSyU3uJ4).
 
@@ -33,9 +33,33 @@ The four villains are nobody's pet.
 | Villain | Special | Ultimate |
 |---|---|---|
 | **Tahoe Tessie**, legend of the lake | Lake Blast | Deep Water Surge |
-| **Clawdius**, a Dungeness crab with imperial ambitions | Bubble Barrage | Sideways Stampede |
-| **Mount Rose Yeti**, down from the mountain | Avalanche Toss | Whiteout |
+| **Clawdius**, a Dungeness crab, now half machine | Laser Bubbles | Overclocked Stampede |
+| **Mount Rose Yeti**, down from the mountain | Avalanche Toss | Whiteout Avalanche |
 | **Suck-O-Tron 9000**, a vacuum cleaner that learned to walk | Turbo Suction | Deep Clean |
+
+## New in version 2.1
+
+![Kyla pounces on Tahoe Tessie at night while a reporter in a small box says he is live from the scene](docs/media/reporter.jpg)
+
+- **Lake Tahoe.** Tessie's home: casinos on the state line, cabins in the pines, a paddlewheeler on the bay, and a
+  snowstorm that rolls in off the peaks.
+- **The Mount Rose ski resort.** The Yeti's mountain has gondolas you can throw, chairlifts, a ski jump, and avalanches.
+  Jump or step aside when the arrows light up.
+- **San Francisco, now run by robots.** AI billboards on every block, driverless taxis, and drones and robots where the
+  army used to be. Clawdius is part machine, and at half health in Story he restarts angrier.
+- **Much more Reno.** The golden dome, the river and its bridge, the Space Whale, the ballpark, hot rods, and balloons
+  you can swat out of the sky.
+- **Live from the chopper.** Reporter Skip Hoverton breaks in with news of whatever you just did. He is read by your
+  device's own voice. Under Options you can switch him to captions, or off.
+- **Tomorrow's front page.** Every match ends with a newspaper: a headline, a photo from your fight, and the bill.
+- **Thirty costumes.** Three for each monster. One is open from the start, and you win the other two.
+- **Giant slot machines** in Reno and at Lake Tahoe. Smash one and see what it pays.
+- **Day or night** in San Francisco, Lake Tahoe and Mount Rose.
+
+| | |
+|---|---|
+| ![Tahoe Tessie in front of the Golden Paddle casino, with a statue of herself behind](docs/media/tahoe.jpg) | ![The Yeti calls down an avalanche on Danzig at the Mount Rose ski resort](docs/media/mountrose.jpg) |
+| ![Danzig faces Clawdius among robot taxis and drones in San Francisco](docs/media/sanfrancisco.jpg) | ![The results screen, with a joke newspaper about Pumpkin breaking the bank](docs/media/frontpage.jpg) |
 
 ## New in version 2.0
 
@@ -52,7 +76,7 @@ The graphics and the sound have been rebuilt.
 - **Rooms behind the windows.** Look into a building and there is furniture in there.
 - **Explosions in stages.** A flash, a fireball, a rolling cloud, then burning bits trailing smoke. The shock wave bends
   the picture as it passes.
-- **A real announcer.** The robot voice is gone. A recorded ring announcer calls the rounds, the knockouts and every pet
+- **A real announcer.** A recorded ring announcer calls the rounds, the knockouts and every pet
   by name.
 - **Real sounds.** Punches, explosions and falling buildings use professional recordings, and each city has its own
   background sound.
@@ -74,7 +98,7 @@ idea. Play it, read the code, then make one starring your own pets.
 ## What you get
 
 - **Ten monsters:** the six pets and the four villains. You can play as the villains everywhere except Story.
-- **Three towns that fall down:** Reno, San Francisco and the North Pole. Punch buildings, climb them, or throw somebody through them.
+- **Five places that fall down:** Reno, San Francisco, Lake Tahoe, Mount Rose and the North Pole. Punch buildings, climb them, or throw somebody through them.
 - **Four modes.** Story, Versus, Free for All and Rampage, with one or two players on the same computer.
 - **A special attack and an ultimate** for every monster.
 
