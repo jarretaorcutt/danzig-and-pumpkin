@@ -64,7 +64,7 @@ export function loadingScreen(ctx) {
   };
 }
 
-const TICKER = ['SIX FAMILY PETS', 'FOUR MONSTERS', 'THREE TOWNS THAT HAD IT COMING'].map((t, i) => `<b>${t}</b><i>${i % 2 ? pawIcon() : '&#9733;'}</i>`).join('');
+const TICKER = ['SIX FAMILY PETS', 'FOUR MONSTERS', 'FIVE PLACES THAT HAD IT COMING'].map((t, i) => `<b>${t}</b><i>${i % 2 ? pawIcon() : '&#9733;'}</i>`).join('');
 
 export function titleScreen(ctx) {
   const el = h('div', 'dp-screen dp-title');
