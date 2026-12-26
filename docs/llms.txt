@@ -1,0 +1,23 @@
+# Danzig & Pumpkin: Biggest Little Monsters
+
+> A free 3D giant-monster brawler that runs in a web browser. Six real family pets, grown to the size of buildings, fight four villains and flatten five places. Made by Jarret Orcutt with Claude.
+
+- Price: free. No account, no ads, nothing to install.
+- Players: one or two on the same computer.
+- Pets: Danzig (black cat), Pumpkin (pit bull puppy), Kitty (tortoiseshell cat), Atreyu (Boston terrier), Shiloh (golden retriever), Kyla (black lab and retriever mix).
+- Villains: Tahoe Tessie, Clawdius, Mount Rose Yeti, Suck-O-Tron 9000.
+- Places: Reno, San Francisco, Lake Tahoe, Mount Rose, North Pole.
+- Modes: Story, Versus, Free for all, Rampage.
+- Controls: keyboard, game controller or touch.
+- Needs: a browser with WebGL 2. Best on a computer. Made and tested in desktop Chrome on Windows; phones, controllers and other browsers have had less testing.
+- Version: 2.1.1 (December 2026). First released December 23, 2026.
+- License: the code is MIT. The photos of the pets and the recorded sound effects are not for reuse.
+- An original game. Not affiliated with or endorsed by the makers of any other game or film.
+
+## Links
+
+- [Game page](https://jarretaorcutt.github.io/danzig-and-pumpkin/): pictures, trailer, pets, places and controls
+- [Play it](https://jarretaorcutt.github.io/danzig-and-pumpkin/play/): the game itself
+- [Download](https://github.com/jarretaorcutt/danzig-and-pumpkin/releases/latest): one HTML file that plays offline
+- [Source code](https://github.com/jarretaorcutt/danzig-and-pumpkin): code, README and release notes
+- [Jarret Orcutt](https://jarretaorcutt.github.io/): the maker's own site

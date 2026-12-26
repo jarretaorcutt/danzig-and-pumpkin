@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/share.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/versus.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/rampage.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/sanfrancisco.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/tahoe.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/mountrose.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/northpole.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/clawdius.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/reporter.jpg</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/danzig.png</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/pumpkin.png</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/kitty.png</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/atreyu.png</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/shiloh.png</image:loc></image:image>
+    <image:image><image:loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/kyla.png</image:loc></image:image>
+    <video:video>
+      <video:thumbnail_loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/trailer.jpg</video:thumbnail_loc>
+      <video:title>Danzig &amp; Pumpkin: Biggest Little Monsters, game trailer</video:title>
+      <video:description>One minute of fights filmed in version 2.0 of the game, with music.</video:description>
+      <video:content_loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/media/trailer.mp4</video:content_loc>
+      <video:duration>60</video:duration>
+      <video:publication_date>2026-12-24T13:15:44-08:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://jarretaorcutt.github.io/danzig-and-pumpkin/play/</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+</urlset>
